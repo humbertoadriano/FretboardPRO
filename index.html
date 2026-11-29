@@ -3583,6 +3583,10 @@ header{
 #panel-explorer .ctrl-tog{min-height:36px;}
 /* «Ver todas»: se ve como los demás (36 px) pero la zona táctil llega a 44 px */
 #panel-explorer .vnav-all-btn{position:relative;white-space:nowrap;}
+#panel-explorer .play-mode{display:flex;gap:4px;}
+#chord-info-card > div > .play-mode{grid-column:1/-1;grid-row:2;justify-self:end;}
+#chord-info-card > div > div:nth-child(2){grid-row:3;}
+#panel-explorer .play-mode .ctrl-tog{min-height:44px;white-space:nowrap;}
 #panel-explorer .vnav-all-btn::after{content:'';position:absolute;inset:-5px 0;}
 #panel-explorer [id^="an-tab-"]{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;
   padding:10px 2px;margin-right:14px;color:var(--fg3);font-size:14px;font-weight:600;min-height:44px;}
@@ -3666,6 +3670,8 @@ header{
   #chord-info-card > div > div:nth-child(1){grid-column:1/-1!important;}
   #chord-info-card > div > button:nth-of-type(1){grid-column:1!important;grid-row:3!important;}
   #chord-info-card > div > button:nth-of-type(2){grid-column:2!important;grid-row:3!important;}
+  #chord-info-card > div > .play-mode{grid-column:3;grid-row:3;justify-self:start;}
+  #chord-info-card > div > div:nth-child(2){grid-row:2;}
   #root-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;}
   #root-grid .note-btn{width:auto;height:44px;}
   #exp-right .fret-nav{flex-direction:column-reverse;gap:10px;}
@@ -4560,6 +4566,10 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
       <button class="play-btn play-btn-primary" onclick="playCurrentChord()" style="align-self:flex-start;">
         ▶ Escuchar
       </button>
+      <div class="play-mode" role="group" aria-label="Cómo suena el acorde">
+        <button type="button" class="ctrl-tog on" data-playmode="strum" aria-pressed="true">Rasgueo</button>
+        <button type="button" class="ctrl-tog" data-playmode="arp" aria-pressed="false">Nota a nota</button>
+      </div>
       <button class="ref-lab-btn" onclick="sendExplorerToCanvas()" title="Añadir este acorde al Laboratorio" aria-label="Añadir al Laboratorio"><span class="ref-plus" aria-hidden="true">＋</span><span class="ref-lab-txt"> Lab</span></button>
     </div>
   </div>
@@ -10592,6 +10602,8 @@ function toggleCagedOverlay(){
 function renderFretboard(svgId,{voicing=null,fretStart=0,tuningKey='standard',lefty=false,formula=null,rootNote=null,showAllTones=false,idMode=false,idState=null}={}){
   const svg=document.getElementById(svgId);
   if(!svg)return;
+  // The Explorer's «Escuchar» plays exactly what this board draws
+  if(svgId==='fb-svg'){S._shownVoicing=voicing;S._shownTuning=tuningKey;}
 
   const NS=6, NF=5;  // v102: 5 trastes visibles
   const pL=20, pR=28, pB=24; // pR ampliado para números de traste legibles
@@ -13120,31 +13132,34 @@ async function playChordAudio(root, chordId, tuningKey, varIdx, chordCtx, strum)
   }
   _activeChordNodes = nodes;
 }
-async function playCurrentChord() {
+// Plays one voicing: 'strum' (low→high, _GB_STRUM_MS apart) or 'arp' (note by note,
+// each string left ringing).
+var _ARP_STEP_S = 0.32;
+async function playVoicingAudio(v, tuningKey, mode) {
   var ready = await _ensureAudio();
-  if (!ready) return;
-
-  // Play the active slash or inversion voicing if set
-  var activeBass = S.slashBass || S.invBass;
-  if(activeBass){
-    var slashVoicings = getSlashVoicings(S.root, S.chordId, activeBass, S.tuning, S.allVoicings);
-    var varI = S.slashBass ? S.slashVarIdx : S.invVarIdx;
-    var v = slashVoicings[varI] || slashVoicings[0];
-    if(v){
-      _muteActiveChord();
-      var nodes=[];var step=0.018;var count=0;
-      for(var si=0;si<6;si++){
-        var vn=v[si];if(!vn||vn.mute)continue;
-        var midi=strFretToMidi(si,vn.fret,S.tuning);
-        if(midi<28||midi>96)continue;
-        var node=_synthString(midiToFreq(midi),0.68+Math.random()*0.24);
-        if(node){node.src.start(_AC.currentTime+count*step);nodes.push(node);}
-        count++;
-      }
-      _activeChordNodes=nodes;return;
-    }
+  if (!ready || !v) return;
+  _muteActiveChord();
+  var tk = tuningKey || 'standard';
+  var step = mode === 'arp' ? _ARP_STEP_S
+           : (typeof _GB_STRUM_MS === 'number' ? _GB_STRUM_MS / 1000 : 0.018);
+  var nodes = [], count = 0, t0 = _AC.currentTime + 0.02;
+  for (var si = 0; si < 6; si++) {
+    var vn = v[si];
+    if (!vn || vn.mute) continue;
+    var midi = strFretToMidi(si, vn.fret, tk);
+    if (midi < 28 || midi > 96) continue;
+    var vel = mode === 'arp' ? 0.72 + Math.random() * 0.12 : 0.68 + Math.random() * 0.24;
+    var node = _synthString(midiToFreq(midi), vel);
+    if (node) { node.src.start(t0 + count * step); nodes.push(node); }
+    count++;
   }
-  await playChordAudio(S.root, S.chordId, S.tuning, S.varIdx, null, true);
+  _activeChordNodes = nodes;
+}
+// Explorer «Escuchar»: the voicing drawn on the board (root, inversion, slash or injected).
+async function playCurrentChord() {
+  var v = S._shownVoicing || CV[S.varIdx];
+  if (!v) return;
+  await playVoicingAudio(v, S._shownTuning || S.tuning, S.playMode === 'arp' ? 'arp' : 'strum');
 }
 
 async function playIDChord() {
@@ -14422,6 +14437,23 @@ document.addEventListener('click',e=>{
   S.allVoicings=!S.allVoicings;
   renderExplorer();
 });
+
+// «Rasgueo» / «Nota a nota»: how the Explorer's «Escuchar» sounds (remembered)
+function _syncPlayModeBtns(){
+  document.querySelectorAll('[data-playmode]').forEach(b=>{
+    const on=b.dataset.playmode===(S.playMode||'strum');
+    b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false');
+  });
+}
+try{ if(localStorage.getItem('fp_playMode')==='arp') S.playMode='arp'; }catch(e){}
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('[data-playmode]'); if(!b)return;
+  S.playMode=b.dataset.playmode;
+  try{ localStorage.setItem('fp_playMode',S.playMode); }catch(err){}
+  _syncPlayModeBtns();
+  playCurrentChord();
+});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_syncPlayModeBtns);else _syncPlayModeBtns();
 
 // ── Keep _renderVdots as a no-op shim (called from renderFretboardOnly)
 function _renderVdots(){
