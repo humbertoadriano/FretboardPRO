@@ -3581,6 +3581,9 @@ header{
 /* ── Controles del diapasón y análisis: selección neutra, no dorada ── */
 #panel-explorer .ctrl-tog.on{background:var(--ink5);border-color:var(--fg3);color:var(--fg);}
 #panel-explorer .ctrl-tog{min-height:36px;}
+/* «Ver todas»: se ve como los demás (36 px) pero la zona táctil llega a 44 px */
+#panel-explorer .vnav-all-btn{position:relative;white-space:nowrap;}
+#panel-explorer .vnav-all-btn::after{content:'';position:absolute;inset:-5px 0;}
 #panel-explorer [id^="an-tab-"]{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;
   padding:10px 2px;margin-right:14px;color:var(--fg3);font-size:14px;font-weight:600;min-height:44px;}
 #panel-explorer [id^="an-tab-"].on{background:none;color:var(--fg);border-bottom-color:var(--gold);}
@@ -8602,13 +8605,17 @@ function _detectBarreInfo(voicing){
 
 function isDigitable(voicing){
   const sounding=voicing.map((v,si)=>({...v,si})).filter(v=>!v.mute);
-  // Muted string between sounding strings: playable only if the finger on the next-lower
-  // string is fretted and can lean on it to damp it (drop 3 8x998x, shells 8x89xx).
-  // Otherwise it rings when strumming (0xx000, x3x0x0).
+  // Muted string between sounding strings: playable only if a fretted finger on a
+  // neighbouring string can damp it — the next-lower one leaning on it (drop 3 8x998x,
+  // shells 8x89xx) or, when the lower neighbour is an open string, the fingertip on the
+  // next-higher one (Emaj7 0x110x). Otherwise it rings when strumming (0xx000, x3x0x0).
+  const fretted=si=>si>=0&&si<6&&!voicing[si].mute&&voicing[si].fret>0;
   if(sounding.length>=2){
     const ss=sounding.map(v=>v.si);
     for(let si=ss[0]+1;si<ss[ss.length-1];si++){
-      if(voicing[si].mute&&!(!voicing[si-1].mute&&voicing[si-1].fret>0))return false;
+      if(!voicing[si].mute||fretted(si-1))continue;
+      if(!voicing[si-1].mute&&fretted(si+1))continue;
+      return false;
     }
   }
   // Low-end mutes: up to 3 when at least 3 strings sound (x-x-x-7-8-7 style triads)
@@ -8848,7 +8855,19 @@ function generateVoicings(root,formula,tuningKey,posStart,allowInversions=false)
 }
 
 // Non-recursive helper — also allows open strings mixed with fretted notes
+// When a chord's tones are also open strings (Em7: E G B D), the open-string combinations
+// fill _VOICING_CAP before the closed shapes are reached (Em7 barre at 12 went missing).
+// So if the first pass hits the cap, a second pass without open strings adds the closed ones.
 function _generateVoicingsAtPos(root,formula,tuningKey,posStart,allowInversions){
+  const first=_genVoicingsAtPos(root,formula,tuningKey,posStart,allowInversions,false);
+  if(first.length<_VOICING_CAP)return first;
+  const k=v=>v.map(x=>x.mute?'x':x.fret).join(',');
+  const have=new Set(first.map(k));
+  _genVoicingsAtPos(root,formula,tuningKey,posStart,allowInversions,true)
+    .forEach(v=>{if(!have.has(k(v))){have.add(k(v));first.push(v);}});
+  return first;
+}
+function _genVoicingsAtPos(root,formula,tuningKey,posStart,allowInversions,noOpen){
   const tuning=TUNINGS[tuningKey];
   const chordNotes=getChordNotes(root,formula);
   const chordSet=new Set(chordNotes);
@@ -8858,9 +8877,9 @@ function _generateVoicingsAtPos(root,formula,tuningKey,posStart,allowInversions)
   const results=[];
   const strOpts=tuning.map((base)=>{
     const opts=[{fret:-1,note:null,mute:true}];
-    // Open strings always available
+    // Open strings available (except in the closed-shapes pass)
     const on=CHR[base%12];
-    if(chordSet.has(on))opts.push({fret:0,note:on,mute:false});
+    if(!noOpen&&chordSet.has(on))opts.push({fret:0,note:on,mute:false});
     for(let f=Math.max(1,lo);f<=Math.min(22,hi+2);f++){
       const n=CHR[(base+f)%12];
       if(chordSet.has(n))opts.push({fret:f,note:n,mute:false});
