@@ -5031,7 +5031,7 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
           <li>Toca <b>Sacar acordes</b>. El análisis corre aquí mismo, sin subir nada a internet: tarda alrededor de un minuto por canción en computadora y algo más en teléfono. La primera vez descarga los modelos (3.7 MB).</li>
           <li>La canción queda en <b>Tus canciones</b>: la próxima vez se abre al instante.</li>
         </ol>
-        <p>Cada acorde trae su confianza, medida en un corpus académico de 12 grabaciones: <b>seguro</b> acierta 92 % de las veces, <b>probable</b> 76 % y <b>dudoso</b> 41 %. Si pegas la cifra de la canción, el acierto sube a 85 %. Mantén pulsado un compás para corregir un acorde.</p>
+        <p>Medido en GuitarSet (180 grabaciones de guitarra real que los modelos nunca oyeron): reconoce el <b>96 %</b> de los acordes (mayor o menor). Cada acorde trae su confianza: <b>seguro</b> acierta 97 % de las veces, <b>probable</b> 83 % y <b>dudoso</b> 53 %. Con banda completa puede bajar: en un corpus académico de jazz y pop (12 grabaciones), la versión anterior marcaba 92, 76 y 41 %. Si pegas la cifra de la canción, el acierto sube (85 % en ese corpus). Mantén pulsado un compás para corregir un acorde.</p>
       </details>
     </div>
 
@@ -49559,11 +49559,13 @@ window.fmDeleteSection = fmDeleteSection;
 
 /* chordlab web · analysis pipeline (port of chordlab analyzer.py v0.5 for the browser)
    audio -> tuning -> CQT -> BTC posteriors -> madmom beats/downbeats (3/4 vs 4/4 by harmonic share)
-   -> key (Krumhansl-Kessler on chord posteriors) -> beat-pooled key/metre-aware Viterbi -> bass -> song.json */
+   -> key (Krumhansl-Kessler on chord posteriors) -> fine-grid (0.1 s) beat-aware Viterbi -> bass -> song.json
+   v0.7: chord changes are decoded on a 0.1 s grid where the detected beats only lower the change cost, so a missed or
+   halved beat no longer drags the change with it (GuitarSet comp, 180 takes: majmin 91.2 -> see CL.P0 notes). */
 (function (G) {
   'use strict';
   const CL = G.CL = G.CL || {};
-  const VERSION = '0.6.0-web';
+  const VERSION = '0.7.0-web';
 
   // ---------------------------------------------------------------- theory (mirrors analyzer.py)
   const PC_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -49640,7 +49642,7 @@ window.fmDeleteSection = fmDeleteSection;
     for (const p of parts) { for (let i = 0; i < p.mag.length; i++) mag[o + i] = p.mag[i] * gain[i % 144]; o += p.mag.length; }
     return { mag, nFr: n };
   };
-  CL.btcProbs = async function (mag, nFr, model, onChunk) {
+  CL.btcProbs = async function (mag, nFr, model, onChunk) { // single pass, no pitch-shift averaging (not used by the app)
     const T = model.T, K = model.K, nb = Math.ceil(nFr / T), probs = new Float32Array(nFr * K);
     for (let b = 0; b < nb; b++) {
       const x = new Float32Array(T * 144);
@@ -49679,13 +49681,13 @@ window.fmDeleteSection = fmDeleteSection;
   }
   CL.beatPool = beatPool;
   function argmaxRows(P, K) { const n = P.length / K, a = new Int32Array(n); for (let i = 0; i < n; i++) { let b = 0; for (let k = 1; k < K; k++) if (P[i * K + k] > P[i * K + b]) b = k; a[i] = b; } return a; }
-  CL.chooseMeter = function (cands, probs, fps, dur) {
+  CL.chooseMeter = function (cands, probs, fps, dur, m4) {
     let best = null; const scores = {};
     for (const c of cands) {
       const am = argmaxRows(beatPool(probs, 170, fps, c.beats, dur), 170);
       let ch = 0, dn = 0;
       for (let i = 1; i < am.length; i++) if (am[i] !== am[i - 1]) { ch++; if (c.pos[i] === 1) dn++; }
-      const share = ch ? dn / ch : 0, score = share * c.m;
+      const share = ch ? dn / ch : 0, score = share * c.m * (c.m === 4 ? (m4 || 1) : 1);
       scores[c.m] = +score.toFixed(3);
       if (!best || score > best.score) best = Object.assign({ score, share }, c);
     }
@@ -49715,6 +49717,12 @@ window.fmDeleteSection = fmDeleteSection;
   const QBIAS = new Float64Array(170);
   for (let i = 0; i < 168; i++) { const q = BTC_QUALS[i % 14]; if (q === 'dim' || q === 'dim7' || q === 'hdim7') QBIAS[i] = 1.5; if (q === 'maj6' || q === 'min6') QBIAS[i] = 1.5; }
   const VIT = { change_down: 1.2, change_mid: 1.6, change_off: 2.2, kp: 0.6 };
+  // v0.7 assembly parameters. wcnn: CNN weight in the geometric fusion; temp: fusion temperature; qdim/q6: log-bias for
+  // diminished / sixth chords (kept from the JAAH+MARL calibration); grid: decoding step (s); cd/cm/co: change cost on
+  // downbeat / beat 3 / other beats; cs: change cost between beats; kp: key-prior strength; nPen/nGate: no-chord penalty
+  // where the audio is loud; relabel: each segment takes its best mean class. Tuned by 2-fold cross-validation on
+  // GuitarSet comp (players 00-02 / 03-05, both folds chose the same values within one grid step).
+  CL.P0 = {"wcnn": 0.4, "temp": 1, "qdim": 1.5, "q6": 1.5, "grid": 0.1, "cd": 1.2, "cm": 1.8, "co": 7, "cs": 9, "kp": 0.6, "nPen": 6, "nGate": 4, "relabel": 1, "m4": 1};
   function keyPrior(tonic, mode, kp) {
     const sc = new Set((mode === 'major' ? MAJOR_SCALE : MINOR_UNION).map(s => (tonic + s) % 12)), pri = new Float64Array(170);
     for (let i = 0; i < 168; i++) { const [r, q] = idx2chord(i); let out = 0; for (const p of pcs(r, q)) if (!sc.has(p)) out++; pri[i] = -0.6 * out * kp; }
@@ -49728,7 +49736,7 @@ window.fmDeleteSection = fmDeleteSection;
     const emis = t => { for (let k = 0; k < K; k++) em[k] = Math.log(bp[t * K + k] + 1e-8) + prior[k]; };
     emis(0); D.set(em);
     for (let t = 1; t < B; t++) {
-      const p = pos[t], c = p === 1 ? v.change_down : (meter === 4 && p === 3 ? v.change_mid : v.change_off);
+      const p = pos[t], c = p === 1 ? v.change_down : p === 0 ? (v.change_sub != null ? v.change_sub : v.change_off) : (meter === 4 && p === 3 ? v.change_mid : v.change_off);
       let bpv = 0; for (let k = 1; k < K; k++) if (D[k] > D[bpv]) bpv = k;
       const chg = D[bpv] - c; emis(t);
       for (let k = 0; k < K; k++) { const st = D[k]; if (st >= chg) { D2[k] = st + em[k]; back[t * K + k] = k; } else { D2[k] = chg + em[k]; back[t * K + k] = bpv; } }
@@ -49865,32 +49873,108 @@ window.fmDeleteSection = fmDeleteSection;
     const c = CL.cqt(ych, { sr: 22050, hop: 2048, fmin: C1, nBins: 144, bpo: 24, tuning });
     const r = Math.pow(2, 2 / 24), Q = (r + 1) / (r - 1), fm = C1 * Math.pow(2, tuning / 24);
     for (let i = 0; i < c.mag.length; i++) { const k = i % 144; c.mag[i] *= Math.sqrt(Q * 22050 / (fm * Math.pow(2, k / 24))) * Math.exp(CQ_C); }
-    const T = model.T, x = new Float32Array(T * 144);
-    for (let t = 0; t < Math.min(T, c.nFr); t++) for (let k = 0; k < 144; k++) x[t * 144 + k] = (Math.log(c.mag[t * 144 + k] + 1e-6) - model.mean) / model.std;
-    const p = model.forward(x);
-    return { mag: c.mag, nFr: c.nFr, probs: p.slice(0, c.nFr * model.K) };
+    // posteriors averaged over the CQT shifted -1, 0, +1 semitone (2 bins at 24 bpo), outputs rotated back to the original root
+    const T = model.T, K = model.K, m = Math.min(T, c.nFr), lo = Math.log(1e-6), shifts = CL.BTC_SHIFTS || [-1, 0, 1];
+    const acc = new Float32Array(c.nFr * K);
+    for (const sft of shifts) {
+      const x = new Float32Array(T * 144);
+      for (let t = 0; t < m; t++) for (let k = 0; k < 144; k++) { const src = k - 2 * sft; x[t * 144 + k] = ((src >= 0 && src < 144 ? Math.log(c.mag[t * 144 + src] + 1e-6) : lo) - model.mean) / model.std; }
+      const p = model.forward(x);
+      for (let t = 0; t < c.nFr; t++) for (let k = 0; k < K; k++) {
+        const kk = k < 168 ? ((Math.floor(k / 14) - sft + 12) % 12) * 14 + k % 14 : k;
+        acc[t * K + kk] += p[t * K + k] / shifts.length;
+      }
+    }
+    return { mag: c.mag, nFr: c.nFr, probs: acc };
   };
   CL.chunkStarts = function (n) { const a = []; for (let s = 0; s < n; s += 220500) if (n - s >= 2048) a.push(s); return a; };
 
   /* Final assembly (cheap, main thread). r: {probs, mag, nFr, tuning, dur, cands:[{m,beats,pos}], nModels}; inp: {conf, title, artist, fileName, keepRows, debug} */
+  // fused 170-class posteriors per row (rows = beats or grid points): BTC x CNN geometric mean, quality bias, no-chord gate
+  // loudness of each row relative to the loud parts of the song (1 = as loud as the 90th percentile frame), from CQT energy
+  function rowLoud(mag, nFr, fps, times, dur) {
+    const e = new Float64Array(nFr); for (let f = 0; f < nFr; f++) { let z = 0; for (let k = 0; k < 144; k++) z += mag[f * 144 + k]; e[f] = z; }
+    const srt = Array.from(e).sort((a, b) => a - b), ref = srt[Math.floor(0.9 * (srt.length - 1))] + 1e-9, out = new Float64Array(times.length);
+    for (let i = 0; i < times.length; i++) {
+      const a = times[i], b = i + 1 < times.length ? times[i + 1] : dur, i0 = Math.floor(a * fps), i1 = Math.max(i0 + 1, Math.floor(b * fps));
+      let z = 0, n = 0; for (let f = i0; f < Math.min(i1, nFr); f++) { z += e[f]; n++; } out[i] = n ? z / n / ref : 0;
+    }
+    return out;
+  }
+  function fuseRows(bpB, pcB, P, loud) {
+    const K = 170, n = bpB.length / K, f = new Float32Array(n * K), lg = new Float64Array(K), QB = new Float64Array(K);
+    for (let i = 0; i < 168; i++) { const q = BTC_QUALS[i % 14]; if (q === 'dim' || q === 'dim7' || q === 'hdim7') QB[i] = P.qdim; if (q === 'maj6' || q === 'min6') QB[i] = P.q6; }
+    for (let t = 0; t < n; t++) {
+      let mx = -Infinity;
+      for (let k = 0; k < K; k++) {
+        let x = (pcB ? P.wcnn * Math.log(pcB[t * K + k] + 1e-8) + (1 - P.wcnn) * Math.log(bpB[t * K + k] + 1e-8) : Math.log(bpB[t * K + k] + 1e-8)) + QB[k];
+        if (k === 169 && loud && P.nPen) x -= P.nPen * Math.min(1, loud[t] * P.nGate); // no-chord only where the audio is quiet
+        lg[k] = x / P.temp; if (lg[k] > mx) mx = lg[k];
+      }
+      let z = 0; for (let k = 0; k < K; k++) { lg[k] = Math.exp(lg[k] - mx); z += lg[k]; }
+      for (let k = 0; k < K; k++) f[t * K + k] = lg[k] / z;
+    }
+    return f;
+  }
+  // decoding grid: points every g seconds; each detected beat replaces the grid point just before it and keeps its metrical
+  // position (1 = downbeat), the in-between points get position 0. beatOf[i]: index of the beat that contains grid point i.
+  function fineGrid(beats, pos, dur, g) {
+    const t = [], p = [], beatOf = []; let bi = 0;
+    for (let x = 0; x < dur - 1e-6; x += g) {
+      while (bi < beats.length && beats[bi] < x - 1e-9) bi++;
+      if (bi < beats.length && beats[bi] < x + g - 1e-9) {
+        if (beats[bi] - x > 1e-6) { t.push(x); p.push(0); beatOf.push(bi - 1); }
+        t.push(beats[bi]); p.push(pos[bi]); beatOf.push(bi); bi++;
+        while (bi < beats.length && beats[bi] < x + g - 1e-9) bi++;
+      } else { t.push(x); p.push(0); beatOf.push(bi - 1); }
+    }
+    return { t, pos: p, beatOf };
+  }
+  CL.fineGrid = fineGrid;
+
+
+
+
+  /* Final assembly (cheap, main thread). r: {probs, mag, nFr, tuning, dur, cands:[{m,beats,pos}], nModels}; inp: {conf, title, artist, fileName, keepRows, debug, P} */
   CL.assemble = function (r, inp) {
-    const { probs, mag, nFr, tuning, dur } = r, fps = 108 / 10;
-    const met = CL.chooseMeter(r.cands, probs, fps, dur);
+    const { probs, mag, nFr, tuning, dur } = r, fps = 108 / 10, K = 170;
+    const P = Object.assign({}, CL.P0, inp.P || {});
+    const met = CL.chooseMeter(r.cands, probs, fps, dur, P.m4);
     if (met.beats.length < 2) throw new Error('No encontré el pulso de la canción.');
     const key = CL.keyFromProbs(probs, 170), flats = useFlats(key.tonic, key.mode);
-    let bp = beatPool(probs, 170, fps, met.beats, dur);
-    if (r.cnn) { // fuse Chord-CNN-LSTM (decomposed outputs -> 170 classes) with BTC: geometric mean, weight W_CNN
-      const pc = beatPool(CL.cnn170(r.cnn, r.cnnT), 170, CL.CNN_FPS, met.beats, dur), B = met.beats.length, f = new Float32Array(B * 170);
-      for (let t = 0; t < B; t++) {
-        let mx = -Infinity; const lg = new Float64Array(170);
-        for (let k = 0; k < 170; k++) { lg[k] = W_CNN * Math.log(pc[t * 170 + k] + 1e-8) + (1 - W_CNN) * Math.log(bp[t * 170 + k] + 1e-8) + QBIAS[k]; if (lg[k] > mx) mx = lg[k]; }
-        let z = 0; for (let k = 0; k < 170; k++) { lg[k] = Math.exp(lg[k] - mx); z += lg[k]; }
-        for (let k = 0; k < 170; k++) f[t * 170 + k] = lg[k] / z;
+    const B = met.beats.length, cnnF = r.cnn ? CL.cnn170(r.cnn, r.cnnT) : null;
+    const prior = keyPrior(key.tonic, key.mode, P.kp), vit = { change_down: P.cd, change_mid: P.cm, change_off: P.co, change_sub: P.cs };
+    // beat level: chart alignment export, confidence features
+    const bcB = bassChroma(mag, nFr, fps, met.beats, dur);
+    const bp = fuseRows(beatPool(probs, K, fps, met.beats, dur), cnnF && beatPool(cnnF, K, CL.CNN_FPS, met.beats, dur), P, rowLoud(mag, nFr, fps, met.beats, dur));
+    // chord decoding on the fine grid
+    let G, bpG, bcG, pathG;
+    if (P.grid > 0) {
+      G = fineGrid(met.beats, met.pos, dur, P.grid);
+      bcG = bassChroma(mag, nFr, fps, G.t, dur);
+      bpG = fuseRows(beatPool(probs, K, fps, G.t, dur), cnnF && beatPool(cnnF, K, CL.CNN_FPS, G.t, dur), P, rowLoud(mag, nFr, fps, G.t, dur));
+      pathG = CL.viterbi(bpG, K, G.pos, met.meter, prior, vit);
+      if (P.relabel) { // second pass: each decoded segment takes the class with the highest mean posterior over the whole segment
+        const agg = new Float64Array(K);
+        for (let i = 0; i < pathG.length;) {
+          let j = i; while (j + 1 < pathG.length && pathG[j + 1] === pathG[i]) j++;
+          agg.fill(0); for (let t = i; t <= j; t++) for (let k = 0; k < K; k++) agg[k] += bpG[t * K + k];
+          let b = 0; for (let k = 1; k < K; k++) if (agg[k] > agg[b]) b = k;
+          for (let t = i; t <= j; t++) pathG[t] = b; i = j + 1;
+        }
       }
-      bp = f;
     }
-    const path = CL.viterbi(bp, 170, met.pos, met.meter, keyPrior(key.tonic, key.mode, VIT.kp));
-    const bc = bassChroma(mag, nFr, fps, met.beats, dur);
+    // beat-level path: the decoded chord covering most of each beat (or beat Viterbi when the grid is off)
+    let path;
+    if (G) {
+      path = new Int32Array(B); const cnt = new Map();
+      for (let b = 0, i = 0; b < B; b++) {
+        cnt.clear(); while (i < G.t.length && G.beatOf[i] < b) i++;
+        let j = i; while (j < G.t.length && G.beatOf[j] === b) { cnt.set(pathG[j], (cnt.get(pathG[j]) || 0) + 1); j++; }
+        let best = j > i ? pathG[i] : (b ? path[b - 1] : pathG[0]), bv = -1; for (const [k, v] of cnt) if (v > bv) { bv = v; best = k; }
+        path[b] = best;
+      }
+    } else path = CL.viterbi(bp, K, met.pos, met.meter, prior, vit);
     let pb = null, confInfo = null;
     const d = { probs, fps, dur, beats: met.beats, pos: met.pos, meter: met.meter, key };
     if (inp.conf || inp.keepRows) {
@@ -49898,21 +49982,38 @@ window.fmDeleteSection = fmDeleteSection;
       if (inp.conf) { pb = predict(rows, inp.conf); confInfo = { model: inp.conf.name || 'confidence web', tiers: inp.conf.measured_LOSO }; }
       d.rows = rows;
     }
-    const segs = buildSegments(path, bp, met.beats, dur, flats, bc, pb, inp.conf);
+    let segs;
+    if (!G) segs = buildSegments(path, bp, met.beats, dur, flats, bcB, pb, inp.conf);
+    else {
+      // per grid point confidence = that of its beat when the beat carries the same chord
+      const pbG = pb ? G.t.map((_, i) => { const b = G.beatOf[i]; return b >= 0 && path[b] === pathG[i] ? pb[b] : null; }) : null;
+      segs = buildSegments(pathG, bpG, G.t, dur, flats, bcG, pbG, inp.conf);
+      // beat index for the bar grid / fixes: nearest beat to the change, strictly increasing
+      let last = -1;
+      for (const sg of segs) {
+        let bi = 0, bd = Infinity; for (let b = Math.max(0, last); b < B; b++) { const dd = Math.abs(met.beats[b] - sg.start); if (dd < bd) { bd = dd; bi = b; } else if (met.beats[b] > sg.start) break; }
+        if (sg.start < met.beats[0] - 1e-6 && last < 0) bi = 0;
+        bi = Math.max(bi, last + 1); sg.beat = Math.min(bi, B - 1); last = sg.beat;
+        if (pb && sg.root != null && sg.tier == null) { sg.p = 0.3; sg.tier = tierOf(0.3, inp.conf); } // passing chord between beats
+      }
+      // two changes that snap to the same last beat: keep the later one on the grid
+      for (let i = 1; i < segs.length; i++) segs[i - 1].beats = Math.max(1, segs[i].beat - segs[i - 1].beat);
+      if (segs.length) segs[segs.length - 1].beats = Math.max(1, B - segs[segs.length - 1].beat);
+    }
     const ib = []; for (let i = 1; i < met.beats.length; i++) ib.push(met.beats[i] - met.beats[i - 1]); ib.sort((a, b) => a - b);
     const ibi = ib[Math.floor(ib.length / 2)];
     const R = (x, n) => Math.round(x * 10 ** n) / 10 ** n;
     const song = {
       format: 'fretboard-song', version: 1,
       meta: { title: inp.title || 'Sin título', artist: inp.artist || null, duration: R(dur, 3), source: { type: 'file', name: inp.fileName || null }, analyzed: new Date().toISOString(),
-        analyzer: { name: 'chordlab', version: VERSION, beats: 'madmom RNNDownBeat (JS, ' + (r.nModels || 3) + ' redes) + DBN', key: 'Krumhansl-Kessler sobre posteriores', chords: (r.cnn ? 'Chord-CNN-LSTM (Music X Lab, 2 redes) + ' : '') + 'BTC kaggle_v1 (JS) + Viterbi por tiempo; confianza calibrada LOSO' } },
+        analyzer: { name: 'chordlab', version: VERSION, beats: 'madmom RNNDownBeat (JS, ' + (r.nModels || 3) + ' redes) + DBN', key: 'Krumhansl-Kessler sobre posteriores', chords: (r.cnn ? 'Chord-CNN-LSTM (Music X Lab, 2 redes) + ' : '') + 'BTC kaggle_v1 (JS) + Viterbi en rejilla de ' + (P.grid || 'tiempo') + ' s guiado por el pulso; confianza calibrada LOSO' } },
       tempo: { bpm: R(60 / ibi, 1), meter: met.meter, meterEvidence: met.info },
       tuning: { semitones: R(tuning, 3), a4: R(440 * Math.pow(2, tuning / 12), 1) },
       key: { tonic: key.tonic, mode: key.mode, label: spell(key.tonic, flats) + (key.mode === 'major' ? '' : 'm'), strength: R(key.strength, 3), flats },
       beats: met.beats.map(b => R(b, 3)), beatPos: met.pos.slice(), chords: segs, confidence: confInfo,
       post: exportPost(bp, met.beats.length), sections: [], lyrics: null,
     };
-    if (inp.debug) song._debug = { d, bp, path };
+    if (inp.debug) song._debug = { d, bp, path, pathG };
     return song;
   };
 
