@@ -3753,7 +3753,7 @@ header{
 
 /* ── Identificador ── */
 #id-result-card{display:flex;flex-direction:column;gap:12px;}
-#id-result-card .id-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+#id-result-card .id-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;}
 #id-result-card .id-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
 #id-result-card .play-mode{display:flex;gap:4px;}
 #id-result-card .play-mode .ctrl-tog{min-height:44px;white-space:nowrap;}
@@ -3783,10 +3783,26 @@ header{
 .ss-btn{font-family:'Inter',sans-serif!important;}
 #id-settings{display:flex;flex-direction:column;gap:0;}
 #id-string-breakdown{margin-bottom:12px;}
-.id-str-cell{flex:1;background:var(--ink3);border-right:1px solid var(--ink4);padding:4px 0;text-align:center;}
-.id-str-name{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--fg3);}
-.id-str-note{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;}
-.id-str-sub{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--fg3);}
+.id-intro{font-size:14px;color:var(--fg2);line-height:1.5;}
+.id-card{margin-bottom:10px;}
+.id-barre-sl{flex:1;}
+.id-barre-lbl{font-family:'Inter',sans-serif;font-size:12px;color:var(--fg2);}
+.fret-sl-max{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--fg3);}
+#panel-identifier .fret-disp{font-family:'Inter',sans-serif;font-size:12px;}
+.id-notes-row{margin-bottom:10px;}
+#id-sel-notes{display:flex;gap:4px;flex-wrap:wrap;}
+.id-res-title{margin-bottom:8px;}
+.id-str-cell{flex:1;background:var(--ink3);border-right:1px solid var(--ink4);padding:4px 0 6px;text-align:center;
+  display:flex;flex-direction:column;align-items:center;gap:2px;}
+.id-str-cell.off .id-str-note{color:var(--fg3);}
+.id-str-cell.barre .id-str-note{color:var(--gold);}
+.id-str-deg{min-width:30px;height:22px;padding:0 5px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;
+  border-radius:4px;font-family:'Inter',sans-serif;font-size:12px;font-weight:700;}
+.id-str-deg.none{visibility:hidden;}
+.id-str-deg.bass{background:var(--ink5);color:var(--fg);}
+.id-str-name{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--fg3);}
+.id-str-note{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;color:var(--fg);}
+.id-str-sub{font-family:'Inter',sans-serif;font-size:12px;color:var(--fg3);}
 
 @media (max-width:1023px){
   #panel-identifier.visible{display:flex;flex-direction:column;}
@@ -4832,39 +4848,39 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
 
   <div class="id-header">
     <h2>Identificador</h2>
-    <p style="font-size:12px;color:var(--fg2);line-height:1.5;">
+    <p class="id-intro">
       Toca trastes en el diapasón y el acorde se identifica al instante. Arriba de cada cuerda, ✕ significa que no suena: tócalo para tocarla al aire.
     </p>
   </div>
 
-  <div class="card card-sm" style="margin-bottom:10px;">
+  <div class="card card-sm id-card">
     <div class="row">
       <span class="ctrl-lbl">Afinación</span>
-      <select class="ctrl-sel" id="tuning-sel-id" onchange="onTuningChangeID()">
+      <select class="ctrl-sel" id="tuning-sel-id" data-idact="tuning" aria-label="Afinación">
         <option value="standard">Estándar</option><option value="drop-d">Drop D</option>
         <option value="open-g">Open G</option><option value="open-e">Open E</option>
         <option value="dadgad">DADGAD</option><option value="half-down">Medio tono abajo</option>
         <option value="full-down">Un tono abajo</option>
       </select>
-      <button class="ctrl-tog" id="lefty-btn-id" onclick="toggleLeftyID()" aria-label="Diapasón para zurdos">↔ Zurdo</button>
-      <button class="play-btn play-btn-primary" onclick="playIDChord()">▶ Escuchar</button>
+      <button type="button" class="ctrl-tog" id="lefty-btn-id" data-idact="lefty" aria-label="Diapasón para zurdos">↔ Zurdo</button>
+      <button type="button" class="play-btn play-btn-primary" id="id-play-btn" data-idact="play">▶ Escuchar</button>
       <div class="play-mode" role="group" aria-label="Cómo suena el acorde">
         <button type="button" class="ctrl-tog on" data-playmode="strum" aria-pressed="true">Rasgueo</button>
         <button type="button" class="ctrl-tog" data-playmode="arp" aria-pressed="false">Nota a nota</button>
       </div>
-      <button class="ref-ghost" onclick="clearID()">Limpiar</button>
+      <button type="button" class="ref-ghost" id="id-clear-btn" data-idact="clear">Limpiar</button>
     </div>
   </div>
 
   <!-- Barre -->
-  <div class="card card-sm" style="margin-bottom:10px;">
+  <div class="card card-sm id-card">
     <div class="row">
       <span class="ctrl-lbl">Cejilla</span>
-      <button class="ctrl-tog on" id="bm-none" onclick="setBarreMode('none')">Ninguna</button>
-      <button class="ctrl-tog" id="bm-full" onclick="setBarreMode('full')">Completa</button>
-      <button class="ctrl-tog" id="bm-half" onclick="setBarreMode('half')">Media</button>
-      <input type="range" id="barre-fret" min="1" max="12" value="1" style="display:none;flex:1;" oninput="onBarreFretChange(this.value)">
-      <span id="barre-fret-lbl" style="display:none;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--fg2);">Fret 1</span>
+      <button type="button" class="ctrl-tog on" id="bm-none" data-barre="none">Ninguna</button>
+      <button type="button" class="ctrl-tog" id="bm-full" data-barre="full">Completa</button>
+      <button type="button" class="ctrl-tog" id="bm-half" data-barre="half">Media</button>
+      <input type="range" id="barre-fret" class="id-barre-sl" min="1" max="12" value="1" hidden data-idact="barrefret" aria-label="Traste de la cejilla">
+      <span id="barre-fret-lbl" class="id-barre-lbl" hidden>Traste 1</span>
     </div>
   </div>
 
@@ -4874,8 +4890,8 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
       <div class="fret-nav-slider">
         <span class="fret-disp" id="fret-disp-id">Abierta</span>
         <input type="range" class="fret-sl" id="fret-sl-id" min="0" max="12" value="0"
-               orient="vertical" oninput="onFretSliderID(this.value)">
-        <span style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--fg3);">12</span>
+               orient="vertical" data-idact="fret" aria-label="Posición en el mástil">
+        <span class="fret-sl-max">12</span>
       </div>
       <div class="fret-nav-board">
         <svg id="fb-svg-id" class="fb" viewBox="0 0 700 180"></svg>
@@ -4887,14 +4903,14 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
   <div class="string-breakdown" id="id-string-breakdown"></div>
 
   <!-- Active notes -->
-  <div class="row" style="margin-bottom:10px;">
+  <div class="row id-notes-row">
     <span class="ctrl-lbl">Notas</span>
-    <div id="id-sel-notes" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
+    <div id="id-sel-notes"></div>
   </div>
 
   <!-- Results -->
   <div class="id-results">
-    <div class="lbl" style="margin-bottom:8px;">Acorde</div>
+    <div class="lbl id-res-title">Acorde</div>
     <div id="id-pills">
       <div class="id-res-row"><div class="id-res-scroll id-res-main"><span class="id-res-empty">Toca al menos 2 notas para identificar</span></div></div>
       <div class="id-res-row"><div class="id-res-lbl">Con una nota más</div><div class="id-res-scroll"><span class="id-res-empty">—</span></div></div>
@@ -14451,6 +14467,20 @@ document.addEventListener('click',e=>{
   _syncPlayModeBtns();
   if(b.closest('#panel-identifier'))playIDChord(); else playCurrentChord();
 });
+// Identifier controls (no inline handlers)
+document.addEventListener('click',e=>{
+  const t=e.target.closest&&e.target.closest('#panel-identifier [data-idact],#panel-identifier [data-barre]'); if(!t)return;
+  if(t.dataset.barre){setBarreMode(t.dataset.barre);return;}
+  const a=t.dataset.idact;
+  if(a==='lefty')toggleLeftyID(); else if(a==='play')playIDChord(); else if(a==='clear')clearID();
+});
+document.addEventListener('input',e=>{
+  const t=e.target.closest&&e.target.closest('#panel-identifier [data-idact]'); if(!t)return;
+  if(t.dataset.idact==='barrefret')onBarreFretChange(t.value); else if(t.dataset.idact==='fret')onFretSliderID(t.value);
+});
+document.addEventListener('change',e=>{
+  const t=e.target.closest&&e.target.closest('#panel-identifier [data-idact="tuning"]'); if(t)onTuningChangeID();
+});
 // Identifier result pills (no inline handlers)
 document.addEventListener('click',e=>{
   const t=e.target.closest&&e.target.closest('#id-pills [data-idload],#id-pills [data-idnear]'); if(!t)return;
@@ -15622,25 +15652,36 @@ function setAnTab(tab){
 function renderIdentifier(){
   const snames=STR_NAMES[S.idTuning];
   renderFretboard('fb-svg-id',{fretStart:S.idFretStart,tuningKey:S.idTuning,lefty:S.idLefty,idMode:true,idState:{stringStates:S.stringStates,selectedFrets:S.selectedFrets,barreFret:S.barreFret,barreMode:S.barreMode}});
-  // String strip + bass: same per-string model as identification, playback and «Abrir»
+  // Per-string model shared by identification, playback, the strip and «Abrir en el Explorador»
   const tuning=TUNINGS[S.idTuning];
   const frets=idStringFrets();
   const barreStrings=idBarreStrings(S.barreMode);
-  const cell=(name,note,sub,col)=>`<div class="id-str-cell"><div class="id-str-name">${name}</div><div class="id-str-note" style="color:${col}">${note}</div><div class="id-str-sub">${sub}</div></div>`;
-  document.getElementById('id-string-breakdown').innerHTML=frets.map((f,si)=>{
-    if(f<0)return cell(snames[si],'✕','no suena','var(--fg3)');
-    const note=CHR[(tuning[si]+f)%12];
-    if(f===0)return cell(snames[si],note,'al aire','var(--teal)');
-    const col=barreStrings.includes(si)&&f===S.barreFret?'var(--gold)':'var(--teal)';
-    return cell(snames[si],note,'T'+f,col);
-  }).join('');
   const an=getIDActiveNotes();
   // Bass = lowest-pitched sounding string (open tunings can put a higher string below)
   let idBassNote=null,lowMidi=999;
   frets.forEach((f,si)=>{if(f<0)return;const m=strFretToMidi(si,f,S.idTuning);if(m<lowMidi){lowMidi=m;idBassNote=CHR[m%12];}});
-  document.getElementById('id-sel-notes').innerHTML=an.map(n=>`<span style="padding:3px 9px;background:var(--teal);color:var(--ink);border-radius:4px;font-family:monospace;font-size:11px;font-weight:700;">${noteDisp(n)}</span>`).join('');
-  // Results — pass bass note for correct inversion display
   const res=an.length>=2?identifyChords(an,idBassNote):{exact:[],contains:[]};
+  const top=res.exact[0]||null;
+  // Function of each string in the chord shown first (1, 3, ♭7…), coloured like the Explorer
+  const degOf=n=>{
+    if(!top)return null;
+    const semi=(CHR.indexOf(n)-CHR.indexOf(top.root)+12)%12;
+    const i=top.chord.f.findIndex(x=>x%12===semi);
+    if(i<0)return{iv:'bajo',cls:'bass'};
+    const iv=top.chord.iv[i]||'1', d=parseInt(iv.replace(/[^0-9]/g,''),10);
+    const cls=d===1?'iv-1':d===3?'iv-3':d===5?'iv-5':d===7?'iv-7':(d===2||d===9)?'iv-9':'iv-x';
+    return{iv,cls};
+  };
+  const cell=(si,note,sub,state,deg)=>`<div class="id-str-cell ${state}"><div class="id-str-name">${snames[si]}</div>`
+    +`<div class="id-str-note">${note}</div><div class="id-str-sub">${sub}</div>`
+    +`<div class="id-str-deg ${deg?deg.cls:'none'}">${deg?deg.iv:'·'}</div></div>`;
+  document.getElementById('id-string-breakdown').innerHTML=frets.map((f,si)=>{
+    if(f<0)return cell(si,'✕','no suena','off',null);
+    const note=CHR[(tuning[si]+f)%12];
+    const state=barreStrings.includes(si)&&f===S.barreFret?'barre':'';
+    return cell(si,note,f===0?'al aire':'T'+f,state,degOf(note));
+  }).join('');
+  document.getElementById('id-sel-notes').innerHTML=an.map(n=>`<span class="id-note" data-n="${n}">${noteDisp(n)}</span>`).join('');
   // Results: two rows that always exist with a fixed height (they scroll sideways), so
   // tapping notes never moves the fretboard below.
   const pEl=document.getElementById('id-pills');
@@ -21196,19 +21237,19 @@ function setBarreMode(m){
   const sl=document.getElementById('barre-fret');
   const lb=document.getElementById('barre-fret-lbl');
   const show=m!=='none';
-  if(sl)sl.style.display=show?'':'none';
-  if(lb)lb.style.display=show?'':'none';
-  if(show&&lb)lb.textContent=`Fret ${S.barreFret}`;
+  if(sl)sl.hidden=!show;
+  if(lb)lb.hidden=!show;
+  if(show&&lb)lb.textContent=`Traste ${S.barreFret}`;
   renderIdentifier();
 }
 
 function onBarreFretChange(v){
   S.barreFret=parseInt(v);
   const lb=document.getElementById('barre-fret-lbl');
-  if(lb)lb.textContent=`Fret ${v}`;
+  if(lb)lb.textContent=`Traste ${v}`;
   S.idFretStart=Math.max(0,S.barreFret-1);
   const sl2=document.getElementById('fret-sl-id');if(sl2)sl2.value=S.idFretStart;
-  const dp2=document.getElementById('fret-disp-id');if(dp2)dp2.textContent=`Fret ${S.idFretStart}`;
+  const dp2=document.getElementById('fret-disp-id');if(dp2)dp2.textContent=S.idFretStart===0?'Abierta':`Traste ${S.idFretStart}`;
   renderIdentifier();
 }
 
@@ -21222,7 +21263,7 @@ function onFretSliderID(v){
   const n=parseInt(v);
   S.idFretStart=n>0?n-1:0;
   const dp=document.getElementById('fret-disp-id');
-  if(dp)dp.textContent=n===0?'Open':`Fret ${n}`;
+  if(dp)dp.textContent=n===0?'Abierta':`Traste ${n}`;
   renderIdentifier();
 }
 function onTuningChangeID(){S.idTuning=document.getElementById('tuning-sel-id').value;renderIdentifier();}
@@ -21341,38 +21382,16 @@ function setupFretDrag(svgId,isID){
     const fretDelta=raw>=0?Math.floor(raw+0.3):Math.ceil(raw-0.3);
     updateFret(startFret+fretDelta);
   },{signal:sig,passive:true});
+  // Tap = the .id-hit zone under the pointer (it carries its string and fret). Works with
+  // the board vertical or turned horizontal (wide screens), left-handed, and any position.
+  // Pointer events also cover touch, so the tap is handled once, here.
+  const hitAt=(x,y)=>{const el=document.elementFromPoint(x,y);return el&&el.closest?el.closest('#'+svgId+' .id-hit'):null;};
   svg.addEventListener('pointerup',e=>{
     const wasDrag=totalMoved>=6;
     dragging=false;
     if(isID && !wasDrag){
-      const bb=svg.getBoundingClientRect();
-      const vb=svg.viewBox.baseVal;
-      const scaleX=vb.width/bb.width;
-      const scaleY=vb.height/bb.height;
-      const svgX=(e.clientX-bb.left)*scaleX;
-      const svgY=(e.clientY-bb.top)*scaleY;
-      // v102: orientación vertical — cuerda en eje X, traste en eje Y
-      // fH resuelto exactamente del mismo sistema que el renderer:
-      //   pT = fH*0.7+28,  H = pT+24+fH*5  →  fH = (H-52)/5.7
-      const NF=5, NS=6, pL=20;
-      const vbH=vb.height, vbW=vb.width;
-      const fH=(vbH-52)/5.7;
-      const pT=fH*0.7+28;
-      const sW=(vbW-48)/(NS-1); // pL=20, pR=28
-      // Cuerda: columna más cercana a svgX
-      const rawSi=Math.round((svgX-pL)/sW);
-      const si=S.idLefty?(NS-1-rawSi):rawSi;
-      if(si<0||si>=NS)return;
-      // Zona abierta: entre y=0 y y=pT (centrada en pT-fH*0.5)
-      const openY=pT-fH*0.5;
-      if(svgY < pT){ idClickFret(si,0,0); return; }
-      // Traste: fila dentro de la ventana
-      const fIdx=Math.floor((svgY-pT)/fH);
-      if(fIdx<0||fIdx>=NF)return;
-      const af=(S.idFretStart||0)+fIdx+1;
-      const barreStrings=idBarreStrings(S.barreMode);
-      const behind=barreStrings.includes(si)&&af<S.barreFret?'1':'0';
-      idClickFret(si, af, behind);
+      const h=hitAt(e.clientX,e.clientY);
+      if(h)idClickFret(+h.dataset.s,+h.dataset.f,h.dataset.behind);
     }
   },{signal:sig});
   svg.addEventListener('pointercancel',()=>{dragging=false;},{signal:sig});
@@ -21394,33 +21413,7 @@ function setupFretDrag(svgId,isID){
     const fretDelta=raw>=0?Math.floor(raw+0.3):Math.ceil(raw-0.3);
     updateFret(startFret+fretDelta);
   },{signal:sig,passive:true});
-  svg.addEventListener('touchend',e=>{
-    const wasDrag=totalMoved>=6;
-    dragging=false;
-    if(isID && !wasDrag && e.changedTouches.length){
-      const t=e.changedTouches[0];
-      const bb=svg.getBoundingClientRect();
-      const vb=svg.viewBox.baseVal;
-      const scaleX=vb.width/bb.width, scaleY=vb.height/bb.height;
-      const svgX=(t.clientX-bb.left)*scaleX, svgY=(t.clientY-bb.top)*scaleY;
-      // v102: misma fórmula exacta que renderer
-      const NF=5, NS=6, pL=20;
-      const vbH=vb.height, vbW=vb.width;
-      const fH=(vbH-52)/5.7;
-      const pT=fH*0.7+28;
-      const sW=(vbW-48)/(NS-1); // pL=20, pR=28
-      const rawSi=Math.round((svgX-pL)/sW);
-      const si=S.idLefty?(NS-1-rawSi):rawSi;
-      if(si<0||si>=NS)return;
-      if(svgY<pT){idClickFret(si,0,0);return;}
-      const fIdx=Math.floor((svgY-pT)/fH);
-      if(fIdx<0||fIdx>=NF)return;
-      const af=(S.idFretStart||0)+fIdx; // v102b: fretStart = primer traste visible, fIdx 0-based
-      const barreStrings=idBarreStrings(S.barreMode);
-      const behind=barreStrings.includes(si)&&af<S.barreFret?'1':'0';
-      idClickFret(si,af,behind);
-    }
-  },{signal:sig,passive:true});
+  svg.addEventListener('touchend',()=>{dragging=false;},{signal:sig,passive:true}); // tap handled in pointerup
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -52800,9 +52793,11 @@ const AU = (() => {
     if (top && top.chord){
       var semi = ((R.pcOf(n) - R.pcOf(top.root)) + 12) % 12;
       var i = top.chord.f.findIndex(function(x){ return x % 12 === semi; });
-      if (i >= 0) return { name: R.spell(top.root, semi, R.degOf(top.chord.iv[i] || '1')), col: degCol(R.degOf(top.chord.iv[i] || '1')) };
+      if (i >= 0){ var dg = R.degOf(top.chord.iv[i] || '1');
+        return { name: R.spell(top.root, semi, dg), col: degCol(dg),
+                 cls: dg === 1 ? 'iv-1' : dg === 3 ? 'iv-3' : dg === 5 ? 'iv-5' : dg === 7 ? 'iv-7' : (dg === 2 || dg === 9) ? 'iv-9' : 'iv-x' }; }
     }
-    return { name: flatName(n), col: null };
+    return { name: flatName(n), col: null, cls: '' };
   }
 
   var ID_TXT = {
@@ -52843,9 +52838,8 @@ const AU = (() => {
         var raw = sp.getAttribute('data-n') || sp.textContent.replace('♯', '#').replace('♭', 'b');
         sp.setAttribute('data-n', raw);
         var s = idSpell(raw);
-        sp.className = 'id-note'; sp.removeAttribute('style');
+        sp.className = 'id-note' + (s.cls ? ' ' + s.cls : ''); sp.removeAttribute('style');
         sp.textContent = s.name;
-        if (s.col){ sp.style.background = s.col; sp.style.color = 'var(--ink)'; }
       });
     }
     // Desglose por cuerda: notas en crema, deletreadas
@@ -52853,7 +52847,7 @@ const AU = (() => {
     if (bd) Array.prototype.forEach.call(bd.children, function(cell){
       var kids = cell.children; if (kids.length < 2) return;
       var n = kids[1];
-      if (/^[A-G]#?$/.test(n.textContent)){ n.textContent = idSpell(n.textContent).name; n.style.color = 'var(--fg)'; }
+      if (/^[A-G]#?$/.test(n.textContent)) n.textContent = idSpell(n.textContent).name;
       if (kids[2] && /^T\d+$/.test(kids[2].textContent)) kids[2].textContent = 'traste ' + kids[2].textContent.slice(1);
     });
     // Diapasón: puntos elegidos con el color de su grado cuando hay acorde identificado
@@ -52896,12 +52890,12 @@ const AU = (() => {
     var P = document.getElementById('panel-identifier'); if (!P || document.getElementById('id-result-card')) return;
     var results = P.querySelector('.id-results');
     var notesRow = document.getElementById('id-sel-notes'); notesRow = notesRow ? notesRow.closest('.row') : null;
-    var play = P.querySelector('button[onclick="playIDChord()"]');
-    var clear = P.querySelector('button[onclick="clearID()"]');
+    var play = document.getElementById('id-play-btn');
+    var clear = document.getElementById('id-clear-btn');
     var card = document.createElement('div'); card.id = 'id-result-card'; card.className = 'card card-sm';
     P.insertBefore(card, P.querySelector('.card'));
     if (results) card.appendChild(results);
-    if (notesRow){ notesRow.className = 'id-row'; notesRow.style.margin = '0'; card.appendChild(notesRow); }
+    if (notesRow){ notesRow.className = 'id-row'; card.appendChild(notesRow); }
     var act = document.createElement('div'); act.className = 'id-actions';
     if (play){ play.className = 'play-btn play-btn-primary'; play.removeAttribute('style'); act.appendChild(play); }
     var pmode = P.querySelector('.play-mode'); if (pmode) act.appendChild(pmode);
@@ -53262,7 +53256,7 @@ const AU = (() => {
   // selector → [tipo, nombre en reposo, nombre sonando]
   var DEF = [
     ['button[onclick="playCurrentChord()"]', 'pri', 'Escuchar el acorde', 'Detener'],
-    ['button[onclick="playIDChord()"]',      'pri', 'Escuchar el acorde', 'Detener'],
+    ['#id-play-btn',                         'pri', 'Escuchar el acorde', 'Detener'],
     ['#comp-play-btn',                       'pri', 'Reproducir', 'Detener'],
     ['#comp-mini-play',                      'pri', 'Reproducir', 'Detener'],
     ['#toc-playBtn',                         'pri', 'Reproducir', 'Pausa'],
