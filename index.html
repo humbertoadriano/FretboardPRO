@@ -3583,6 +3583,33 @@ header{
 #panel-explorer .ctrl-tog{min-height:36px;}
 /* «Ver todas»: se ve como los demás (36 px) pero la zona táctil llega a 44 px */
 #panel-explorer .vnav-all-btn{position:relative;white-space:nowrap;}
+#comp-gen-btn.busy{opacity:.75;cursor:progress;}
+/* Vista «Cifrado»: la canción entera en una o dos pantallas (nombre + grado, 4 por fila) */
+.comp-view-row{display:flex;align-items:center;gap:8px;margin:4px 0 10px;padding:0 14px;}
+.comp-view-row[hidden]{display:none;}
+.comp-view-seg{display:flex;gap:4px;}
+.comp-view-seg .ctrl-tog{min-height:44px;}
+#panel-composer.comp-chart .comp-chord-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:4px!important;}
+#panel-composer.comp-chart .comp-chord{min-height:0!important;padding:8px 4px!important;gap:2px!important;}
+#panel-composer.comp-chart .comp-chord > svg,
+#panel-composer.comp-chart .comp-chord .soprano-note,
+#panel-composer.comp-chart .comp-chord .comp-chord-beats,
+#panel-composer.comp-chart .comp-chord .tc-dots,
+#panel-composer.comp-chart .comp-chord .comp-chord-tag{display:none!important;}
+#panel-composer.comp-chart .comp-chord .comp-chord-name{font-size:16px!important;}
+@media (min-width:1024px){#panel-composer.comp-chart .comp-chord-grid{grid-template-columns:repeat(8,minmax(0,1fr))!important;}}
+#comp-summary,#comp-sections{scroll-margin-top:72px;}
+/* Objetivos táctiles de 44 px en el Compositor */
+#panel-composer select,#panel-composer input[type=text],#panel-composer input[type=range],
+#panel-composer .pill,#panel-composer .v210-t,#panel-composer .comp-action-btn,#panel-composer .action-btn,
+#panel-composer .rpe-toggle-btn,#panel-composer #comp-tools-toggle,#panel-composer #comp-collapse-all-btn,
+#panel-composer .comp-tools-row button,#panel-composer .comp-tab-panel button,#panel-composer #comp-tab-panel button{min-height:44px;}
+#panel-composer .comp-sec-btn,#panel-composer .sec-menu-btn{min-width:44px;min-height:44px;}
+#panel-composer .pill,#panel-composer .comp-action-btn,#panel-composer #v210-n{min-width:44px;}
+#panel-composer .comp-sec-btn.ico-btn{width:44px!important;height:44px!important;min-height:44px!important;}
+#comp-seed-row button,#panel-composer .comp-seed-row button{min-width:44px;min-height:44px;}
+#panel-composer .comp-beat-btn,#panel-composer #v210-help-btn{position:relative;min-width:28px;min-height:28px;}
+#panel-composer .comp-beat-btn::after,#panel-composer #v210-help-btn::after{content:'';position:absolute;inset:-8px;}
 #panel-explorer .play-mode{display:flex;gap:4px;}
 #chord-info-card > div > .play-mode{grid-column:1/-1;grid-row:2;justify-self:end;}
 #chord-info-card > div > div:nth-child(2){grid-row:3;}
@@ -5764,7 +5791,7 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
     </div>
 
     <!-- M2 v179: Semilla reproducible / M13 v180: Historial de generaciones -->
-    <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;padding:5px 8px;background:var(--ink2);border-radius:6px;border:1px solid var(--ink4);">
+    <div id="comp-seed-row" style="display:flex;align-items:center;gap:6px;margin-bottom:8px;padding:5px 8px;background:var(--ink2);border-radius:6px;border:1px solid var(--ink4);">
       <span style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--fg3);letter-spacing:.5px;white-space:nowrap;">🎲 Semilla</span>
       <input id="comp-seed-input" type="text" placeholder="aleatoria" maxlength="40"
         style="flex:1;min-width:60px;max-width:140px;background:var(--ink3);border:1px solid var(--ink4);border-radius:4px;padding:3px 6px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--fg1);outline:none;"
@@ -6193,6 +6220,13 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
   </div>
 
   <!-- Sections output -->
+  <div class="comp-view-row" id="comp-view-row" hidden>
+    <span class="ctrl-lbl">Vista</span>
+    <div class="comp-view-seg" role="group" aria-label="Vista de la composición">
+      <button type="button" class="ctrl-tog on" data-compview="cards" aria-pressed="true">Tarjetas</button>
+      <button type="button" class="ctrl-tog" data-compview="chart" aria-pressed="false">Cifrado</button>
+    </div>
+  </div>
   <div id="comp-sections">
     <div class="comp-empty">
       <h3>✦ Listo para componer</h3>
@@ -14467,6 +14501,20 @@ document.addEventListener('click',e=>{
   _syncPlayModeBtns();
   if(b.closest('#panel-identifier'))playIDChord(); else playCurrentChord();
 });
+// Composer view: «Tarjetas» / «Cifrado» (remembered)
+function _compApplyView(){
+  const v=(function(){try{return localStorage.getItem('fp_compView')||'cards';}catch(e){return 'cards';}})();
+  const P=document.getElementById('panel-composer'); if(P)P.classList.toggle('comp-chart',v==='chart');
+  document.querySelectorAll('[data-compview]').forEach(b=>{const on=b.dataset.compview===v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});
+  const row=document.getElementById('comp-view-row');
+  if(row) row.hidden=!(typeof COMP_STATE!=='undefined'&&COMP_STATE.progression);
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('[data-compview]'); if(!b)return;
+  try{localStorage.setItem('fp_compView',b.dataset.compview);}catch(err){}
+  _compApplyView();
+});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_compApplyView);else _compApplyView();
 // Identifier controls (no inline handlers)
 document.addEventListener('click',e=>{
   const t=e.target.closest&&e.target.closest('#panel-identifier [data-idact],#panel-identifier [data-barre]'); if(!t)return;
@@ -28861,7 +28909,7 @@ function v210PostProcess(prog, opts, ctxInfo){
 
 function cGenerateProgression(opts){
   opts=opts||{};
-  if(!V210.on){ if(typeof _cSetSeedLabel==='function') _cSetSeedLabel(String(_cGetSeed())); const p0=_cGenCoreV209(opts); _cTruthfulTags(p0); return p0; }
+  if(!V210.on){ if(typeof _cSetSeedLabel==='function') _cSetSeedLabel(String(_cGetSeed())); const p0=_cGenCoreV209(opts); _cTruthfulTags(p0); _cSpellByFunction(p0); return p0; }
 
   let genre=opts.genre||'pop_modern';
   const ctxInfo={
@@ -28951,6 +28999,7 @@ function cGenerateProgression(opts){
   V210._report = prog._v210;
   try{ _assertRhythmicValidity(prog.formPlan.sections, ctxInfo.ts); }catch(e){ if(typeof console!=='undefined') console.error(e); }
   _cTruthfulTags(prog);
+  _cSpellByFunction(prog);
   if(typeof v210RenderBadge==='function') { try{ v210RenderBadge(); }catch(e){} }
   return prog;
 }
@@ -29019,6 +29068,38 @@ function _cExplorerChordId(q){
     }
   }
   return (_cExplorerIdCache[q] = id);
+}
+
+// ── Spelling by harmonic function ────────────────────────────────────────
+// The root (and slash bass) of every chord is spelled by its degree from the section key:
+// borrowed/altered degrees as flats (♭VI = A♭ in C, never G♯), passing diminished chords as
+// sharps (♯iv°, ♯i°7). A name that would need a double accidental is left as it was.
+const _C_LET='CDEFGAB', _C_LET_PC=[0,2,4,5,7,9,11];
+function _cSpellPc(pc, keyName, quality, isBass){
+  const m=String(keyName||'C').match(/^([A-G])([#b♯♭]?)/); if(!m) return null;
+  const kIdx=_C_LET.indexOf(m[1]); const kp=cNotePC(keyName);
+  const semi=((pc-kp)%12+12)%12;
+  const F=C_Q_FORMULA[quality]||[0,4,7];
+  const dim=!isBass && F.includes(3) && F.includes(6) && !F.includes(7);
+  // degree number (1-7) for each distance in semitones
+  const DEG=[1, dim?1:2, 2, dim?2:3, 3, 4, dim?4:5, 5, dim?5:6, 6, dim?6:7, 7];
+  const L=_C_LET[(kIdx+DEG[semi]-1)%7];
+  let acc=((pc-_C_LET_PC[_C_LET.indexOf(L)])%12+12)%12; if(acc>6) acc-=12;
+  if(Math.abs(acc)>1) return null;
+  return L+(acc===1?'#':acc===-1?'b':'');
+}
+function _cSpellByFunction(prog){
+  if(!prog||!prog.formPlan||!prog.formPlan.sections) return;
+  prog.formPlan.sections.forEach(sec=>(sec.chords||[]).forEach(c=>{
+    if(!c||typeof c.display!=='string') return;
+    const m=c.display.match(/^([A-G][#b]?)(.*?)(?:\/([A-G][#b]?))?$/); if(!m) return;
+    const r=((c.root%12)+12)%12;
+    const root=_cSpellPc(r, sec.key||prog.key, c.quality, false);
+    if(!root || cNotePC(root)!==r) return;
+    let bass=m[3]||null;
+    if(bass){ const bp=cNotePC(bass); const b2=_cSpellPc(bp, sec.key||prog.key, c.quality, true); if(b2&&cNotePC(b2)===bp) bass=b2; }
+    c.display=root+m[2]+(bass?'/'+bass:'');
+  }));
 }
 
 // ── wrapper de voicings: ISVL en junturas ─────────────────────────────────
@@ -32531,7 +32612,23 @@ function compInitSelectors(){
     } catch(e){}
   });
 
-  document.getElementById('comp-gen-btn').addEventListener('click', function(){ window.compGenerate(); });
+  // «Generar»: show «Generando…» and let the page paint before the ~0.5 s of work, then
+  // bring the new composition into view (it starts two screens below the settings).
+  document.getElementById('comp-gen-btn').addEventListener('click', function(){
+    const b=this; if(b.dataset.busy) return;
+    b.dataset.busy='1'; b.setAttribute('aria-busy','true'); b.classList.add('busy');
+    const label=b.textContent; b.textContent='Generando…';
+    requestAnimationFrame(()=>setTimeout(()=>{
+      try{ window.compGenerate(); }
+      finally{
+        b.textContent=label; b.removeAttribute('aria-busy'); b.classList.remove('busy'); delete b.dataset.busy;
+        const res=document.getElementById('comp-summary');
+        const target=(res&&res.offsetParent)?res:document.getElementById('comp-sections');
+        if(target && target.getBoundingClientRect().top>innerHeight*0.6)
+          target.scrollIntoView({behavior:'smooth',block:'start'});
+      }
+    },0));
+  });
   compRenderTraits();
   compRenderSaved();
   compUpdateDNACopyBtn();
@@ -32835,7 +32932,15 @@ function compGenerate(){
       toastParts.push(`Outro: ${label} · ${bars}c`);
     }
     if(toastParts.length){
-      COMP_STATE.voicings=cApplyVoicings(COMP_STATE.progression.flatChords,COMP_STATE.progression.genre);
+      // Re-voice the whole piece the same way the first pass did (soprano line if active)
+      const _flat=COMP_STATE.progression.flatChords, _g=COMP_STATE.progression.genre;
+      if(document.getElementById('comp-soprano-pill')?.classList.contains('active') && typeof cGenSopranoLine==='function'){
+        const gen=cGenSopranoLine(_flat), locks=COMP_STATE.sopranoLocks||{};
+        COMP_STATE.sopranoTargets=gen.map((pc,i)=>(locks[i]!==undefined)?locks[i]:pc);
+        COMP_STATE.voicings=cApplyVoicingsWithSoprano(_flat,_g,COMP_STATE.sopranoTargets,3.0);
+      } else {
+        COMP_STATE.voicings=cApplyVoicings(_flat,_g);
+      }
   if(document.getElementById('comp-tab-panel')?.style.display!=='none') compTabBuild();
       compRenderSections();
       compUpdateSummary();
@@ -32954,6 +33059,7 @@ function _compSecCfgHTML(sec) {
 }
 
 function compRenderSections(){
+  if(typeof _compApplyView==='function') setTimeout(_compApplyView,0); // show «Vista» once there is a composition
   const cont=document.getElementById('comp-sections');
   cont.innerHTML='';
   const prog=COMP_STATE.progression;
