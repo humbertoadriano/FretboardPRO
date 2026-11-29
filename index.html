@@ -21687,9 +21687,15 @@ function _cHashSeed(str) {
   return h || 1; // nunca 0
 }
 
+// A seed shown by the app is «N» or «N-k» (k = which of the candidates was chosen); typed
+// back it reproduces that exact composition. Any other text is hashed.
+let _cSeedPick = null, _cSeedLbl = null;
 function _cInitSeed(seedInput) {
+  _cSeedPick = null;
   if (typeof seedInput === 'string' && seedInput.trim()) {
-    _cSeed = _cHashSeed(seedInput.trim());
+    const t = seedInput.trim(), m = t.match(/^(\d{1,10})(?:-(\d))?$/);
+    if (m && +m[1] > 0) { _cSeed = (+m[1]) >>> 0; if (m[2] != null) _cSeedPick = +m[2]; }
+    else _cSeed = _cHashSeed(t);
   } else if (typeof seedInput === 'number' && seedInput > 0) {
     _cSeed = seedInput >>> 0;
   } else {
@@ -21708,6 +21714,9 @@ _cInitSeed(null);
 
 // Exponer para UI y save/load
 window._cGetSeed = () => _cSeed;
+// Seed to show / save / export: the one that reproduces the last composition
+window._cSeedLabel = () => (_cSeedLbl != null ? _cSeedLbl : String(_cSeed));
+window._cSetSeedLabel = (l) => { _cSeedLbl = l; };
 window._cInitSeed = _cInitSeed;
 window._cRng = _cRng; // solo para testing
 window._cFillFromCycles = typeof _cFillFromCycles !== 'undefined' ? _cFillFromCycles : null; // v209: testing
@@ -22623,12 +22632,26 @@ function cBuildFormPlan(formKey, opts){
 
   // Track current key/mode as we traverse sections
   let curKey = pK, curMode = pM;
+  // A modulating bridge is a contrast area: the section after it returns to the key the
+  // bridge left (AABA → the last A is home again). Only a lift (up_step…) or a section
+  // labelled «modulado» keeps the new key (final chorus a step up).
+  let bridgeReturn = null;
+  const PERSISTENT_MOD = /^up_/;
 
   for(let i = 0; i < plan.sections.length; i++){
     const s = plan.sections[i];
 
     // Check if tonalMap has an entry for this section
     const mapEntry = tonalMap.find(e => e.sectionId === s.id);
+    if(bridgeReturn && !mapEntry && !s.modulateTo && !s.key && !/modulad/i.test(s.label||'')){
+      s.modulationFromPrev = {
+        sourceKey: curKey, sourceMode: curMode,
+        targetKey: bridgeReturn.key, targetMode: bridgeReturn.mode,
+        relation: 'retorno', modType: 'pivot',
+      };
+      curKey = bridgeReturn.key; curMode = bridgeReturn.mode;
+    }
+    bridgeReturn = null;
     if(mapEntry){
       curKey  = mapEntry.key  || curKey;
       curMode = mapEntry.mode || curMode;
@@ -22640,6 +22663,8 @@ function cBuildFormPlan(formKey, opts){
     // Apply modulateTo from form template (existing system)
     // v92b fix: resolve relative to curKey/curMode (active tonal center), not pK/pM (original root)
     if(s.modulateTo && i > 0){
+      if(s.arc === 'bridge' && !(typeof s.modulateTo === 'string' && PERSISTENT_MOD.test(s.modulateTo)))
+        bridgeReturn = {key: curKey, mode: curMode};
       const t = cResolveModTarget(s.modulateTo, curKey, curMode);
       s.key  = t.key;
       s.mode = t.mode;
@@ -26636,7 +26661,7 @@ function _cGenHarmonic(sec, traits, genre, prevLast, defaultBeats, retK, retM) {
     } else {
       modChords = cComputeModulation(sec.modulationFromPrev);
     }
-    modChords.forEach(mc => { mc.beats = mc.beats || defaultBeats; chords.push(mc); });
+    modChords.forEach(mc => { mc.beats = mc.beats || defaultBeats; mc._modLead = true; chords.push(mc); });
     if (modChords.length) sec.modulationFromPrev.pivotChord = modChords[0];
   }
 
@@ -26921,7 +26946,16 @@ function _cApplySectionContrast(chords, sec, genre){
   const pol = _cContrastPolicy(genre);
   let out = chords;
   if (pol.rotate){
-    out = _cRotateToDegree(out, _cIntentStartDegree(intent));
+    // Rotate only the body: the modulation chords that open the section and the closing
+    // cadence (last two chords) stay where they are — otherwise the I of an authentic
+    // cadence ends up first and the section «ends» on the V (period_mod: …G7♭9 Gm7).
+    let lead = 0; while (lead < out.length && out[lead]._modLead) lead++;
+    const keepTail = (sec.arc !== 'cyclic' && sec.cadenceTarget && sec.cadenceTarget !== 'turnaround') ? 2 : 0;
+    const bodyEnd = out.length - keepTail;
+    if (bodyEnd - lead >= 2){
+      const body = _cRotateToDegree(out.slice(lead, bodyEnd), _cIntentStartDegree(intent));
+      out = out.slice(0, lead).concat(body, out.slice(bodyEnd));
+    }
   }
   if (pol.cadence){
     out = _cShapeCadence(out, intent, sec.key, sec.mode);
@@ -27209,10 +27243,14 @@ function _makeMinorV(key2, mode2, traits2, ctx2){
   } else if(traits2.alteration_density >= 0.4){
     q = _cRng() < 0.6 ? '7b9' : '7';
   }
-  const roman = (C_ROMAN[mode2]||C_ROMAN.minor)[4];
+  // In natural minor the major V is borrowed from harmonic minor (raised 7th): not diatonic.
+  const natural = mode2 === 'minor';
+  const roman = natural ? 'V' : (C_ROMAN[mode2]||C_ROMAN.minor)[4];
   return {root:vRoot, quality:q, degree:4, roman, bass:null,
-    explain:`V${q==='7'?'7':q==='7b9'?'7♭9':'alt'} (${mode2.replace('_',' ')}) → Im`,
-    tag:'diatonic', display:cChordCtx(vRoot, q, ctx2)};
+    explain: natural
+      ? `V${q==='7'?'7':q==='7b9'?'7♭9':'alt'} de la menor armónica (sensible) → i`
+      : `V${q==='7'?'7':q==='7b9'?'7♭9':'alt'} (${mode2.replace('_',' ')}) → Im`,
+    tag: natural ? 'harm_V' : 'diatonic', display:cChordCtx(vRoot, q, ctx2)};
 }
 
 function cGenCadence(sec,traits,bar,total,prev,genre,retK,retM){
@@ -27252,8 +27290,10 @@ function cGenCadence(sec,traits,bar,total,prev,genre,retK,retM){
     return vi;
   }
 
-  // Use idiomatic minor dominant when mode demands it
-  const _useMinorV = mode==='harmonic_minor' || mode==='melodic_minor';
+  // Use idiomatic minor dominant when mode demands it. In natural minor a tonal cadence
+  // also needs the major V (leading tone): Cm → G7, not Gm7. Modal genres keep the v.
+  const _useMinorV = mode==='harmonic_minor' || mode==='melodic_minor'
+    || (mode==='minor' && (traits.modal_vs_tonal==null || traits.modal_vs_tonal < 0.5));
 
   if(target==='half'){
     if(isLast){
@@ -28821,7 +28861,7 @@ function v210PostProcess(prog, opts, ctxInfo){
 
 function cGenerateProgression(opts){
   opts=opts||{};
-  if(!V210.on) return _cGenCoreV209(opts);
+  if(!V210.on){ if(typeof _cSetSeedLabel==='function') _cSetSeedLabel(String(_cGetSeed())); const p0=_cGenCoreV209(opts); _cTruthfulTags(p0); return p0; }
 
   let genre=opts.genre||'pop_modern';
   const ctxInfo={
@@ -28848,7 +28888,8 @@ function cGenerateProgression(opts){
   }
 
   const seed0 = (typeof _cGetSeed==='function') ? _cGetSeed() : 1;
-  const N = (V210.idm||V210.variance) ? Math.max(1,Math.min(6,V210.N)) : 1;
+  const pinned = (typeof _cSeedPick==='number') ? _cSeedPick : null;
+  const N = (V210.idm||V210.variance) ? Math.max(1,Math.min(6,V210.N), pinned!=null?pinned+1:1) : 1;
 
   const cands=[];
   for(let k=0;k<N;k++){
@@ -28858,9 +28899,9 @@ function cGenerateProgression(opts){
     try{ p=_cGenCoreV209(opts); }catch(e){ if(k===0) throw e; continue; }
     if(!p||!p.flatChords||!p.flatChords.length) continue;
     const sc=V210.idm ? v210ScoreProg(p,genre,p.traits||{}) : {score:50,parts:{}};
-    cands.push({prog:p, sc:sc, fp:v210Fingerprint(p), seed:(typeof _cGetSeed==='function'?_cGetSeed():0)});
+    cands.push({prog:p, sc:sc, fp:v210Fingerprint(p), seed:(typeof _cGetSeed==='function'?_cGetSeed():0), k:k});
   }
-  if(!cands.length){ if(typeof _cInitSeed==='function') _cInitSeed(seed0); return _cGenCoreV209(opts); }
+  if(!cands.length){ if(typeof _cInitSeed==='function') _cInitSeed(seed0); if(typeof _cSetSeedLabel==='function') _cSetSeedLabel(String(seed0)); return _cGenCoreV209(opts); }
 
   // ── selección: idiomaticidad, filtrada por varianza ─────────────────────
   // Con semilla explícita la varianza se desactiva: reproducibilidad estricta.
@@ -28871,7 +28912,9 @@ function cGenerateProgression(opts){
   }catch(e){}
   cands.sort((a,b)=>b.sc.score-a.sc.score);
   let chosen=cands[0];
-  if(V210.variance && !seededByUser && V210._fp.length){
+  const pinnedC = pinned!=null ? cands.find(c=>c.k===pinned) : null;
+  if(pinnedC) chosen=pinnedC;
+  else if(V210.variance && !seededByUser && V210._fp.length){
     const fresh=cands.filter(c=>V210._fp.every(f=>v210FpDistance(c.fp,f)>0.34));
     if(fresh.length) chosen=fresh[0];
     else{
@@ -28886,6 +28929,10 @@ function cGenerateProgression(opts){
   }
   if(!seededByUser) V210._fp.unshift(chosen.fp);
   if(V210._fp.length>6) V210._fp.length=6;
+
+  // Reproducible label: the top-scored candidate is what a typed «seed0» gives back;
+  // any other choice (variety filter) needs its index: «seed0-k».
+  if(typeof _cSetSeedLabel==='function') _cSetSeedLabel(chosen===cands[0] ? String(seed0) : seed0+'-'+chosen.k);
 
   // ── post-proceso determinista respecto de la semilla original ───────────
   if(typeof _cInitSeed==='function') _cInitSeed(seed0);
@@ -28903,8 +28950,75 @@ function cGenerateProgression(opts){
   };
   V210._report = prog._v210;
   try{ _assertRhythmicValidity(prog.formPlan.sections, ctxInfo.ts); }catch(e){ if(typeof console!=='undefined') console.error(e); }
+  _cTruthfulTags(prog);
   if(typeof v210RenderBadge==='function') { try{ v210RenderBadge(); }catch(e){} }
   return prog;
+}
+
+// ── Truthful harmonic tags ───────────────────────────────────────────────
+// Several generators (style loops, cadences, specialists) stamp tag:'diatonic' on every
+// chord they build. This final pass checks it against the section's scale (or the key a
+// pivot names in its explanation): a chord outside it becomes «Préstamo modal» when it
+// fits a mode on the same tonic, otherwise «Cromático»; a diatonic chord whose roman
+// numeral names another degree gets the right numeral.
+const _C_ROMAN_BY_SEMI = ['I','♭II','II','♭III','III','IV','♯IV','V','♭VI','VI','♭VII','VII'];
+const _C_PARALLEL_MODES = ['major','minor','dorian','phrygian','lydian','mixolydian','harmonic_minor','melodic_minor'];
+function _cRomanFor(rootPc, keyPc, quality){
+  const semi = ((rootPc - keyPc) % 12 + 12) % 12;
+  let r = _C_ROMAN_BY_SEMI[semi];
+  const f = C_Q_FORMULA[quality] || [0,4,7];
+  const minor = f.includes(3) && !f.includes(4);
+  if (minor) r = r.replace(/[IV]+/, m => m.toLowerCase());
+  if (f.includes(3) && f.includes(6) && !f.includes(7)) r += f.includes(9) ? '°7' : (f.includes(10) ? 'ø' : '°');
+  else if (f.includes(4) && f.includes(8) && !f.includes(7)) r += '+';
+  return r;
+}
+function _cTruthfulTags(prog){
+  if (!prog || !prog.formPlan || !prog.formPlan.sections) return;
+  prog.formPlan.sections.forEach(sec => {
+    (sec.chords || []).forEach(c => {
+      if (!c || c.tag !== 'diatonic') return;
+      const F = C_Q_FORMULA[c.quality]; if (!F) return;
+      const m = String(c.explain || '').match(/diatónico de ([A-G][#b♯♭]?) ([a-z_]+)/);
+      const key = m ? m[1].replace('♯','#').replace('♭','b') : (sec.key || prog.key);
+      const mode = m ? m[2] : (sec.mode || prog.mode);
+      const sc = C_SCALES[mode]; if (!sc) return;
+      const kp = cNotePC(key), r = ((c.root % 12) + 12) % 12;
+      const fits = md => { const set = new Set((C_SCALES[md] || []).map(i => (kp + i) % 12));
+        return F.every(x => set.has((r + x) % 12)); };
+      if (fits(mode)){
+        const deg = sc.findIndex(i => (kp + i) % 12 === r);
+        if (deg >= 0 && c.degree != null && c.degree !== deg){ c.degree = deg; c.roman = _cRomanFor(r, kp, c.quality); }
+        return;
+      }
+      const from = _C_PARALLEL_MODES.find(md => md !== mode && fits(md));
+      c.roman = _cRomanFor(r, kp, c.quality);
+      c.degree = null;
+      if (from){ c.tag = 'modal_int'; c.explain = (c.explain ? c.explain + ' · ' : '') + 'préstamo de ' + key + ' ' + from.replace(/_/g,' '); }
+      else { c.tag = 'chromatic'; c.explain = (c.explain ? c.explain + ' · ' : '') + 'fuera de ' + key + ' ' + mode.replace(/_/g,' '); }
+    });
+  });
+}
+
+// Composer quality → Explorer chord id (same id, or the Explorer chord with the same notes)
+const _cExplorerIdCache = {};
+function _cExplorerChordId(q){
+  if(q in _cExplorerIdCache) return _cExplorerIdCache[q];
+  let id = null;
+  if(typeof ALL_CHORDS !== 'undefined'){
+    if(ALL_CHORDS.some(c=>c.id===q)) id = q;
+    else {
+      const F = C_Q_FORMULA[q];
+      if(F){
+        const key = f => [...new Set(f.map(x=>x%12))].sort((a,b)=>a-b).join(',');
+        const want = key(F);
+        const hit = ALL_CHORDS.find(c=>c.f.length===F.length && key(c.f)===want)
+                 || ALL_CHORDS.find(c=>key(c.f)===want);
+        id = hit ? hit.id : null;
+      }
+    }
+  }
+  return (_cExplorerIdCache[q] = id);
 }
 
 // ── wrapper de voicings: ISVL en junturas ─────────────────────────────────
@@ -29474,7 +29588,28 @@ function cGetShapeCandidates(chord, genre) {
   return candidates;
 }
 
+// Every candidate must actually spell its chord: only chord tones (plus the slash bass),
+// the tones a guitarist can't leave out (getRequiredNotes, the Explorer rule) and the
+// right bass. Some C_SHAPES don't (barre_A_add9 = x02222 has F♯ and no 9; Bbm11 x13124
+// has no 11): they are dropped here. If nothing passes, the original list is kept.
 function cGetCandidates(chord, genre) {
+  const all = _cGetCandidatesRaw(chord, genre);
+  const F = C_Q_FORMULA[chord.quality];
+  if (!F || !all.length || typeof getRequiredNotes !== 'function') return all;
+  const r = ((chord.root % 12) + 12) % 12;
+  const bassPc = (chord.bass != null) ? (((typeof chord.bass === 'number' ? chord.bass : cNotePC(chord.bass)) % 12) + 12) % 12 : null;
+  const allowed = new Set(F.map(x => (r + x) % 12)); if (bassPc != null) allowed.add(bassPc);
+  const req = getRequiredNotes(F, F.map(x => CHR[(r + x) % 12])).map(n => CHR.indexOf(n));
+  const wantBass = bassPc != null ? bassPc : r;
+  const ok = all.filter(c => {
+    if (!c || !c.midi || !c.midi.length) return false;
+    const pcs = c.midi.map(m => ((m % 12) + 12) % 12);
+    return pcs.every(p => allowed.has(p)) && req.every(p => pcs.includes(p))
+        && ((Math.min(...c.midi) % 12) + 12) % 12 === wantBass;
+  });
+  return ok.length ? ok : all;
+}
+function _cGetCandidatesRaw(chord, genre) {
   const formula = C_Q_FORMULA[chord.quality];
   if (!formula) return [];
 
@@ -29569,9 +29704,12 @@ function cGetCandidates(chord, genre) {
       // Resolve names needed by getSlashVoicings
       const rootName = NOTE_SHARP[((rootPC)+12)%12];
       const bassName = NOTE_SHARP[((bassPC)+12)%12];
-      const chordId  = chord.quality || chord.chordId || 'maj';
+      // The Composer's quality names are not the Explorer's ('m7' vs 'min7', 'm6' vs 'min6'):
+      // an unknown id made the Explorer engine fall back to a major triad (Am7/E → A/E).
+      const chordId  = _cExplorerChordId(chord.quality || chord.chordId || 'maj');
       // getSlashVoicings returns array of 6-element voicing arrays [{fret,note,mute}]
       try {
+        if(!chordId) throw new Error('sin equivalente en el Explorador');
         const slashVoicings = getSlashVoicings(rootName, chordId, bassName, 'standard');
         if(slashVoicings && slashVoicings.length){
           const C_TUNING_LOCAL = [40,45,50,55,59,64];
@@ -31955,7 +32093,7 @@ function cRenderMiniFretboardWithSoprano(voicingArr){
 // ── TAG LABELS ──
 const C_TAG_LABELS={diatonic:'Diatónico',sec_dom:'Dom. 2aria',modal_int:'Préstamo modal',
   tritone_sub:'Sub. tritonal',pivot:'Pivote',andaluza:'Andaluza',blues:'Blues',
-  bridge_return:'Retorno A',modal_vamp:'Modal vamp'};
+  bridge_return:'Retorno A',modal_vamp:'Modal vamp',harm_V:'V de menor armónica',chromatic:'Cromático'};
 
 // ── HARMONIC ANALYSIS BADGE FOR COMPOSER CHORD CARDS ──────────────────────
 // Returns HTML string: function badge + optional borrowed marker + tension pills
@@ -32573,8 +32711,6 @@ function compGenerate(){
     const seedInput = document.getElementById('comp-seed-input')?.value?.trim() || '';
     _cInitSeed(seedInput || null);
     // Mostrar la semilla numérica actual para reproducibilidad
-    const seedDisplay = document.getElementById('comp-seed-display');
-    if (seedDisplay) seedDisplay.textContent = _cGetSeed();
 
     COMP_STATE.lockedChords=new Set();
     COMP_STATE.selectedIdx=null;
@@ -32612,6 +32748,7 @@ function compGenerate(){
       rhythmPlan:rhythmPlan,
       planBySectionId:planBySectionId});
     COMP_STATE.progression=prog;
+    { const sd=document.getElementById('comp-seed-display'); if(sd) sd.textContent=_cSeedLabel(); }
 
 
     // ME-4.D: soprano-directed voicings when toggle active
@@ -32640,7 +32777,7 @@ function compGenerate(){
 
     // M13 v180: guardar en historial de sesión (máximo 5, FIFO)
     (function _saveGenHistory(){
-      const seed = _cGetSeed();
+      const seed = _cSeedLabel();
       const label = `${C_GENRES[genre]?.label||genre} · ${key} ${mode.replace(/_/g,' ')} · ${prog.formPlan.formKey}`;
       // Deep copy voicings (array of candidate objects, not flat MIDI arrays)
       let voicingsCopy = null;
@@ -36117,7 +36254,7 @@ window.compSaveProg=async function(){
       return {root:c.root,quality:c.quality,roman:c.roman,display:c.display,beats:c.beats||null};
     }),
     totalBars:prog.totalBars,
-    seed: (typeof _cGetSeed === 'function') ? _cGetSeed() : null,
+    seed: (typeof _cSeedLabel === 'function') ? _cSeedLabel() : null,
     savedAt:Date.now(), _v:'179',
   };
   window._COMP_SAVED.unshift(entry);
@@ -37792,7 +37929,7 @@ window.compCopyText = function(){
     lines.push(label.padEnd(wid+2) + names);
   }
 
-  const seed = (typeof _cGetSeed === 'function') ? _cGetSeed() : null;
+  const seed = (typeof _cSeedLabel === 'function') ? _cSeedLabel() : null;
   if(seed){ lines.push(''); lines.push('Semilla: ' + seed); }
 
   const text = lines.join('\n');
@@ -37841,7 +37978,7 @@ window.compExportChordPro = function(){
   lines.push(`{time: ${tsMap[ts]||ts+'/4'}}`);
   lines.push(`{capo: ${S.capo||0}}`);
   // M12 v179: incluir semilla para reproducibilidad
-  const exportSeed = (typeof _cGetSeed === 'function') ? _cGetSeed() : null;
+  const exportSeed = (typeof _cSeedLabel === 'function') ? _cSeedLabel() : null;
   if (exportSeed) lines.push(`# Semilla de generación: ${exportSeed}  (pégala en el campo Semilla para reproducir)`);
   lines.push('');
   lines.push(`# Forma: ${prog.formPlan.formKey.replace(/_/g,' ')} · ${prog.totalBars} compases · ${prog.formPlan.sections.length} secciones`);
@@ -47528,8 +47665,9 @@ window.compGenerate = function(){
     // Semilla
     var seedInput = document.getElementById('comp-seed-input')?.value?.trim() || '';
     _cInitSeed(seedInput || null);
-    var seedDisplay = document.getElementById('comp-seed-display');
-    if(seedDisplay) seedDisplay.textContent = _cGetSeed();
+    // Free mode: the initial seed reproduces it (no candidate selection here)
+    if(typeof _cSetSeedLabel==='function') _cSetSeedLabel(String(_cGetSeed()));
+    var _sdFm = document.getElementById('comp-seed-display'); if(_sdFm) _sdFm.textContent = _cSeedLabel();
 
     COMP_STATE.lockedChords    = new Set();
     COMP_STATE.selectedIdx     = null;
