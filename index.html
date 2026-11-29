@@ -4605,6 +4605,7 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
     <button class="ctrl-tog" id="scale-overlay-btn" onclick="toggleScaleOverlay()" title="Mostrar la escala en el diapasón">Escala</button>
     <button class="ctrl-tog" id="caged-overlay-btn" onclick="toggleCagedOverlay()" title="Resaltar caja CAGED activa en el mástil">Caja CAGED</button>
     <button class="ctrl-tog" id="fingering-btn" onclick="toggleFingering()" title="Mostrar digitación de mano izquierda">Digitación</button>
+    <span class="ctrl-lbl fingering-note" id="fingering-note" role="status" hidden></span>
     <!-- Cejilla -->
     <div style="display:flex;align-items:center;gap:5px;padding-left:8px;border-left:1px solid var(--ink5);">
       <span class="lbl" style="margin:0;">Cejilla</span>
@@ -8187,7 +8188,24 @@ const IV_CLASSES=['iv-1','iv-3','iv-5','iv-7','iv-9','iv-x','iv-9','iv-x'];
 const SCALE_ES={'Major (Ionian)':'mayor (jónica)','Dorian':'dórica','Phrygian':'frigia','Lydian':'lidia','Mixolydian':'mixolidia','Natural Minor':'menor natural',
   'Harmonic Minor':'menor armónica','Melodic Minor':'menor melódica','Locrian':'locria'};
 // Escribe la escala con una letra por grado (A♯ lidia → B♭ lidia: B♭ C D E F G A)
-function scaleSpell(rootSharp, steps){
+// Name of a chord tone spelled by its degree (E♭m: 5 → B♭; F♯maj7: 7 → E♯); null if
+// `pc` is not in the chord. Root spelled like the root picker (D♭ E♭ F♯ A♭ B♭).
+function chordToneName(root, chord, pc){
+  const LET='CDEFGAB', NAT=[0,2,4,5,7,9,11];
+  const RD={'C#':'D♭','D#':'E♭','F#':'F♯','G#':'A♭','A#':'B♭'}, rd=RD[root]||root, rpc=nIdx(root);
+  for(let i=0;i<chord.f.length;i++){
+    if((rpc+chord.f[i])%12!==pc)continue;
+    const m=String(chord.iv[i]||'1').match(/(\d+)/), deg=m?+m[1]:1;
+    const li=(LET.indexOf(rd[0])+deg-1)%7, d=((pc-NAT[li]+18)%12)-6;
+    return LET[li]+({'-2':'𝄫','-1':'♭','0':'','1':'♯','2':'𝄪'}[d]||'');
+  }
+  return null;
+}
+
+// `preferRoot` (optional, e.g. 'F♯'): spell the scale from that name when it needs no
+// double accidentals, so a scale built on a chord tone matches the chord's spelling
+// (F♯maj7 → F♯ lidia, not G♭ lidia).
+function scaleSpell(rootSharp, steps, preferRoot){
   const LET='CDEFGAB', NAT=[0,2,4,5,7,9,11], rpc=nIdx(rootSharp);
   const degs = steps.length===7 ? [1,2,3,4,5,6,7] : steps.map(st=>[1,2,2,3,3,4,4,5,6,6,7,7][st]);
   const FLAT={'C#':'D♭','D#':'E♭','F#':'G♭','G#':'A♭','A#':'B♭'}, SHP={'C#':'C♯','D#':'D♯','F#':'F♯','G#':'G♯','A#':'A♯'};
@@ -8200,6 +8218,7 @@ function scaleSpell(rootSharp, steps){
     }
     return {root:out[0], notes:out, acc:acc};
   };
+  if(preferRoot){ const p=tryRoot(preferRoot); if(p) return p; }
   const cands=[CHR[rpc].length===1?CHR[rpc]:FLAT[CHR[rpc]], CHR[rpc].length===1?null:SHP[CHR[rpc]]].filter(Boolean).map(tryRoot).filter(Boolean);
   if(!cands.length) return {root:noteDisp(rootSharp), notes:steps.map(st=>noteDisp(CHR[(rpc+st)%12]))};
   cands.sort(function(a,b){ return a.acc-b.acc; });
@@ -8553,24 +8572,12 @@ function searchChords(query){
 }
 
 // ── VOICING ENGINE ──
-// Digitability rules (v2 — revised for accuracy):
-// 1. Global span:
-//    • With barre: max 4 frets (index anchors the minimum).
-//    • Without barre: max 3 frets (every fret needs an independent finger).
-// 2. Adjacent-string span: fret difference between consecutive fretted strings
-//    must not exceed 3 on strings 1-2 apart, or 4 on strings 3+ apart.
-//    At high positions (≥8) adjacent-string max reduces to 2 (frets are closer,
-//    hand is more compressed — Berklee Guitar Technique vol.2).
-// 3. Barre validity: detected only when notes at minFret are on CONTIGUOUS strings
-//    with no open strings inside the span. No open strings allowed within barre span.
-// 4. Max 4 fingers (barre counts as 1).
-// 5. No muted strings embedded between sounding strings (interior mutes).
-//    High-end trailing mutes are allowed (strumming hand avoids them), but
-//    2+ consecutive trailing mutes are penalised (flagged via voicingDifficulty).
-// 6. High-string triads: up to 3 low-end mutes allowed when ≥3 strings sound
-//    (enables jazz/funk upper-string voicings, e.g. x-x-x-7-8-7).
+// Digitability (v3): isDigitable keeps the string-muting rules and delegates the hand
+// to _searchFingering (exhaustive 4-finger search with real barres, finger order and
+// stretch limits). The v2 shape heuristics rejected standard shapes such as E6
+// 8-10-10-9-10-8, Am6 x35545 and maj9 x3243x. Measured with voicing-audit/.
 
-// ── Helper: detect true barre (shared by isDigitable & assignFingers) ──
+// ── Helper: detect true barre (used by voicingDifficulty and CAGED detection) ──
 // Returns {isBarre, barreLoStr, barreHiStr, minFret} or {isBarre:false}
 function _detectBarreInfo(voicing){
   const pressed=voicing.map((v,si)=>({...v,si})).filter(v=>!v.mute&&v.fret>0);
@@ -8595,137 +8602,32 @@ function _detectBarreInfo(voicing){
 
 function isDigitable(voicing){
   const sounding=voicing.map((v,si)=>({...v,si})).filter(v=>!v.mute);
-  const pressed=sounding.filter(v=>v.fret>0);
-  // Rule 5 runs first: a muted string between sounding strings is only playable
-  // when the finger on the next-lower string is fretted and can lean on it to damp it
-  // (drop 3 8x998x, shells 8x89xx). Otherwise it rings when strumming (0xx000, x3x0x0).
+  // Muted string between sounding strings: playable only if the finger on the next-lower
+  // string is fretted and can lean on it to damp it (drop 3 8x998x, shells 8x89xx).
+  // Otherwise it rings when strumming (0xx000, x3x0x0).
   if(sounding.length>=2){
     const ss=sounding.map(v=>v.si);
     for(let si=ss[0]+1;si<ss[ss.length-1];si++){
       if(voicing[si].mute&&!(!voicing[si-1].mute&&voicing[si-1].fret>0))return false;
     }
   }
-  if(pressed.length<=1)return true;
-
-  const minFret=Math.min(...pressed.map(v=>v.fret));
-  const maxFret=Math.max(...pressed.map(v=>v.fret));
-  const span=maxFret-minFret;
-
-  // ── Barre detection (unified helper) ──
-  const {isBarre,barreLoStr,barreHiStr}=_detectBarreInfo(voicing);
-
-  // Rule 1: global span — allow 4 frets for both barre and non-barre
-  // Non-barre chords regularly span 4 frets (e.g. altered dominant shapes)
-  if(span>4)return false;
-
-  const byStr=[...pressed].sort((a,b)=>a.si-b.si);
-
-  // Rule 2: adjacent-string span — tighter at high positions (≥8)
-  // Allow spread=4 only when one of the pair sits on the barre fret (index anchored)
-  const isHighPos=minFret>=8;
-  const barreFret=isBarre?minFret:null;
-  for(let i=1;i<byStr.length;i++){
-    const strDist=byStr[i].si-byStr[i-1].si;
-    const fretDist=Math.abs(byStr[i].fret-byStr[i-1].fret);
-    const onBarre=barreFret!==null&&(byStr[i].fret===barreFret||byStr[i-1].fret===barreFret);
-    let maxSpread;
-    if(strDist<=2){maxSpread=isHighPos?2:(onBarre?4:3);}
-    else{maxSpread=isHighPos?3:4;}
-    if(fretDist>maxSpread)return false;
-  }
-
-  // Rule 3 + 4: finger count
-  if(isBarre){
-    // Count fingers: 1 for barre + independent extras above minFret
-    const aboveBarre=pressed.filter(v=>v.fret>minFret);
-    const groups={};
-    aboveBarre.forEach(v=>{if(!groups[v.fret])groups[v.fret]=[];groups[v.fret].push(v.si);});
-    let extra=0;
-    Object.values(groups).forEach(strings=>{
-      const srt=[...strings].sort((a,b)=>a-b);let i=0;
-      while(i<srt.length){if(i+1<srt.length&&srt[i+1]-srt[i]===1){extra++;i+=2;}else{extra++;i++;}}
-    });
-    if(1+extra>4)return false;
-  }else{
-    // No barre — count fingers across all frets; adjacent strings at same fret share one
-    const allFrets=[...new Set(pressed.map(v=>v.fret))].sort((a,b)=>a-b);
-    let fingers=0;
-    allFrets.forEach(fret=>{
-      const atFret=pressed.filter(v=>v.fret===fret).map(v=>v.si).sort((a,b)=>a-b);
-      let i=0;
-      while(i<atFret.length){
-        if(i+1<atFret.length&&atFret[i+1]-atFret[i]===1){fingers++;i+=2;}
-        else{fingers++;i++;}
-      }
-    });
-    if(fingers>4)return false;
-  }
-
-  // Rule 5: no interior muted strings between sounding strings
-  const soundingStr=sounding.map(v=>v.si).sort((a,b)=>a-b);
-  if(soundingStr.length>=2){
-    const loStr=soundingStr[0];
-    const hiStr=soundingStr[soundingStr.length-1];
-    for(let si=loStr+1;si<hiStr;si++){
-      if(voicing[si].mute&&!(!voicing[si-1].mute&&voicing[si-1].fret>0))return false; // dampable: see top of function
-    }
-  }
-
-  // Rule 6: low-end mutes — allow up to 3 when at least 3 strings sound
-  // (enables high-string triads: x-x-x-7-8-7 style jazz/funk voicings)
+  // Low-end mutes: up to 3 when at least 3 strings sound (x-x-x-7-8-7 style triads)
   let lm=0;for(let i=0;i<6;i++){if(voicing[i].mute)lm++;else break;}
   if(lm>3)return false;
   if(lm===3&&sounding.length<3)return false;
-
-  // Rule 7: "Valley-Peak" / Shadow Finger check
-  // For any two non-adjacent fretted strings sharing fret F, check the strings
-  // between them. If BOTH a lower-fret note (< F) AND a higher-fret note (> F)
-  // exist between them, it creates a topological impossibility (4 fingers cannot
-  // span valley-and-peak within that zone). If only a lower-fret note exists between
-  // them, count the independent finger groups in the local zone plus the remaining
-  // outside notes — if total > 4, reject (catches x32553-style shapes).
-  // References: Ted Greene "Chord Chemistry" §3; Berklee Guitar Technique vol.2 ch.4.
-  const byFretMap={};
-  pressed.forEach(v=>{if(!byFretMap[v.fret])byFretMap[v.fret]=[];byFretMap[v.fret].push(v.si);});
-  for(const [fStr,fStrings] of Object.entries(byFretMap)){
-    const F=parseInt(fStr);
-    const sortedSi=[...fStrings].sort((a,b)=>a-b);
-    for(let a=0;a<sortedSi.length;a++){
-      for(let b=a+1;b<sortedSi.length;b++){
-        const lo=sortedSi[a],hi=sortedSi[b];
-        if(hi-lo<2)continue; // adjacent — sharing allowed
-        let hasLower=false,hasHigher=false;
-        for(let k=lo+1;k<hi;k++){
-          if(voicing[k].mute||voicing[k].fret===0)continue;
-          if(voicing[k].fret<F)hasLower=true;
-          if(voicing[k].fret>F)hasHigher=true;
-        }
-        if(hasLower&&hasHigher)return false; // valley+peak between endpoints
-        if(hasLower){
-          // Valley only: count independent finger groups in [lo..hi] + outside
-          const inside=[];
-          inside.push({si:lo,fret:F});
-          for(let k=lo+1;k<hi;k++){if(!voicing[k].mute&&voicing[k].fret>0)inside.push({si:k,fret:voicing[k].fret});}
-          inside.push({si:hi,fret:F});
-          const outside=pressed.filter(n=>n.si<lo||n.si>hi);
-          const countGroups=(notes)=>{
-            const fm={};notes.forEach(n=>{if(!fm[n.fret])fm[n.fret]=[];fm[n.fret].push(n.si);});
-            let g=0;
-            Object.values(fm).forEach(ss=>{const s=[...ss].sort((a,b)=>a-b);let i=0;while(i<s.length){if(i+1<s.length&&s[i+1]-s[i]===1){g++;i+=2;}else{g++;i++;}}});
-            return g;
-          };
-          // Notes under a true barre are held by ONE finger (the index): count the barre once.
-          const underBarre=n=>isBarre&&n.fret===minFret&&n.si>=barreLoStr&&n.si<=barreHiStr;
-          const all=[...inside,...outside];
-          const barreUsed=all.some(underBarre)?1:0;
-          if(countGroups(inside.filter(n=>!underBarre(n)))+countGroups(outside.filter(n=>!underBarre(n)))+barreUsed>4)return false;
-        }
-      }
-    }
+  // Fingers: there must be a real 4-finger assignment (true barres, finger order,
+  // stretches, span ≤ 5 frets). Same search the fingering overlay draws, so every
+  // voicing offered can be shown with its fingers. Memoized by fret pattern.
+  const key=voicing.map(v=>v.mute?-1:v.fret).join(',');
+  let ok=_digitableMemo.get(key);
+  if(ok===undefined){
+    ok=_searchFingering(voicing.map(v=>v.mute?-1:v.fret))!==null;
+    if(_digitableMemo.size>20000)_digitableMemo.clear();
+    _digitableMemo.set(key,ok);
   }
-
-  return true;
+  return ok;
 }
+const _digitableMemo=new Map();
 
 // ── Voicing difficulty score (0=easy … higher=harder) ──
 // Used for sorting; does NOT affect pass/fail of isDigitable.
@@ -9485,6 +9387,9 @@ function _searchFingering(fr){
   const notes=[];
   fr.forEach((f,si)=>{if(f>0)notes.push({si,f});});
   if(!notes.length)return{fingers:fr.map(()=>0),barre:null,cost:0};
+  // Visit notes fret by fret: a higher finger never sits on a lower fret, so each note's
+  // finger must exceed every finger already used on lower frets (prunes ~4^6 → dozens).
+  notes.sort((a,b)=>a.f-b.f||a.si-b.si);
   const minF=Math.min(...notes.map(n=>n.f)),maxF=Math.max(...notes.map(n=>n.f));
   const span=maxF-minF;
   if(span>4)return null;
@@ -9534,11 +9439,13 @@ function _searchFingering(fr){
     if(span===4)cost+=lowPos?2:1.2;
     if(!best||cost<best.cost)best={cost,assign:assign.slice(),barre};
   };
-  const rec=i=>{
+  const rec=(i,maxBelow,curFret,maxAtFret)=>{
     if(i===notes.length){evaluate();return;}
-    for(let d=1;d<=4;d++){assign[i]=d;rec(i+1);}
+    const n=notes[i];
+    if(n.f!==curFret){maxBelow=Math.max(maxBelow,maxAtFret);maxAtFret=0;curFret=n.f;}
+    for(let d=maxBelow+1;d<=4;d++){assign[i]=d;rec(i+1,maxBelow,curFret,Math.max(maxAtFret,d));}
   };
-  rec(0);
+  rec(0,0,-1,0);
   if(!best)return null;
   const fingers=fr.map(()=>0);
   notes.forEach((n,i)=>{fingers[n.si]=best.assign[i];});
@@ -10583,33 +10490,9 @@ function applyFingeringOverlay(svgId){
       fill="#111">${fn}</text>`;
   });
 
-  // Etiqueta de barré junto a la línea de cejilla
-  if(barreType){
-    const pressed=activeVoicing.map((v,si)=>({...v,si})).filter(v=>!v.mute&&v.fret>0);
-    const minFret=pressed.length?Math.min(...pressed.map(v=>v.fret)):0;
-    if(minFret>=S.fretStart+1&&minFret<=S.fretStart+NF){
-      const by=fretY(minFret-S.fretStart);
-      const label=barreType==='full'?'Cejilla':'½ Cejilla';
-      // Ancho dinámico: ~5.5px por carácter + 8px padding
-      const bw=Math.round(label.length*5.5+8);
-      // Badge anclado al borde izquierdo del SVG (x=2)
-      g+=`<rect x="2" y="${(by-8).toFixed(1)}" width="${bw}" height="14"
-        rx="3" fill="var(--gold)" fill-opacity="0.88"/>`;
-      g+=`<text x="${(2+bw/2).toFixed(1)}" y="${(by+3).toFixed(1)}"
-        text-anchor="middle" font-family="JetBrains Mono,monospace"
-        font-size="7" font-weight="700" fill="var(--ink)">${label}</text>`;
-    }
-  }
-
-  // Advertencia de extensión — debajo del diapasón
-  if(warning){
-    const H=pT+pB+fH*NF;
-    const warnY=H-6;
-    const vbW=parseFloat((svg.getAttribute('viewBox')||'0 0 400 400').split(' ')[2])||240;
-    g+=`<text x="${(vbW/2).toFixed(1)}" y="${warnY}"
-      text-anchor="middle" font-family="JetBrains Mono,monospace"
-      font-size="8" font-weight="700" fill="var(--rose)" opacity="0.9">⚠ ${warning}</text>`;
-  }
+  // Cejilla y avisos: como texto junto al botón «Digitación», no dentro del diapasón
+  // (dentro tapaba la nota de la 6ª cuerda en ambas orientaciones).
+  _setFingeringNote(activeVoicing,barreType,warning);
 
   g+='</g>';
   svg.innerHTML+=g;
@@ -10620,6 +10503,22 @@ function toggleFingering(){
   const btn=document.getElementById('fingering-btn');
   if(btn)btn.classList.toggle('on',S.fingeringOn);
   applyFingeringOverlay('fb-svg');
+  if(!S.fingeringOn)_setFingeringNote(null);
+}
+
+// Texto bajo el control «Digitación»: «Cejilla en el traste 3 · Extensión amplia».
+function _setFingeringNote(voicing,barreType,warning){
+  const el=document.getElementById('fingering-note');
+  if(!el)return;
+  const parts=[];
+  if(voicing&&barreType){
+    const pressed=voicing.filter(v=>!v.mute&&v.fret>0);
+    const minFret=pressed.length?Math.min(...pressed.map(v=>v.fret)):0;
+    parts.push((barreType==='full'?'Cejilla':'Media cejilla')+' en el traste '+minFret);
+  }
+  if(voicing&&warning)parts.push(warning);
+  el.textContent=parts.join(' · ');
+  el.hidden=!parts.length;
 }
 
 // ── CEJILLA INTERACTIVA — F11 v136 ────────────────────────────────────────────
@@ -14910,7 +14809,7 @@ function renderAnalysisPanel(chord,root){
 
     // Upper structures
     const us=getUpperStructures(root,chord.f);
-    document.getElementById('upper-structures').innerHTML=us.length?us.map(u=>`<span class="tension-chip available" style="cursor:pointer;" onclick="loadUS('${u.tRoot}','${u.sym}')" title="${u.desc}">${u.display}</span>`).join(''):`<span style="font-size:11px;color:var(--fg3);">Only available for extended chords</span>`;
+    document.getElementById('upper-structures').innerHTML=us.length?us.map(u=>`<span class="tension-chip available" style="cursor:pointer;" onclick="loadUS('${u.tRoot}','${u.sym}')" title="${(chordToneName(root,chord,nIdx(u.tRoot))||noteDisp(u.tRoot))+(u.sym==='Maj'?'':u.sym)} sobre ${u.ivlName} de ${chordToneName(root,chord,nIdx(root))}">${(chordToneName(root,chord,nIdx(u.tRoot))||noteDisp(u.tRoot))+(u.sym==='Maj'?'':u.sym)}</span>`).join(''):`<span style="font-size:11px;color:var(--fg3);">Only available for extended chords</span>`;
 
     // Tensions
     const tensions=getAvailableTensions(root,chord.f,S.harmKey);
@@ -14938,12 +14837,12 @@ function renderAnalysisPanel(chord,root){
       const renderScaleCard=(sc,accent)=>`
         <div class="mode-card" style="margin-bottom:8px;">
           <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
-            <div class="mode-card-name">${scaleSpell(sc.scaleRoot, sc.steps).root} ${SCALE_ES[MODAL_SCALES[sc.key].name]||MODAL_SCALES[sc.key].name}</div>
+            <div class="mode-card-name">${scaleSpell(sc.scaleRoot, sc.steps, chordToneName(root, chord, nIdx(sc.scaleRoot))).root} ${SCALE_ES[MODAL_SCALES[sc.key].name]||MODAL_SCALES[sc.key].name}</div>
             ${sc.inKey?`<span class="sc-tag">tu tonalidad</span>`:''}
             ${sc.degreeLabel?`<span class="sc-tag">grado ${sc.degreeLabel}</span>`:''}
           </div>
           ${!sc.primary?`<div class="mode-card-meta sc-hint">${sc.hint}</div>`:''}
-          <div class="scale-row">${(function(){ const sp=scaleSpell(sc.scaleRoot, sc.steps); return sc.notes.map((n,ni)=>{
+          <div class="scale-row">${(function(){ const sp=scaleSpell(sc.scaleRoot, sc.steps, chordToneName(root, chord, nIdx(sc.scaleRoot))); return sc.notes.map((n,ni)=>{
             const inChord=chordNotes.includes(n);const isRoot=n===root;
             let cls='scale-note';
             if(isRoot)cls+=' root';
@@ -52624,6 +52523,24 @@ const AU = (() => {
     floorFonts(document.getElementById('an-panel-theory'));
   }
   wrap('renderAnalysisPanel', postAnalysis);
+
+  // ── Diapasones de Arpegios e Intervalos: mismas notas deletreadas que el acorde ──
+  // (notas del acorde por grado; las demás siguen la familia de alteraciones del acorde)
+  function fixSideBoards(){
+    var ch = curChord(); if (!ch) return;
+    buildSpellMap(ch);
+    ['arp-fb-svg','ivl-fb-svg'].forEach(function(id){
+      var svg = document.getElementById(id); if (!svg) return;
+      Array.prototype.forEach.call(svg.querySelectorAll('text'), function(t){
+        var s = t.textContent;
+        if (NOTE_RX.test(s) && t.getAttribute('fill') !== '#8a7a60') t.textContent = spellBass(pcOf(s));
+        fixTextNode(t);
+      });
+    });
+  }
+  wrap('renderArpeggioPanel', fixSideBoards);
+  wrap('_ivlRefresh', fixSideBoards);
+  wrap('applyIntervalOverlay', fixSideBoards);
 
   // ── Diapasón: deletreo, contraste y giro horizontal en escritorio ──
   var NOTE_RX = /^[A-G]#?$/;
