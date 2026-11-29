@@ -3754,9 +3754,24 @@ header{
 /* ── Identificador ── */
 #id-result-card{display:flex;flex-direction:column;gap:12px;}
 #id-result-card .id-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
-#id-result-card .id-actions{display:flex;gap:8px;}
+#id-result-card .id-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+#id-result-card .play-mode{display:flex;gap:4px;}
+#id-result-card .play-mode .ctrl-tog{min-height:44px;white-space:nowrap;}
+/* Resultado de altura fija: dos filas que se desplazan en horizontal */
+#id-pills{display:flex;flex-direction:column;gap:8px;}
+#id-pills .id-res-row{display:flex;flex-direction:column;gap:4px;}
+#id-pills .id-res-scroll{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:none;min-height:44px;-webkit-overflow-scrolling:touch;}
+#id-pills .id-res-scroll::-webkit-scrollbar{display:none;}
+#id-pills .id-res-main{min-height:56px;}
+#id-pills .id-pill{flex:0 0 auto;white-space:nowrap;min-height:44px;}
+#id-pills .id-pill.alt{font-size:15px!important;padding:7px 12px!important;border-radius:16px!important;background:none!important;
+  border:1px solid var(--ink5)!important;color:var(--fg)!important;}
+#id-pills .id-add{color:var(--fg3);font-size:13px;}
+#id-pills .id-res-empty{font-size:13px;color:var(--fg3);}
+#id-result-card #id-sel-notes{flex-wrap:nowrap!important;overflow-x:auto;min-height:32px;scrollbar-width:none;}
 .id-results{background:none!important;border:0!important;padding:0!important;}
-#id-pills > div > div:first-child{text-transform:none!important;letter-spacing:0!important;font-family:'Inter',sans-serif!important;font-size:13px!important;color:var(--fg2)!important;}
+#id-pills .id-res-lbl{text-transform:none!important;letter-spacing:0!important;font-family:'Inter',sans-serif!important;font-size:13px!important;color:var(--fg2)!important;}
 .id-pill{font-family:'Inter',sans-serif!important;}
 .id-pill.exact{font-size:22px!important;font-weight:700!important;padding:8px 16px!important;border-radius:12px!important;
   border:1px solid var(--ink5)!important;background:var(--ink3)!important;color:var(--fg)!important;}
@@ -3768,6 +3783,10 @@ header{
 .ss-btn{font-family:'Inter',sans-serif!important;}
 #id-settings{display:flex;flex-direction:column;gap:0;}
 #id-string-breakdown{margin-bottom:12px;}
+.id-str-cell{flex:1;background:var(--ink3);border-right:1px solid var(--ink4);padding:4px 0;text-align:center;}
+.id-str-name{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--fg3);}
+.id-str-note{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;}
+.id-str-sub{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--fg3);}
 
 @media (max-width:1023px){
   #panel-identifier.visible{display:flex;flex-direction:column;}
@@ -4814,7 +4833,7 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
   <div class="id-header">
     <h2>Identificador</h2>
     <p style="font-size:12px;color:var(--fg2);line-height:1.5;">
-      Toca trastes en el diapasón o cambia el estado de las cuerdas: el acorde se identifica al instante.
+      Toca trastes en el diapasón y el acorde se identifica al instante. Arriba de cada cuerda, ✕ significa que no suena: tócalo para tocarla al aire.
     </p>
   </div>
 
@@ -4829,10 +4848,12 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
       </select>
       <button class="ctrl-tog" id="lefty-btn-id" onclick="toggleLeftyID()" aria-label="Diapasón para zurdos">↔ Zurdo</button>
       <button class="play-btn play-btn-primary" onclick="playIDChord()">▶ Escuchar</button>
+      <div class="play-mode" role="group" aria-label="Cómo suena el acorde">
+        <button type="button" class="ctrl-tog on" data-playmode="strum" aria-pressed="true">Rasgueo</button>
+        <button type="button" class="ctrl-tog" data-playmode="arp" aria-pressed="false">Nota a nota</button>
+      </div>
       <button class="ref-ghost" onclick="clearID()">Limpiar</button>
     </div>
-    <span class="lbl">Cuerdas: toca para silenciar o activar</span>
-    <div class="str-states" id="string-states"></div>
   </div>
 
   <!-- Barre -->
@@ -4874,8 +4895,9 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
   <!-- Results -->
   <div class="id-results">
     <div class="lbl" style="margin-bottom:8px;">Acorde</div>
-    <div id="id-pills" style="display:flex;flex-wrap:wrap;gap:6px;">
-      <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--fg3);">Toca notas en el diapasón para identificar</span>
+    <div id="id-pills">
+      <div class="id-res-row"><div class="id-res-scroll id-res-main"><span class="id-res-empty">Toca al menos 2 notas para identificar</span></div></div>
+      <div class="id-res-row"><div class="id-res-lbl">Con una nota más</div><div class="id-res-scroll"><span class="id-res-empty">—</span></div></div>
     </div>
   </div>
 
@@ -8457,62 +8479,72 @@ function detectPolychords(formula,root){
 // ── CHORD IDENTIFICATION ──
 // notes: array of pitch classes (e.g. ['D','F#','A'])
 // bassNote: optional — the actual lowest sounding note (for correct inversion display)
+// ── CHORD IDENTIFICATION ──
+// A chord matches when every played note is one of its tones and the played notes include
+// the tones a guitarist can't leave out (getRequiredNotes — same rule the Explorer uses to
+// build voicings, so C7 x32310 or a shell 8x89xx is a C7). If nothing matches with the bass
+// inside the chord, the upper notes are tried over a foreign bass (slash: D/C).
+// Ranking (lower = more likely): root in the bass, fewer omitted tones, simpler chord;
+// an inversion or a foreign bass costs more. One entry per root + set of notes + bass.
+const _ID_MAX_EXACT=6, _ID_MAX_NEAR=6;
+let _idChordList=null;
+function _idChords(){
+  if(_idChordList)return _idChordList;
+  const seen=new Set(),out=[];
+  Object.entries(CHORD_CATS).forEach(([cat,chords])=>chords.forEach(chord=>{
+    if(chord.sym&&chord.sym.startsWith('/'))return;
+    if(!seen.has(chord.id)){seen.add(chord.id);out.push({chord,cat});}
+  }));
+  ALL_CHORDS.forEach(chord=>{if(!seen.has(chord.id)){seen.add(chord.id);out.push({chord,cat:'Other'});}});
+  return(_idChordList=out);
+}
+function _idComplexity(chord){
+  // tones beyond the triad, and altered/added colour, make a name less likely
+  const alt=chord.f.filter(f=>!_DIATONIC_SET.has(f)).length;
+  const sus=chord.f.some(f=>f===3||f===4)?0:0.4;
+  return (chord.f.length-3)*0.6+alt*0.5+sus;
+}
 function identifyChords(notes, bassNote){
-  const exact=[],contains=[];
   const noteSet=new Set(notes);
-  // Use the first note as bass if not provided (fallback)
-  const bass = bassNote || notes[0] || null;
-  Object.entries(CHORD_CATS).forEach(([cat,chords])=>{
-    chords.forEach(chord=>{
-      // Skip chords whose symbol already contains '/' (legacy slash-bass entries if any remain)
-      if(chord.sym && chord.sym.startsWith('/')) return;
+  const bass=bassNote||notes[0]||null;
+  const exact=[],near=[];
+  const tryMatch=(played,bassIn,slashBass)=>{
+    _idChords().forEach(({chord,cat})=>{
       CHR.forEach(root=>{
         const cn=getChordNotes(root,chord.f);
         const cnSet=new Set(cn);
-        const allIn=[...cnSet].every(n=>noteSet.has(n));
-        const covers=[...noteSet].filter(n=>cnSet.has(n)).length;
+        if(!cnSet.has(root))return;
+        let extra=0;played.forEach(n=>{if(!cnSet.has(n))extra++;});
+        const req=getRequiredNotes(chord.f,cn);
+        const missingReq=req.filter(n=>!played.has(n));
         const dn=`${root}${chord.sym}`;
-        // v207: ¿match con la 5ª (justa) omitida? Solo en acordes de EXTENSIÓN
-        // (5+ notas: m9/9/maj9/m11/13…), donde quitar la 5ª deja un voicing
-        // distintivo de 4+ notas. Excluye 6/sus/7ª (colapsarían a tríadas → ruido).
-        // El conjunto tocado debe ser EXACTAMENTE las notas del acorde menos su 5ª.
-        let om5ok=false;
-        if(!(allIn&&cn.length===notes.length) && chord.f.length>=5){
-          const fi=chord.f.indexOf(7);
-          if(fi>=0){
-            const fifthNote=cn[fi];
-            const wo=cn.filter((_,i)=>i!==fi);
-            om5ok = !noteSet.has(fifthNote)
-                 && wo.every(n=>noteSet.has(n))
-                 && [...noteSet].every(n=>cnSet.has(n))
-                 && noteSet.size===new Set(wo).size;
-          }
-        }
-        if((allIn&&cn.length===notes.length) || om5ok){
-          // Determine inversion from bass note
-          const isRoot=bass===root;
-          const invIdx=cn.indexOf(bass);
-          let invType='root';
-          let invLabel='';
-          if(!isRoot && invIdx>0){
-            invType='inversion';
-            invLabel='/'+noteDisp(bass); // use slash notation: D/F# not D(1st inv)
-          } else if(!isRoot && invIdx<0){
-            // bass not in chord tones — slash chord
-            invType='slash';
-            invLabel='/'+noteDisp(bass);
-          }
-          const displayLabel = invType==='root' ? dn : `${dn}${invLabel}`;
-          if(!exact.find(r=>r.dn===dn&&r.invType===invType)){
-            exact.push({root,chord,cat,dn,displayLabel,invType,invPos:invLabel,omit5:om5ok});
-          }
-        }else if(covers>=Math.min(3,chord.f.length)&&covers>=2&&!exact.find(r=>r.dn===dn)){
-          if(!contains.find(r=>r.dn===dn))contains.push({root,chord,cat,dn,covers,pct:Math.round(covers/cn.length*100)});
+        if(extra===0&&missingReq.length===0&&played.has(root)){
+          const omitted=[...cnSet].filter(n=>!played.has(n)).length;
+          let invType='root',invLabel='',score=omitted*0.8+_idComplexity(chord);
+          if(slashBass){invType='slash';invLabel='/'+noteDisp(slashBass);score+=5;}
+          else if(bassIn!==root){invType='inversion';invLabel='/'+noteDisp(bassIn);score+=3;}
+          exact.push({root,chord,cat,dn,displayLabel:dn+invLabel,invType,invPos:invLabel,
+            omit5:omitted>0,omitted,score,setKey:root+'|'+[...cnSet].sort().join(',')+'|'+invType+invLabel});
+        }else if(!slashBass&&extra===0&&missingReq.length===1&&played.has(root)&&played.size>=2){
+          // one note away: show what to add
+          near.push({root,chord,cat,dn,add:missingReq[0],covers:played.size,
+            pct:Math.round(played.size/cnSet.size*100),score:_idComplexity(chord),
+            setKey:root+'|'+[...cnSet].sort().join(',')});
         }
       });
     });
-  });
-  return{exact,contains:contains.sort((a,b)=>b.covers-a.covers).slice(0,12)};
+  };
+  tryMatch(noteSet,bass,null);
+  if(!exact.length&&bass&&noteSet.size>=3){
+    const upper=new Set([...noteSet].filter(n=>n!==bass));
+    tryMatch(upper,null,bass);
+    // slash pass only feeds exact; drop the near-misses it would duplicate
+  }
+  const dedup=(arr)=>{const seen=new Set();return arr.filter(r=>{if(seen.has(r.setKey))return false;seen.add(r.setKey);return true;});};
+  // Same notes, two names (A♭+maj7 / A♭maj7♯5): keep the shorter symbol
+  const bySym=(a,b)=>a.score-b.score||a.chord.sym.length-b.chord.sym.length;
+  exact.sort(bySym);near.sort(bySym);
+  return{exact:dedup(exact).slice(0,_ID_MAX_EXACT),contains:dedup(near).slice(0,_ID_MAX_NEAR)};
 }
 
 // ── CHORD SEARCH ──
@@ -10723,7 +10755,7 @@ function renderFretboard(svgId,{voicing=null,fretStart=0,tuningKey='standard',le
   // ── ID MODE: zonas interactivas ──
   if(idMode && idState){
     const{stringStates,selectedFrets,barreFret,barreMode}=idState;
-    const barreStrings=barreMode==='full'?[0,1,2,3,4,5]:barreMode==='half'?[0,1,2]:[];
+    const barreStrings=idBarreStrings(barreMode);
     for(let s=0;s<NS;s++){
       const sx = strX(s);
       for(let f=0;f<=NF;f++){
@@ -10733,14 +10765,16 @@ function renderFretboard(svgId,{voicing=null,fretStart=0,tuningKey='standard',le
           // openY calculado para que esté bien dentro del viewBox con el nuevo pT dinámico
           const openY = pT - fH*0.5;
           const isOpenSel = selectedFrets.some(x=>x.s===s&&x.f===0);
-          if(stringStates[s]==='muted'){
-            g+=`<text x="${sx}" y="${openY+5}" text-anchor="middle" font-size="16" fill="var(--rose)" style="cursor:pointer;" onclick="cycleStr(${s})">✕</text>`;
+          const isFretted = barreStrings.includes(s) || selectedFrets.some(x=>x.s===s&&x.f>0);
+          if(stringStates[s]==='muted' || (!isOpenSel && !isFretted)){
+            // ✕ = this string does not sound (tap: open string, or back under the barre)
+            g+=`<text x="${sx}" y="${openY+5}" text-anchor="middle" font-size="16" fill="${stringStates[s]==='muted'?'var(--rose)':'var(--fg3)'}">✕</text>`;
+          } else if(isFretted){
+            // fretted or under the barre: no mark, as in a chord diagram
           } else if(isOpenSel){
             const openNote=CHR[(tuning[s]+0)%12];
             g+=`<circle cx="${sx}" cy="${openY}" r="13" fill="var(--teal)" opacity="0.9"/>`;
             g+=`<text x="${sx}" y="${openY+4}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9" font-weight="700" fill="#000">${openNote}</text>`;
-          } else {
-            g+=`<circle cx="${sx}" cy="${openY}" r="9" fill="none" stroke="var(--fg3)" stroke-width="1.5"/>`;
           }
           // Hit zone generosa — toda la franja de la zona abierta
           const hitY = openY - fH*0.45;
@@ -13163,46 +13197,10 @@ async function playCurrentChord() {
 }
 
 async function playIDChord() {
-  var ready = await _ensureAudio();
-  if (!ready) return;
-  _muteActiveChord();
-  var nodes = [];
-  var now = _AC.currentTime;
-  var tuning = S.idTuning || 'standard';
-
-  // Build effective fret per string — mirrors getIDActiveNotes() logic
-  var barreStrings = S.barreMode==='full' ? [0,1,2,3,4,5] : S.barreMode==='half' ? [0,1,2] : [];
-  var effectiveFret = Array(6).fill(null);
-  barreStrings.forEach(function(si){
-    if(S.stringStates[si] !== 'muted') effectiveFret[si] = S.barreFret;
-  });
-  S.selectedFrets.forEach(function(sf){
-    if(S.stringStates[sf.s] === 'muted') return;
-    var bfs = barreStrings.includes(sf.s) ? S.barreFret : 0;
-    if(sf.f >= bfs) effectiveFret[sf.s] = sf.f;
-  });
-
-  var count = 0;
-  for(var si = 0; si < 6; si++){
-    if(S.stringStates[si] === 'muted') continue;
-    var ef = effectiveFret[si];
-    if(ef === null) continue;
-    var midi = strFretToMidi(si, ef, tuning);
-    var node = _synthString(midiToFreq(midi), 0.75);
-    if(node){ node.src.start(now + count * 0.018); nodes.push(node); count++; }
-  }
-
-  // Fallback: if nothing sounded, play open sounding strings
-  if(!nodes.length){
-    for(var si2 = 0; si2 < 6; si2++){
-      if(S.stringStates[si2] === 'sounding'){
-        var midi2 = strFretToMidi(si2, 0, tuning);
-        var nd2 = _synthString(midiToFreq(midi2), 0.70);
-        if(nd2){ nd2.src.start(now + si2 * 0.018); nodes.push(nd2); }
-      }
-    }
-  }
-  _activeChordNodes = nodes;
+  const fr=idStringFrets();
+  if(fr.every(f=>f<0))return;
+  await playVoicingAudio(fr.map(f=>f<0?{fret:-1,mute:true,note:null}:{fret:f,mute:false,note:null}),
+    S.idTuning||'standard', S.playMode==='arp'?'arp':'strum');
 }
 
 // ── PROGRESSION PLAYBACK ──
@@ -14451,7 +14449,13 @@ document.addEventListener('click',e=>{
   S.playMode=b.dataset.playmode;
   try{ localStorage.setItem('fp_playMode',S.playMode); }catch(err){}
   _syncPlayModeBtns();
-  playCurrentChord();
+  if(b.closest('#panel-identifier'))playIDChord(); else playCurrentChord();
+});
+// Identifier result pills (no inline handlers)
+document.addEventListener('click',e=>{
+  const t=e.target.closest&&e.target.closest('#id-pills [data-idload],#id-pills [data-idnear]'); if(!t)return;
+  if(t.dataset.idload){const [r,c,b]=t.dataset.idload.split('|');loadFromID(r,c,b);}
+  else{const [r,c]=t.dataset.idnear.split('|');sendAlsoInToExplorer(r,c);}
 });
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_syncPlayModeBtns);else _syncPlayModeBtns();
 
@@ -15617,71 +15621,42 @@ function setAnTab(tab){
 // ══════════════════════════════════════════════════════════════
 function renderIdentifier(){
   const snames=STR_NAMES[S.idTuning];
-  document.getElementById('string-states').innerHTML=snames.map((n,i)=>{
-    const st=S.stringStates[i];
-    return`<button class="ss-btn ${st}" onclick="cycleStr(${i})"><span style="font-size:10px;font-weight:600">${n}</span><span style="font-size:12px">${st==='muted'?'✕':'○'}</span></button>`;
-  }).join('');
   renderFretboard('fb-svg-id',{fretStart:S.idFretStart,tuningKey:S.idTuning,lefty:S.idLefty,idMode:true,idState:{stringStates:S.stringStates,selectedFrets:S.selectedFrets,barreFret:S.barreFret,barreMode:S.barreMode}});
-  // String breakdown
+  // String strip + bass: same per-string model as identification, playback and «Abrir»
   const tuning=TUNINGS[S.idTuning];
-  const barreStrings=S.barreMode==='full'?[0,1,2,3,4,5]:S.barreMode==='half'?[0,1,2]:[];
-  document.getElementById('id-string-breakdown').innerHTML=Array(6).fill(0).map((_,si)=>{
-    const st=S.stringStates[si];
-    if(st==='muted')return`<div style="flex:1;background:var(--ink3);border-right:1px solid var(--ink4);padding:4px 0;text-align:center;"><div style="font-family:monospace;font-size:8px;color:var(--fg3);">${snames[si]}</div><div style="color:var(--rose);font-size:12px;">✕</div></div>`;
-    let eff=null;
-    if(barreStrings.includes(si))eff=S.barreFret;
-    const sel=S.selectedFrets.find(x=>x.s===si);
-    if(sel&&sel.f>=(eff||0))eff=sel.f;
-    if(eff===null){
-      // Open string — show the open note
-      const openNote=CHR[tuning[si]%12];
-      return`<div style="flex:1;background:var(--ink3);border-right:1px solid var(--ink4);padding:4px 0;text-align:center;"><div style="font-family:monospace;font-size:8px;color:var(--fg2);">${snames[si]}</div><div style="font-family:monospace;font-size:12px;font-weight:700;color:var(--fg2);">${openNote}</div><div style="font-family:monospace;font-size:8px;color:var(--fg3);">○</div></div>`;
-    }
-    const note=CHR[(tuning[si]+eff)%12];
-    const col=barreStrings.includes(si)&&eff===S.barreFret?'var(--gold)':'var(--teal)';
-    return`<div style="flex:1;background:var(--ink3);border-right:1px solid var(--ink4);padding:4px 0;text-align:center;"><div style="font-family:monospace;font-size:8px;color:var(--fg3);">${snames[si]}</div><div style="font-family:monospace;font-size:12px;font-weight:700;color:${col};">${note}</div><div style="font-family:monospace;font-size:8px;color:var(--fg3);">T${eff}</div></div>`;
+  const frets=idStringFrets();
+  const barreStrings=idBarreStrings(S.barreMode);
+  const cell=(name,note,sub,col)=>`<div class="id-str-cell"><div class="id-str-name">${name}</div><div class="id-str-note" style="color:${col}">${note}</div><div class="id-str-sub">${sub}</div></div>`;
+  document.getElementById('id-string-breakdown').innerHTML=frets.map((f,si)=>{
+    if(f<0)return cell(snames[si],'✕','no suena','var(--fg3)');
+    const note=CHR[(tuning[si]+f)%12];
+    if(f===0)return cell(snames[si],note,'al aire','var(--teal)');
+    const col=barreStrings.includes(si)&&f===S.barreFret?'var(--gold)':'var(--teal)';
+    return cell(snames[si],note,'T'+f,col);
   }).join('');
-  // Notes + bass note detection (lowest sounding string = bass)
   const an=getIDActiveNotes();
-  // Find the actual lowest sounding note (string 0 = lowest pitch in standard)
-  let idBassNote=null;
-  const tuningForBass=TUNINGS[S.idTuning];
-  for(let si=0;si<6;si++){
-    if(S.stringStates[si]==='muted')continue;
-    let eff=null;
-    if(barreStrings.includes(si))eff=S.barreFret;
-    const sel2=S.selectedFrets.find(x=>x.s===si);
-    if(sel2&&sel2.f>=(eff||0))eff=sel2.f;
-    if(eff===null)continue;
-    idBassNote=CHR[(tuningForBass[si]+eff)%12];
-    break; // string 0 is lowest, stop at first sounding string
-  }
+  // Bass = lowest-pitched sounding string (open tunings can put a higher string below)
+  let idBassNote=null,lowMidi=999;
+  frets.forEach((f,si)=>{if(f<0)return;const m=strFretToMidi(si,f,S.idTuning);if(m<lowMidi){lowMidi=m;idBassNote=CHR[m%12];}});
   document.getElementById('id-sel-notes').innerHTML=an.map(n=>`<span style="padding:3px 9px;background:var(--teal);color:var(--ink);border-radius:4px;font-family:monospace;font-size:11px;font-weight:700;">${noteDisp(n)}</span>`).join('');
   // Results — pass bass note for correct inversion display
   const res=an.length>=2?identifyChords(an,idBassNote):{exact:[],contains:[]};
+  // Results: two rows that always exist with a fixed height (they scroll sideways), so
+  // tapping notes never moves the fretboard below.
   const pEl=document.getElementById('id-pills');
-  if(an.length<2){pEl.innerHTML=`<span style="font-family:monospace;font-size:11px;color:var(--fg3);">Play at least 2 notes to identify</span>`;}
-  else if(!res.exact.length&&!res.contains.length){pEl.innerHTML=`<span style="font-family:monospace;font-size:11px;color:var(--fg3);">No match — try adding more notes</span>`;}
-  else{
-    let html='';
-    if(res.exact.length){
-      html+=`<div style="width:100%;margin-bottom:8px;"><div style="font-family:monospace;font-size:9px;color:var(--teal);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px;">This chord is:</div><div style="display:flex;flex-wrap:wrap;gap:5px;">`;
-      html+=res.exact.map(r=>{
-        // r.invPos uses noteDisp() which outputs Unicode ♯/♭ — normalize back to ASCII
-        // so the bass string passed to loadFromID matches the CHR array (which uses # and b).
-        const rawBass = r.invType!=='root' ? r.invPos.replace('/','') : '';
-        const bass = rawBass.replace(/♯/g,'#').replace(/♭/g,'b');
-        return`<button class="id-pill exact" onclick="loadFromID('${r.root}','${r.chord.id}','${bass}')">${r.displayLabel||r.dn}</button>`;
-      }).join('');
-      html+=`</div></div>`;
-    }
-    if(res.contains.length){
-      html+=`<div style="width:100%;margin-top:${res.exact.length?8:0}px;"><div style="font-family:monospace;font-size:9px;color:var(--fg2);letter-spacing:2px;text-transform:uppercase;margin-bottom:5px;">These notes also appear in:</div><div style="display:flex;flex-wrap:wrap;gap:4px;">`;
-      html+=res.contains.map(r=>`<button class="id-pill inv" onclick="sendAlsoInToExplorer('${r.root}','${r.chord.id}')" title="${r.pct}% match · Abrir en Explorer">${r.dn} ↗</button>`).join('');
-      html+=`</div></div>`;
-    }
-    pEl.innerHTML=html;
-  }
+  const toAsc=x=>x.replace(/♯/g,'#').replace(/♭/g,'b');
+  let main='',near='';
+  if(an.length<2) main=`<span class="id-res-empty">Toca al menos 2 notas para identificar</span>`;
+  else if(!res.exact.length) main=`<span class="id-res-empty">Sin acorde con estas notas</span>`;
+  else main=res.exact.map((r,i)=>{
+    const bass=r.invType!=='root'?toAsc(r.invPos.replace('/','')):'';
+    return`<button type="button" class="id-pill ${i===0?'exact':'alt'}" data-idload="${r.root}|${r.chord.id}|${bass}" title="Abrir en el Explorador">${r.displayLabel||r.dn}</button>`;
+  }).join('');
+  if(an.length>=2&&res.contains.length) near=res.contains.map(r=>
+    `<button type="button" class="id-pill inv" data-idnear="${r.root}|${r.chord.id}" title="Añade ${noteDisp(r.add)} → ${r.dn} · abrir en el Explorador">${r.dn} <span class="id-add">+${noteDisp(r.add)}</span></button>`).join('');
+  else near=`<span class="id-res-empty">—</span>`;
+  pEl.innerHTML=`<div class="id-res-row"><div class="id-res-scroll id-res-main">${main}</div></div>`
+    +`<div class="id-res-row"><div class="id-res-lbl">Con una nota más</div><div class="id-res-scroll">${near}</div></div>`;
   setupFretDrag('fb-svg-id',true);
 }
 
@@ -15697,24 +15672,26 @@ function sendAlsoInToExplorer(root, chordId){
   setMode('explorer');
 }
 
+// Identifier string model — one answer per string, used to identify, to play, to show the
+// string strip and to open the result in the Explorer: -1 = not played, 0 = open, n = fret.
+// A string sounds only if it is fretted, tapped open, or under the barre (and not muted).
+// Half barre covers the three treble strings (1ª–3ª), as on the guitar.
+function idBarreStrings(mode){return mode==='full'?[0,1,2,3,4,5]:mode==='half'?[3,4,5]:[];}
+function idStringFrets(){
+  const bs=idBarreStrings(S.barreMode);
+  return Array(6).fill(0).map((_,si)=>{
+    if(S.stringStates[si]==='muted')return -1;
+    let f=bs.includes(si)?S.barreFret:-1;
+    const sel=S.selectedFrets.find(x=>x.s===si);
+    if(sel&&sel.f>=Math.max(f,0))f=sel.f;
+    return f;
+  });
+}
 function getIDActiveNotes(){
   const tuning=TUNINGS[S.idTuning||'standard'];
-  const barreStrings=S.barreMode==='full'?[0,1,2,3,4,5]:S.barreMode==='half'?[0,1,2]:[];
-  const effectiveFret=Array(6).fill(null);
-  barreStrings.forEach(si=>{if(S.stringStates[si]!=='muted')effectiveFret[si]=S.barreFret;});
-  S.selectedFrets.forEach(({s,f})=>{
-    if(S.stringStates[s]==='muted')return;
-    const bfs=barreStrings.includes(s)?S.barreFret:0;
-    if(f>=bfs)effectiveFret[s]=f;
-  });
-  const notes=new Set();
-  effectiveFret.forEach((f,si)=>{
-    if(S.stringStates[si]==='muted')return;
-    // Only include string if explicitly selected (fret≥0) or in barre — not auto open
-    if(f===null)return;
-    notes.add(CHR[(tuning[si]+f)%12]);
-  });
-  return[...notes];
+  const notes=[];
+  idStringFrets().forEach((f,si)=>{if(f<0)return;const n=CHR[(tuning[si]+f)%12];if(!notes.includes(n))notes.push(n);});
+  return notes;
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -21122,16 +21099,9 @@ function loadFromID(root, chordId, bassNote){
   bassNote = normAcc(bassNote);
   // Build the exact voicing from the current Identifier fret state
   const idTuning = TUNINGS[S.idTuning||'standard'];
-  const barreStrings = S.barreMode==='full'?[0,1,2,3,4,5]:S.barreMode==='half'?[0,1,2]:[];
-  const idVoicing = Array(6).fill(null).map((_,si)=>{
-    if(S.stringStates[si]==='muted') return {fret:-1,note:null,mute:true};
-    let eff = null;
-    if(barreStrings.includes(si)) eff = S.barreFret;
-    const sel = S.selectedFrets.find(x=>x.s===si);
-    if(sel && sel.f >= (eff||0)) eff = sel.f;
-    if(eff === null) return {fret:0, note:CHR[idTuning[si]%12], mute:false};
-    return {fret:eff, note:CHR[(idTuning[si]+eff)%12], mute:false};
-  });
+  const idVoicing = idStringFrets().map((f,si)=>f<0
+    ? {fret:-1,note:null,mute:true}
+    : {fret:f, note:CHR[(idTuning[si]+f)%12], mute:false});
 
   // Sync Explorer tuning to match Identifier — critical for non-standard tunings
   if(S.idTuning && S.idTuning !== S.tuning){
@@ -21197,24 +21167,20 @@ function cycleStr(i){
   renderIdentifier();
 }
 
-const _idOpenDblTap={};
 function idClickFret(s,f,behind){
   try{
   if(String(behind)==='1')return;
-  // Double-tap on open string (f===0) → mute the string
+  const barreStrings=idBarreStrings(S.barreMode);
+  const fretted=S.selectedFrets.some(x=>x.s===s&&x.f>0);
   if(f===0){
-    const now=Date.now();
-    if(_idOpenDblTap[s]&&now-_idOpenDblTap[s]<400){
-      delete _idOpenDblTap[s];
-      S.stringStates[s]='muted';
-      S.selectedFrets=S.selectedFrets.filter(x=>x.s!==s);
-      renderIdentifier();
-      return;
+    // Open-string zone, one tap: under the barre → mute / unmute the string;
+    // otherwise → open string on / off (a fretted string switches to open).
+    if(S.stringStates[s]==='muted'){S.stringStates[s]='sounding';S.selectedFrets=S.selectedFrets.filter(x=>x.s!==s);renderIdentifier();return;}
+    if(barreStrings.includes(s)&&!fretted){
+      S.stringStates[s]='muted';S.selectedFrets=S.selectedFrets.filter(x=>x.s!==s);renderIdentifier();return;
     }
-    _idOpenDblTap[s]=now;
   }
   if(S.stringStates[s]==='muted')S.stringStates[s]='sounding';
-  const barreStrings=S.barreMode==='full'?[0,1,2,3,4,5]:S.barreMode==='half'?[0,1,2]:[];
   const barreFretOnStr=barreStrings.includes(s)?S.barreFret:0;
   if(barreFretOnStr>0&&f>0&&f<barreFretOnStr)return;
   const idx=S.selectedFrets.findIndex(x=>x.s===s&&x.f===f);
@@ -21404,7 +21370,7 @@ function setupFretDrag(svgId,isID){
       const fIdx=Math.floor((svgY-pT)/fH);
       if(fIdx<0||fIdx>=NF)return;
       const af=(S.idFretStart||0)+fIdx+1;
-      const barreStrings=S.barreMode==='full'?[0,1,2,3,4,5]:S.barreMode==='half'?[0,1,2]:[];
+      const barreStrings=idBarreStrings(S.barreMode);
       const behind=barreStrings.includes(si)&&af<S.barreFret?'1':'0';
       idClickFret(si, af, behind);
     }
@@ -21450,7 +21416,7 @@ function setupFretDrag(svgId,isID){
       const fIdx=Math.floor((svgY-pT)/fH);
       if(fIdx<0||fIdx>=NF)return;
       const af=(S.idFretStart||0)+fIdx; // v102b: fretStart = primer traste visible, fIdx 0-based
-      const barreStrings=S.barreMode==='full'?[0,1,2,3,4,5]:S.barreMode==='half'?[0,1,2]:[];
+      const barreStrings=idBarreStrings(S.barreMode);
       const behind=barreStrings.includes(si)&&af<S.barreFret?'1':'0';
       idClickFret(si,af,behind);
     }
@@ -52852,8 +52818,9 @@ const AU = (() => {
     if (pills){
       Array.prototype.forEach.call(pills.querySelectorAll('div,span'), function(el){ if (!el.children.length) setTxt(el, ID_TXT); });
       Array.prototype.forEach.call(pills.querySelectorAll('.id-pill'), function(b){
-        var t = b.textContent; var nt = flatName(t.replace(' ↗', '')) + (t.indexOf('↗') >= 0 ? ' ↗' : '');
-        if (nt !== t) b.textContent = nt;
+        // respell each text piece (keeps the «+nota» span of the near-miss pills)
+        var tw = document.createTreeWalker(b, NodeFilter.SHOW_TEXT, null), tn;
+        while ((tn = tw.nextNode())){ var nt = flatName(tn.nodeValue); if (nt !== tn.nodeValue) tn.nodeValue = nt; }
         if (b.title) b.title = b.title.replace('match · Abrir en Explorer', 'de coincidencia · abrir en el Explorador');
       });
     }
@@ -52937,6 +52904,7 @@ const AU = (() => {
     if (notesRow){ notesRow.className = 'id-row'; notesRow.style.margin = '0'; card.appendChild(notesRow); }
     var act = document.createElement('div'); act.className = 'id-actions';
     if (play){ play.className = 'play-btn play-btn-primary'; play.removeAttribute('style'); act.appendChild(play); }
+    var pmode = P.querySelector('.play-mode'); if (pmode) act.appendChild(pmode);
     if (clear){ clear.className = 'ref-ghost'; clear.removeAttribute('style'); act.appendChild(clear); }
     card.appendChild(act);
     var set = document.createElement('div'); set.id = 'id-settings';
