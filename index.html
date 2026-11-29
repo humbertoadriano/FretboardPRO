@@ -21382,38 +21382,16 @@ function setupFretDrag(svgId,isID){
     const fretDelta=raw>=0?Math.floor(raw+0.3):Math.ceil(raw-0.3);
     updateFret(startFret+fretDelta);
   },{signal:sig,passive:true});
+  // Tap = the .id-hit zone under the pointer (it carries its string and fret). Works with
+  // the board vertical or turned horizontal (wide screens), left-handed, and any position.
+  // Pointer events also cover touch, so the tap is handled once, here.
+  const hitAt=(x,y)=>{const el=document.elementFromPoint(x,y);return el&&el.closest?el.closest('#'+svgId+' .id-hit'):null;};
   svg.addEventListener('pointerup',e=>{
     const wasDrag=totalMoved>=6;
     dragging=false;
     if(isID && !wasDrag){
-      const bb=svg.getBoundingClientRect();
-      const vb=svg.viewBox.baseVal;
-      const scaleX=vb.width/bb.width;
-      const scaleY=vb.height/bb.height;
-      const svgX=(e.clientX-bb.left)*scaleX;
-      const svgY=(e.clientY-bb.top)*scaleY;
-      // v102: orientación vertical — cuerda en eje X, traste en eje Y
-      // fH resuelto exactamente del mismo sistema que el renderer:
-      //   pT = fH*0.7+28,  H = pT+24+fH*5  →  fH = (H-52)/5.7
-      const NF=5, NS=6, pL=20;
-      const vbH=vb.height, vbW=vb.width;
-      const fH=(vbH-52)/5.7;
-      const pT=fH*0.7+28;
-      const sW=(vbW-48)/(NS-1); // pL=20, pR=28
-      // Cuerda: columna más cercana a svgX
-      const rawSi=Math.round((svgX-pL)/sW);
-      const si=S.idLefty?(NS-1-rawSi):rawSi;
-      if(si<0||si>=NS)return;
-      // Zona abierta: entre y=0 y y=pT (centrada en pT-fH*0.5)
-      const openY=pT-fH*0.5;
-      if(svgY < pT){ idClickFret(si,0,0); return; }
-      // Traste: fila dentro de la ventana
-      const fIdx=Math.floor((svgY-pT)/fH);
-      if(fIdx<0||fIdx>=NF)return;
-      const af=(S.idFretStart||0)+fIdx+1;
-      const barreStrings=idBarreStrings(S.barreMode);
-      const behind=barreStrings.includes(si)&&af<S.barreFret?'1':'0';
-      idClickFret(si, af, behind);
+      const h=hitAt(e.clientX,e.clientY);
+      if(h)idClickFret(+h.dataset.s,+h.dataset.f,h.dataset.behind);
     }
   },{signal:sig});
   svg.addEventListener('pointercancel',()=>{dragging=false;},{signal:sig});
@@ -21435,33 +21413,7 @@ function setupFretDrag(svgId,isID){
     const fretDelta=raw>=0?Math.floor(raw+0.3):Math.ceil(raw-0.3);
     updateFret(startFret+fretDelta);
   },{signal:sig,passive:true});
-  svg.addEventListener('touchend',e=>{
-    const wasDrag=totalMoved>=6;
-    dragging=false;
-    if(isID && !wasDrag && e.changedTouches.length){
-      const t=e.changedTouches[0];
-      const bb=svg.getBoundingClientRect();
-      const vb=svg.viewBox.baseVal;
-      const scaleX=vb.width/bb.width, scaleY=vb.height/bb.height;
-      const svgX=(t.clientX-bb.left)*scaleX, svgY=(t.clientY-bb.top)*scaleY;
-      // v102: misma fórmula exacta que renderer
-      const NF=5, NS=6, pL=20;
-      const vbH=vb.height, vbW=vb.width;
-      const fH=(vbH-52)/5.7;
-      const pT=fH*0.7+28;
-      const sW=(vbW-48)/(NS-1); // pL=20, pR=28
-      const rawSi=Math.round((svgX-pL)/sW);
-      const si=S.idLefty?(NS-1-rawSi):rawSi;
-      if(si<0||si>=NS)return;
-      if(svgY<pT){idClickFret(si,0,0);return;}
-      const fIdx=Math.floor((svgY-pT)/fH);
-      if(fIdx<0||fIdx>=NF)return;
-      const af=(S.idFretStart||0)+fIdx; // v102b: fretStart = primer traste visible, fIdx 0-based
-      const barreStrings=idBarreStrings(S.barreMode);
-      const behind=barreStrings.includes(si)&&af<S.barreFret?'1':'0';
-      idClickFret(si,af,behind);
-    }
-  },{signal:sig,passive:true});
+  svg.addEventListener('touchend',()=>{dragging=false;},{signal:sig,passive:true}); // tap handled in pointerup
 }
 
 // ══════════════════════════════════════════════════════════════
