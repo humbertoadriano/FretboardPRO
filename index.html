@@ -4676,6 +4676,7 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
     <div class="vnav-header">
       <span class="ctrl-lbl">Digitaciones</span>
       <span id="var-pos-info" style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--fg3);margin-left:auto;"></span>
+      <button class="ctrl-tog vnav-all-btn" id="vnav-all-btn" type="button" aria-pressed="false" title="Mostrar todas las digitaciones (fundamental, inversiones y bajo distinto) o solo las principales">Ver todas</button>
       <button class="arr-btn" onclick="prevVar()" title="Anterior">‹</button>
       <button class="arr-btn" onclick="nextVar()" title="Siguiente">›</button>
     </div>
@@ -8595,6 +8596,15 @@ function _detectBarreInfo(voicing){
 function isDigitable(voicing){
   const sounding=voicing.map((v,si)=>({...v,si})).filter(v=>!v.mute);
   const pressed=sounding.filter(v=>v.fret>0);
+  // Rule 5 runs first: a muted string between sounding strings is only playable
+  // when the finger on the next-lower string is fretted and can lean on it to damp it
+  // (drop 3 8x998x, shells 8x89xx). Otherwise it rings when strumming (0xx000, x3x0x0).
+  if(sounding.length>=2){
+    const ss=sounding.map(v=>v.si);
+    for(let si=ss[0]+1;si<ss[ss.length-1];si++){
+      if(voicing[si].mute&&!(!voicing[si-1].mute&&voicing[si-1].fret>0))return false;
+    }
+  }
   if(pressed.length<=1)return true;
 
   const minFret=Math.min(...pressed.map(v=>v.fret));
@@ -8657,7 +8667,7 @@ function isDigitable(voicing){
     const loStr=soundingStr[0];
     const hiStr=soundingStr[soundingStr.length-1];
     for(let si=loStr+1;si<hiStr;si++){
-      if(voicing[si].mute)return false;
+      if(voicing[si].mute&&!(!voicing[si-1].mute&&voicing[si-1].fret>0))return false; // dampable: see top of function
     }
   }
 
@@ -8704,7 +8714,11 @@ function isDigitable(voicing){
             Object.values(fm).forEach(ss=>{const s=[...ss].sort((a,b)=>a-b);let i=0;while(i<s.length){if(i+1<s.length&&s[i+1]-s[i]===1){g++;i+=2;}else{g++;i++;}}});
             return g;
           };
-          if(countGroups(inside)+countGroups(outside)>4)return false;
+          // Notes under a true barre are held by ONE finger (the index): count the barre once.
+          const underBarre=n=>isBarre&&n.fret===minFret&&n.si>=barreLoStr&&n.si<=barreHiStr;
+          const all=[...inside,...outside];
+          const barreUsed=all.some(underBarre)?1:0;
+          if(countGroups(inside.filter(n=>!underBarre(n)))+countGroups(outside.filter(n=>!underBarre(n)))+barreUsed>4)return false;
         }
       }
     }
@@ -8761,28 +8775,43 @@ const _DIATONIC_SET=new Set([0,2,3,4,5,7,9,10,11,14,17,21]);
 const _PERFECT_FIFTH=7;
 const _NATURAL_ELEVENTH=17;
 function getRequiredNotes(formula,chordNotes){
-  if(formula.length<=4)return chordNotes; // all required for triads + 7th chords
+  if(formula.length<=3)return chordNotes; // triads: all tones
+  if(formula.length===4){
+    // 7th chords with a perfect 5th: the 5th may be omitted (shell R-3-7, standard jazz practice).
+    // Altered 5ths (m7♭5, +7, °7) and 6th chords keep every tone.
+    const has7=formula.some(f=>f===10||f===11);
+    if(has7&&formula.includes(_PERFECT_FIFTH)&&formula.some(f=>f===3||f===4))
+      return chordNotes.filter((_,i)=>formula[i]!==_PERFECT_FIFTH);
+    return chordNotes;
+  }
 
   // Identify characteristic alterations — must always be kept
   const alterations=new Set(formula.filter(f=>!_DIATONIC_SET.has(f)));
 
   // Core identity tones: root(0), 3rd(3|4), 7th(10|11) — always required
   const CORE=new Set([0,3,4,10,11]);
+  // The highest extension names the chord (maj9 → 9, 13 → 13): never omit it.
+  // Without a 3rd the suspension (2|4) defines the chord; without a 7th the 6th (or °7) does.
+  const top=Math.max(...formula);
+  const hasThird=formula.some(f=>f===3||f===4);
+  const hasSeventh=formula.some(f=>f===10||f===11);
+  const identity=f=>CORE.has(f)||f===top||(!hasThird&&(f===2||f===5))||(!hasSeventh&&f===9);
 
   // For 6+ note chords (e.g. 7alt, 13#5), further reduce:
-  // keep root + 3rd + 7th + up to 2 most characteristic alterations
+  // keep identity tones + up to 2 characteristic alterations (1 if the top note is already one)
   // This mirrors real jazz voicing practice (shell voicings)
   if(formula.length>=6){
-    const coreTones=chordNotes.filter((_,i)=>CORE.has(formula[i]));
-    const altTones=chordNotes.filter((_,i)=>alterations.has(formula[i])).slice(0,2);
-    const required=[...new Set([...coreTones,...altTones])];
+    const idTones=chordNotes.filter((_,i)=>identity(formula[i]));
+    const altTones=chordNotes.filter((_,i)=>alterations.has(formula[i])&&formula[i]!==top)
+      .slice(0,alterations.has(top)?1:2);
+    const required=[...new Set([...idTones,...altTones])];
     return required.length>=2?required:chordNotes.slice(0,4);
   }
 
-  // 5-note chords: keep core + all alterations
+  // 5-note chords: keep identity tones + all alterations
   let required=chordNotes.filter((_,i)=>{
     const f=formula[i];
-    return CORE.has(f) || alterations.has(f);
+    return identity(f) || alterations.has(f);
   });
 
   // Fallback: if required is empty or only root, keep at least root+3rd+7th
@@ -8791,15 +8820,32 @@ function getRequiredNotes(formula,chordNotes){
   return required;
 }
 
-function isRootPosition(voicing,root,tuningKey){
-  const tuning=TUNINGS[tuningKey];
+// Bass = the LOWEST-SOUNDING note, not the lowest string: an open string can sound
+// below notes fretted high on thicker strings (x-15-14-0-13-12 is C/G, not C).
+// TUNINGS values are absolute semitones, so tuning[si]+fret orders pitch.
+function voicingBassNote(voicing,tuningKey){
+  const tuning=TUNINGS[tuningKey||'standard'];
+  let best=null,bestP=Infinity;
   for(let si=0;si<6;si++){
-    if(!voicing[si].mute){
-      const note=voicing[si].note||CHR[(tuning[si]+voicing[si].fret)%12];
-      return note===root;
-    }
+    const v=voicing[si];
+    if(!v||v.mute)continue;
+    const p=tuning[si]+v.fret;
+    if(p<bestP){bestP=p;best=CHR[p%12];}
   }
-  return false;
+  return best;
+}
+
+function isRootPosition(voicing,root,tuningKey){
+  return voicingBassNote(voicing,tuningKey)===root;
+}
+
+// Max playable voicings kept per fret window (search is pruned, so this is rarely hit).
+const _VOICING_CAP=200;
+function _spanExceeded(cur,opt){
+  if(opt.mute||opt.fret<=0)return false;
+  let mn=opt.fret,mx=opt.fret;
+  for(const x of cur){if(!x.mute&&x.fret>0){if(x.fret<mn)mn=x.fret;if(x.fret>mx)mx=x.fret;}}
+  return mx-mn>4;
 }
 
 function generateVoicings(root,formula,tuningKey,posStart,allowInversions=false){
@@ -8837,7 +8883,7 @@ function generateVoicings(root,formula,tuningKey,posStart,allowInversions=false)
   });
   const required=getRequiredNotes(formula,chordNotes);
   const pick=(si,cur,hasInZone,firstSoundNote)=>{
-    if(results.length>=60)return; // higher cap — filter for digitability afterward
+    if(results.length>=_VOICING_CAP)return; // cap counts only playable voicings (filtered at the leaf)
     if(si===6){
       const pl=cur.filter(x=>!x.mute);
       if(pl.length<2)return;
@@ -8846,6 +8892,8 @@ function generateVoicings(root,formula,tuningKey,posStart,allowInversions=false)
       const notes=new Set(pl.map(x=>x.note));
       if(!notes.has(rootNote))return;
       if(!required.every(n=>notes.has(n)))return;
+      // Root position = root is the lowest-SOUNDING note (open strings may sound lower)
+      if(!allowInversions&&voicingBassNote(cur,tuningKey)!==rootNote)return;
       // Low-end mutes: allow up to 3 when ≥3 strings sound (high-string triads)
       let lm=0;for(let i=0;i<6;i++){if(cur[i].mute)lm++;else break;}
       if(lm>3)return;
@@ -8853,6 +8901,9 @@ function generateVoicings(root,formula,tuningKey,posStart,allowInversions=false)
       // Fret span check (only on fretted notes, ignoring open)
       const frets=pl.filter(x=>x.fret>0).map(x=>x.fret);
       if(frets.length>0&&Math.max(...frets)-Math.min(...frets)>4)return;
+      // Filter playability HERE, not after the cap: otherwise the cap fills with
+      // unplayable candidates and full barres (8-10-10-9-8-8) never get reached.
+      if(!isDigitable(cur))return;
       if(!results.some(r=>r.every((x,i)=>x.fret===cur[i].fret&&x.mute===cur[i].mute)))
         results.push([...cur]);
       return;
@@ -8862,8 +8913,10 @@ function generateVoicings(root,formula,tuningKey,posStart,allowInversions=false)
       if(!allowInversions&&isFirstSound&&opt.note!==rootNote)continue;
       const inZ=!opt.mute&&opt.fret>0&&opt.fret>=lo&&opt.fret<=hi;
       const nextFirst=firstSoundNote??(opt.mute?null:opt.note);
+      if(_spanExceeded(cur,opt))continue; // prune: fretted span > 4 can never be playable
+      if(opt.mute&&si>=3&&cur.every(x=>x.mute))continue; // prune: >3 low-end mutes
       pick(si+1,[...cur,opt],hasInZone||inZ,nextFirst);
-      if(results.length>=60)return;
+      if(results.length>=_VOICING_CAP)return;
     }
   };
   // At open position, everything in zone by default
@@ -8923,7 +8976,7 @@ function _generateVoicingsAtPos(root,formula,tuningKey,posStart,allowInversions)
   });
   const required=getRequiredNotes(formula,chordNotes);
   const pick=(si,cur,hasInZone,firstSoundNote)=>{
-    if(results.length>=60)return;
+    if(results.length>=_VOICING_CAP)return;
     if(si===6){
       const pl=cur.filter(x=>!x.mute);
       if(pl.length<2)return;
@@ -8931,12 +8984,17 @@ function _generateVoicingsAtPos(root,formula,tuningKey,posStart,allowInversions)
       const notes=new Set(pl.map(x=>x.note));
       if(!notes.has(rootNote))return;
       if(!required.every(n=>notes.has(n)))return;
+      // Root position = root is the lowest-SOUNDING note (open strings may sound lower)
+      if(!allowInversions&&voicingBassNote(cur,tuningKey)!==rootNote)return;
       // Low-end mutes: allow up to 3 when ≥3 strings sound (high-string triads)
       let lm=0;for(let i=0;i<6;i++){if(cur[i].mute)lm++;else break;}
       if(lm>3)return;
       if(lm===3&&pl.length<3)return;
       const frets=pl.filter(x=>x.fret>0).map(x=>x.fret);
       if(frets.length>0&&Math.max(...frets)-Math.min(...frets)>4)return;
+      // Filter playability HERE, not after the cap: otherwise the cap fills with
+      // unplayable candidates and full barres (8-10-10-9-8-8) never get reached.
+      if(!isDigitable(cur))return;
       if(!results.some(r=>r.every((x,i)=>x.fret===cur[i].fret&&x.mute===cur[i].mute)))
         results.push([...cur]);
       return;
@@ -8946,8 +9004,10 @@ function _generateVoicingsAtPos(root,formula,tuningKey,posStart,allowInversions)
       if(!allowInversions&&isFirstSound&&opt.note!==rootNote)continue;
       const inZ=!opt.mute&&opt.fret>0&&opt.fret>=lo&&opt.fret<=hi;
       const nextFirst=firstSoundNote??(opt.mute?null:opt.note);
+      if(_spanExceeded(cur,opt))continue; // prune: fretted span > 4 can never be playable
+      if(opt.mute&&si>=3&&cur.every(x=>x.mute))continue; // prune: >3 low-end mutes
       pick(si+1,[...cur,opt],hasInZone||inZ,nextFirst);
-      if(results.length>=60)return;
+      if(results.length>=_VOICING_CAP)return;
     }
   };
   pick(0,[],false,null);
@@ -8982,37 +9042,245 @@ function getVoicingsNearPos(root,chordId,tuningKey,posStart){
   return generateVoicings(root,formula,tuningKey,0,false);
 }
 
+// ── CANONICAL VOICINGS (standard tuning) ──
+// Shapes a standard method teaches: CAGED, E/A barres, drop 2/3, shells, triads, open chords.
+// Same table as voicing-audit/canon.js (keep both in sync). Strings: 0 = low E … 5 = high e;
+// null = muted. Movable shapes are transposed from `rootStr`; used to rank and label voicings.
+const _CANON_VOICINGS=[
+  // ── Mayor ──
+  {chord:'maj', name:'Forma E (cejilla 6ª)', caged:'E', fam:'cejilla', movable:true, rootStr:0, core:true,  shape:[0,2,2,1,0,0]},
+  {chord:'maj', name:'Forma A (cejilla 5ª)', caged:'A', fam:'cejilla', movable:true, rootStr:1, core:true,  shape:[null,0,2,2,2,0]},
+  {chord:'maj', name:'Forma D',              caged:'D', fam:'CAGED',   movable:true, rootStr:2, core:true,  shape:[null,null,0,2,3,2]},
+  {chord:'maj', name:'Forma C',              caged:'C', fam:'CAGED',   movable:true, rootStr:1, core:false, shape:[null,3,2,0,1,0]},
+  {chord:'maj', name:'Forma G',              caged:'G', fam:'CAGED',   movable:true, rootStr:0, core:false, shape:[3,2,0,0,0,3]},
+  {chord:'maj', name:'C abierto',            caged:'C', fam:'abierto', movable:false, rootStr:1, core:true, shape:[null,3,2,0,1,0]},
+  {chord:'maj', name:'G abierto',            caged:'G', fam:'abierto', movable:false, rootStr:0, core:true, shape:[3,2,0,0,0,3]},
+  {chord:'maj', name:'G abierto (3 dedos)',  caged:'G', fam:'abierto', movable:false, rootStr:0, core:false, shape:[3,2,0,0,3,3]},
+  {chord:'maj', name:'Tríada 3-2-1 (fund.)', caged:null, fam:'tríada', movable:true, rootStr:3, core:true,  shape:[null,null,null,5,5,3]},
+  {chord:'maj', name:'Tríada 4-3-2 (fund.)', caged:null, fam:'tríada', movable:true, rootStr:2, core:true,  shape:[null,null,10,9,8,null]},
+  {chord:'maj', name:'Tríada 5-4-3 (fund.)', caged:null, fam:'tríada', movable:true, rootStr:1, core:false, shape:[null,3,2,0,null,null]},
+  // ── Menor ──
+  {chord:'min', name:'Forma Em (cejilla 6ª)', caged:'E', fam:'cejilla', movable:true, rootStr:0, core:true, shape:[0,2,2,0,0,0]},
+  {chord:'min', name:'Forma Am (cejilla 5ª)', caged:'A', fam:'cejilla', movable:true, rootStr:1, core:true, shape:[null,0,2,2,1,0]},
+  {chord:'min', name:'Forma Dm',              caged:'D', fam:'CAGED',   movable:true, rootStr:2, core:true, shape:[null,null,0,2,3,1]},
+  {chord:'min', name:'Tríada 3-2-1 (fund.)',  caged:null, fam:'tríada', movable:true, rootStr:3, core:true, shape:[null,null,null,5,4,3]},
+  {chord:'min', name:'Tríada 4-3-2 (fund.)',  caged:null, fam:'tríada', movable:true, rootStr:2, core:true, shape:[null,null,10,8,8,null]},
+  // ── Disminuido / aumentado ──
+  {chord:'dim', name:'Dim raíz 5ª',          caged:null, fam:'jazz',   movable:true, rootStr:1, core:true,  shape:[null,3,4,5,4,null]},
+  {chord:'dim', name:'Tríada 3-2-1 (fund.)', caged:null, fam:'tríada', movable:true, rootStr:3, core:false, shape:[null,null,null,5,4,2]},
+  {chord:'aug', name:'Aug raíz 5ª',          caged:null, fam:'jazz',   movable:true, rootStr:1, core:true,  shape:[null,3,2,1,1,null]},
+  {chord:'aug', name:'Aug raíz 6ª',          caged:'E',  fam:'cejilla',movable:true, rootStr:0, core:false, shape:[0,3,2,1,1,0]},
+  // ── Sus ──
+  {chord:'sus2', name:'Asus2 (raíz 5ª)', caged:'A', fam:'cejilla', movable:true, rootStr:1, core:true, shape:[null,0,2,2,0,0]},
+  {chord:'sus2', name:'Dsus2 (raíz 4ª)', caged:'D', fam:'CAGED',   movable:true, rootStr:2, core:true, shape:[null,null,0,2,3,0]},
+  {chord:'sus4', name:'Asus4 (raíz 5ª)', caged:'A', fam:'cejilla', movable:true, rootStr:1, core:true, shape:[null,0,2,2,3,0]},
+  {chord:'sus4', name:'Esus4 (raíz 6ª)', caged:'E', fam:'cejilla', movable:true, rootStr:0, core:true, shape:[0,2,2,2,0,0]},
+  {chord:'sus4', name:'Dsus4 (raíz 4ª)', caged:'D', fam:'CAGED',   movable:true, rootStr:2, core:true, shape:[null,null,0,2,3,3]},
+  {chord:'5',    name:'Power chord 6ª',  caged:null, fam:'power',  movable:true, rootStr:0, core:true, shape:[0,2,2,null,null,null]},
+  {chord:'5',    name:'Power chord 5ª',  caged:null, fam:'power',  movable:true, rootStr:1, core:true, shape:[null,0,2,2,null,null]},
+  {chord:'5',    name:'Power chord 2 cuerdas', caged:null, fam:'power', movable:true, rootStr:0, core:false, shape:[0,2,null,null,null,null]},
+  // ── Dominante 7 ──
+  {chord:'7', name:'Forma E7 (cejilla 6ª)',  caged:'E', fam:'cejilla', movable:true, rootStr:0, core:true,  shape:[0,2,0,1,0,0]},
+  {chord:'7', name:'Forma E7 (7ª en 2ª)',    caged:'E', fam:'cejilla', movable:true, rootStr:0, core:false, shape:[0,2,2,1,3,0]},
+  {chord:'7', name:'Forma A7 (cejilla 5ª)',  caged:'A', fam:'cejilla', movable:true, rootStr:1, core:true,  shape:[null,0,2,0,2,0]},
+  {chord:'7', name:'Forma A7 (7ª en 1ª)',    caged:'A', fam:'cejilla', movable:true, rootStr:1, core:false, shape:[null,0,2,2,2,3]},
+  {chord:'7', name:'Forma D7',               caged:'D', fam:'CAGED',   movable:true, rootStr:2, core:true,  shape:[null,null,0,2,1,2]},
+  {chord:'7', name:'C7 abierto',             caged:'C', fam:'abierto', movable:false, rootStr:1, core:true, shape:[null,3,2,3,1,0]},
+  {chord:'7', name:'G7 abierto',             caged:'G', fam:'abierto', movable:false, rootStr:0, core:true, shape:[3,2,0,0,0,1]},
+  {chord:'7', name:'B7 abierto',             caged:'A', fam:'abierto', movable:false, rootStr:1, core:true, shape:[null,2,1,2,0,2]},
+  {chord:'7', name:'Shell R-♭7-3 (6ª)',      caged:null, fam:'shell',  movable:true, rootStr:0, core:true,  shape:[8,null,8,9,null,null]},
+  {chord:'7', name:'Shell R-3-♭7 (5ª)',      caged:null, fam:'shell',  movable:true, rootStr:1, core:true,  shape:[null,3,2,3,null,null]},
+  {chord:'7', name:'Drop 2 (5ª-2ª)',         caged:null, fam:'drop2',  movable:true, rootStr:1, core:true,  shape:[null,3,5,3,5,null]},
+  {chord:'7', name:'Drop 2 (4ª-1ª)',         caged:null, fam:'drop2',  movable:true, rootStr:2, core:true,  shape:[null,null,10,12,11,12]},
+  {chord:'7', name:'Drop 3 (6ª)',            caged:null, fam:'drop3',  movable:true, rootStr:0, core:true,  shape:[8,null,8,9,8,null]},
+  {chord:'7', name:'Drop 3 (5ª)',            caged:null, fam:'drop3',  movable:true, rootStr:1, core:false, shape:[null,3,null,3,5,3]},
+  // ── maj7 ──
+  {chord:'maj7', name:'Forma Amaj7 (cejilla 5ª)', caged:'A', fam:'cejilla', movable:true, rootStr:1, core:true,  shape:[null,0,2,1,2,0]},
+  {chord:'maj7', name:'Forma Emaj7 (cejilla 6ª)', caged:'E', fam:'cejilla', movable:true, rootStr:0, core:false, shape:[0,2,1,1,0,0]},
+  {chord:'maj7', name:'Forma Dmaj7',              caged:'D', fam:'CAGED',   movable:true, rootStr:2, core:true,  shape:[null,null,0,2,2,2]},
+  {chord:'maj7', name:'Cmaj7 abierto',            caged:'C', fam:'abierto', movable:false, rootStr:1, core:true, shape:[null,3,2,0,0,0]},
+  {chord:'maj7', name:'Fmaj7 abierto',            caged:'D', fam:'abierto', movable:false, rootStr:2, core:true, shape:[null,null,3,2,1,0]},
+  {chord:'maj7', name:'Gmaj7 abierto',            caged:'G', fam:'abierto', movable:false, rootStr:0, core:false, shape:[3,2,0,0,0,2]},
+  {chord:'maj7', name:'Drop 2 (5ª-2ª)',           caged:null, fam:'drop2',  movable:true, rootStr:1, core:true,  shape:[null,3,5,4,5,null]},
+  {chord:'maj7', name:'Drop 2 (4ª-1ª)',           caged:null, fam:'drop2',  movable:true, rootStr:2, core:true,  shape:[null,null,10,12,12,12]},
+  {chord:'maj7', name:'Drop 3 (6ª)',              caged:null, fam:'drop3',  movable:true, rootStr:0, core:true,  shape:[8,null,9,9,8,null]},
+  {chord:'maj7', name:'Drop 3 (5ª)',              caged:null, fam:'drop3',  movable:true, rootStr:1, core:false, shape:[null,3,null,4,5,3]},
+  // ── m7 ──
+  {chord:'min7', name:'Forma Em7 (cejilla 6ª)', caged:'E', fam:'cejilla', movable:true, rootStr:0, core:true,  shape:[0,2,0,0,0,0]},
+  {chord:'min7', name:'Forma Em7 (7ª en 2ª)',   caged:'E', fam:'cejilla', movable:true, rootStr:0, core:false, shape:[0,2,2,0,3,0]},
+  {chord:'min7', name:'Forma Am7 (cejilla 5ª)', caged:'A', fam:'cejilla', movable:true, rootStr:1, core:true,  shape:[null,0,2,0,1,0]},
+  {chord:'min7', name:'Forma Dm7',              caged:'D', fam:'CAGED',   movable:true, rootStr:2, core:true,  shape:[null,null,0,2,1,1]},
+  {chord:'min7', name:'Drop 2 (5ª-2ª)',         caged:null, fam:'drop2',  movable:true, rootStr:1, core:true,  shape:[null,3,5,3,4,null]},
+  {chord:'min7', name:'Drop 2 (4ª-1ª)',         caged:null, fam:'drop2',  movable:true, rootStr:2, core:true,  shape:[null,null,10,12,11,11]},
+  {chord:'min7', name:'Drop 3 (6ª)',            caged:null, fam:'drop3',  movable:true, rootStr:0, core:true,  shape:[8,null,8,8,8,null]},
+  {chord:'min7', name:'Drop 3 (5ª)',            caged:null, fam:'drop3',  movable:true, rootStr:1, core:false, shape:[null,3,null,3,4,3]},
+  // ── m7♭5 / °7 ──
+  {chord:'m7b5', name:'ø7 raíz 5ª',      caged:null, fam:'drop2', movable:true, rootStr:1, core:true, shape:[null,3,4,3,4,null]},
+  {chord:'m7b5', name:'ø7 drop 3 (6ª)',  caged:null, fam:'drop3', movable:true, rootStr:0, core:true, shape:[8,null,8,8,7,null]},
+  {chord:'m7b5', name:'ø7 drop 2 (4ª)',  caged:null, fam:'drop2', movable:true, rootStr:2, core:true, shape:[null,null,10,11,11,11]},
+  {chord:'dim7', name:'°7 raíz 4ª',      caged:null, fam:'drop2', movable:true, rootStr:2, core:true, shape:[null,null,0,1,0,1]},
+  {chord:'dim7', name:'A°7 abierto',     caged:null, fam:'abierto', movable:false, rootStr:1, core:true, shape:[null,0,1,2,1,2]}, // movida exige 5 dedos
+  {chord:'dim7', name:'°7 drop 3 (6ª)',  caged:null, fam:'drop3', movable:true, rootStr:0, core:true, shape:[8,null,7,8,7,null]},
+  // ── Otros cuatríadas ──
+  {chord:'mMaj7', name:'mMaj7 raíz 5ª', caged:'A', fam:'cejilla', movable:true, rootStr:1, core:true,  shape:[null,0,2,1,1,0]},
+  {chord:'mMaj7', name:'mMaj7 raíz 6ª', caged:'E', fam:'cejilla', movable:true, rootStr:0, core:false, shape:[0,2,1,0,0,0]},
+  {chord:'7sus4', name:'A7sus4 (raíz 5ª)', caged:'A', fam:'cejilla', movable:true, rootStr:1, core:true, shape:[null,0,2,0,3,0]},
+  {chord:'7sus4', name:'E7sus4 (raíz 6ª)', caged:'E', fam:'cejilla', movable:true, rootStr:0, core:true, shape:[0,2,0,2,0,0]},
+  {chord:'6',    name:'Forma A6 (raíz 5ª)', caged:'A', fam:'cejilla', movable:true, rootStr:1, core:true,  shape:[null,0,2,2,2,2]},
+  {chord:'6',    name:'Forma E6 (raíz 6ª)', caged:'E', fam:'cejilla', movable:true, rootStr:0, core:true,  shape:[0,2,2,1,2,0]},
+  {chord:'6',    name:'C6 abierto',         caged:'C', fam:'abierto', movable:false, rootStr:1, core:false, shape:[null,3,2,2,1,0]},
+  {chord:'6',    name:'D6',                 caged:'D', fam:'CAGED',   movable:true, rootStr:2, core:false, shape:[null,null,0,2,0,2]},
+  {chord:'min6', name:'Forma Am6 (raíz 5ª)', caged:'A', fam:'cejilla', movable:true, rootStr:1, core:true, shape:[null,0,2,2,1,2]},
+  {chord:'min6', name:'Forma Em6 (raíz 6ª)', caged:'E', fam:'cejilla', movable:true, rootStr:0, core:true, shape:[0,2,2,0,2,0]},
+  {chord:'min6', name:'Dm6',                 caged:'D', fam:'CAGED',   movable:true, rootStr:2, core:false, shape:[null,null,0,2,0,1]},
+  {chord:'aug7', name:'+7 raíz 6ª',          caged:null, fam:'drop3', movable:true, rootStr:0, core:false, shape:[8,null,8,9,9,null]},
+  {chord:'aug7', name:'+7 raíz 5ª',          caged:null, fam:'drop3', movable:true, rootStr:1, core:false, shape:[null,3,null,3,5,4]},
+  // ── Extendidos / alterados ──
+  {chord:'9',    name:'9 raíz 5ª (C9)',   caged:'C', fam:'jazz',    movable:true, rootStr:1, core:true,  shape:[null,3,2,3,3,3]},
+  {chord:'9',    name:'E9 raíz 6ª',       caged:'E', fam:'cejilla', movable:true, rootStr:0, core:false, shape:[0,2,0,1,0,2]},
+  {chord:'maj9', name:'maj9 raíz 5ª',     caged:null, fam:'jazz',   movable:true, rootStr:1, core:true,  shape:[null,3,2,4,3,null]},
+  {chord:'min9', name:'m9 raíz 5ª',       caged:null, fam:'jazz',   movable:true, rootStr:1, core:true,  shape:[null,3,1,3,3,null]},
+  {chord:'min9', name:'Em9 raíz 6ª',      caged:'E', fam:'cejilla', movable:true, rootStr:0, core:false, shape:[0,2,0,0,0,2]},
+  {chord:'13',   name:'13 raíz 6ª',       caged:null, fam:'jazz',   movable:true, rootStr:0, core:true,  shape:[8,null,8,9,10,null]},
+  {chord:'13',   name:'13 raíz 5ª',       caged:null, fam:'jazz',   movable:true, rootStr:1, core:false, shape:[null,3,2,3,5,5]},
+  {chord:'7s9',  name:'7♯9 «Hendrix»',    caged:null, fam:'jazz',   movable:true, rootStr:1, core:true,  shape:[null,3,2,3,4,null]},
+  {chord:'7b9',  name:'7♭9 raíz 5ª',      caged:null, fam:'jazz',   movable:true, rootStr:1, core:true,  shape:[null,3,2,3,2,null]},
+  {chord:'9sus4',name:'9sus4 raíz 5ª',    caged:null, fam:'jazz',   movable:true, rootStr:1, core:true,  shape:[null,3,3,3,3,null]},
+  {chord:'11',   name:'11 raíz 5ª (♭VII/I)', caged:null, fam:'jazz', movable:true, rootStr:1, core:false, shape:[null,3,3,3,3,null]},
+  {chord:'min11',name:'m11 raíz 5ª',      caged:null, fam:'jazz',   movable:true, rootStr:1, core:false, shape:[null,3,null,3,4,1]},
+  {chord:'min11',name:'Am11 abierto',     caged:'A', fam:'abierto', movable:false, rootStr:1, core:false, shape:[null,0,0,0,1,0]},
+  {chord:'6add9',name:'6/9 raíz 5ª',      caged:null, fam:'jazz',   movable:true, rootStr:1, core:true,  shape:[null,3,2,2,3,3]},
+  // ── add ──
+  {chord:'add9', name:'Cadd9 abierto',    caged:'C', fam:'abierto', movable:false, rootStr:1, core:true,  shape:[null,3,2,0,3,0]},
+  {chord:'add9', name:'Cadd9 abierto (2)',caged:'C', fam:'abierto', movable:false, rootStr:1, core:false, shape:[null,3,2,0,3,3]},
+  {chord:'add9', name:'add9 raíz 6ª',     caged:'E', fam:'cejilla', movable:true, rootStr:0, core:false, shape:[0,2,2,1,0,2]},
+  {chord:'add9', name:'add9 raíz 5ª',     caged:'A', fam:'cejilla', movable:true, rootStr:1, core:false, shape:[null,0,2,4,2,0]},
+  {chord:'madd9',name:'madd9 raíz 5ª',    caged:'A', fam:'cejilla', movable:true, rootStr:1, core:false, shape:[null,0,2,4,1,0]},
+  {chord:'madd9',name:'madd9 raíz 6ª',    caged:'E', fam:'cejilla', movable:true, rootStr:0, core:false, shape:[0,2,4,0,0,0]},
+];
+const _CANON_STD=[40,45,50,55,59,64];
+const _canonCache={};
+function canonicalVoicingInfo(voicing,root,chordId,tuningKey){
+  if((tuningKey||'standard')!=='standard'||!voicing)return null;
+  const key=root+'|'+chordId;
+  let map=_canonCache[key];
+  if(!map){
+    map={};
+    const rpc=nIdx(root);
+    _CANON_VOICINGS.forEach(c=>{
+      if(c.chord!==chordId)return;
+      const bpc=(_CANON_STD[c.rootStr]+c.shape[c.rootStr])%12;
+      const t0=(rpc-bpc+12)%12;
+      (c.movable?[t0-12,t0,t0+12]:(t0===0?[0]:[])).forEach(t=>{
+        if(c.shape.some(f=>f!==null&&(f+t<0||f+t>15)))return;
+        const k=c.shape.map(f=>f===null?'x':f+t).join(',');
+        if(!map[k]||(c.core&&!map[k].core))map[k]=c;
+      });
+    });
+    _canonCache[key]=map;
+  }
+  return map[voicing.map(x=>x.mute?'x':x.fret).join(',')]||null;
+}
+function canonicalVoicingName(voicing,root,chordId,tuningKey){
+  const c=canonicalVoicingInfo(voicing,root,chordId,tuningKey);
+  return c?c.name:null;
+}
+
+// ── Ranking score (lower = shown first) ──
+// Playability (voicingDifficulty) + style penalties measured by voicing-audit:
+// open string far from the hand, seconds in the low register, unisons, doubled
+// tensions, unwanted ♭9 between voices. Canonical shapes get a strong bonus.
+function voicingRankScore(v,root,chordId,tuningKey){
+  const tuning=TUNINGS[tuningKey||'standard'];
+  const chord=ALL_CHORDS.find(c=>c.id===chordId);
+  let s=voicingDifficulty(v);
+  const snd=[];
+  v.forEach((x,si)=>{if(!x.mute)snd.push({p:tuning[si]+x.fret,f:x.fret});});
+  const fr=snd.filter(x=>x.f>0).map(x=>x.f);
+  const minF=fr.length?Math.min(...fr):0;
+  if(snd.some(x=>x.f===0)&&minF>=7)s+=3;                 // open string far from the hand
+  const ps=snd.map(x=>x.p).sort((a,b)=>a-b);             // tuning values: E2 = 4 (MIDI − 36)
+  for(let i=1;i<ps.length;i++){
+    const d=ps[i]-ps[i-1];
+    if(d===0)s+=0.5;                                      // unison
+    else if(d<=2&&ps[i-1]<19)s+=1.5;                      // 2nd below G3: muddy
+    else if(d<=4&&ps[i-1]<9)s+=0.7;                       // 3rd below A2: muddy
+  }
+  if(chord){
+    const rpc=nIdx(root),cnt={};
+    ps.forEach(p=>{const iv=((p-rpc)%12+12)%12;cnt[iv]=(cnt[iv]||0)+1;});
+    chord.f.forEach(iv=>{if((iv>=12||iv===6||iv===8)&&cnt[iv%12]>1)s+=1;});
+    if(!chord.f.some(i=>i%12===1)){
+      outer:for(let a=0;a<ps.length;a++)for(let b=a+1;b<ps.length;b++)if(ps[b]-ps[a]===13){s+=1.5;break outer;}
+    }
+  }
+  s+=(6-snd.length)*0.15;                                 // prefer fuller voicings
+  // interior muted string (damped by the neighbouring finger): playable but fussier
+  const si0=v.findIndex(x=>!x.mute),si1=5-[...v].reverse().findIndex(x=>!x.mute);
+  for(let i=si0+1;i<si1;i++)if(v[i].mute)s+=0.6;
+  // canonical shapes first: full chord shapes > drop/jazz voicings > triads and shells
+  const c=canonicalVoicingInfo(v,root,chordId,tuningKey);
+  if(c)s-=({abierto:6,cejilla:5,CAGED:4.5,drop2:4,drop3:4,jazz:4,power:4}[c.fam]||3);
+  return s;
+}
+
+// Hand-position groups: voicings whose lowest fretted note is within 1 fret of the
+// group's anchor share a position (same rule as the voicing navigator).
+function _minFrettedFret(v){
+  const f=v.filter(x=>!x.mute&&x.fret>0).map(x=>x.fret);
+  return f.length?Math.min(...f):0;
+}
+// Open-position voicings (open strings, frets ≤ 4) always form their own group.
+function _positionAnchor(v){
+  return _isOpenPositionVoicing(v)?-1:_minFrettedFret(v);
+}
+function _groupByPosition(list){
+  const groups=[];
+  [...list].sort((a,b)=>_positionAnchor(a.v)-_positionAnchor(b.v)).forEach(o=>{
+    const mf=_positionAnchor(o.v);
+    const g=groups.find(gr=>(gr.anchor<0)===(mf<0)&&Math.abs(gr.anchor-mf)<=1);
+    if(g)g.items.push(o);else groups.push({anchor:mf,items:[o]});
+  });
+  return groups.sort((a,b)=>a.anchor-b.anchor);
+}
+
+// Voicings kept per hand position in the curated catalog (canonical shapes always kept).
+const _VOICINGS_PER_POSITION=4;
+
 // ── BUILD ALL VOICINGS (full-neck scan) ──
-// Scans the entire fretboard (open + positions 1–10) and returns every unique,
-// playable root-position voicing, sorted by fret position (low to high).
-// This is called once per chord/root/tuning change; CV then stays stable
-// regardless of where the position slider is sitting.
-function buildAllVoicings(root, chordId, tuningKey) {
+// Scans the whole neck (open + positions 1–12) for playable root-position voicings,
+// ranks them (voicingRankScore) and, unless `showAll`, keeps per hand position every
+// canonical shape plus the best-ranked ones up to _VOICINGS_PER_POSITION.
+// Result order: by position (open first), best-ranked first inside each position, so
+// CV[0] is the best open-position voicing. `result.totalCount` = size before curation.
+function buildAllVoicings(root, chordId, tuningKey, showAll) {
   const formula = ALL_CHORDS.find(c => c.id === chordId)?.f || [0,4,7];
 
-  // Dedup helper: two voicings are identical if every string has same fret+mute
   const seen = [];
-  const isNew = v => !seen.some(r => r.every((x,i) => x.fret === v[i].fret && x.mute === v[i].mute));
-  const add = v => { if(isNew(v)){ seen.push(v); } };
+  const keys = new Set();
+  const add = v => { const k=v.map(x=>x.mute?'x':x.fret).join(','); if(!keys.has(k)){ keys.add(k); seen.push(v); } };
 
-  // Open position first (includes open strings)
   generateVoicings(root, formula, tuningKey, 0, false).forEach(add);
-
-  // Scan all positions up to fret 12
   for(let pos = 1; pos <= 12; pos++){
     _generateVoicingsAtPos(root, formula, tuningKey, pos, false).forEach(add);
   }
 
-  // Sort by the minimum fretted note (open position first, then ascending)
-  seen.sort((a, b) => {
-    const minFret = v => {
-      const frets = v.filter(x => !x.mute && x.fret > 0).map(x => x.fret);
-      return frets.length ? Math.min(...frets) : 0;
-    };
-    return minFret(a) - minFret(b);
+  const scored = seen.map(v => ({v, s: voicingRankScore(v, root, chordId, tuningKey),
+                                 canon: !!canonicalVoicingName(v, root, chordId, tuningKey)}));
+  const out = [], scores = [], posGroups = [];
+  _groupByPosition(scored).forEach(g => {
+    g.items.sort((a,b) => a.s - b.s);
+    const keep = showAll ? g.items
+      : g.items.filter((o,i) => o.canon || i < _VOICINGS_PER_POSITION);
+    const open = g.anchor < 0;
+    const indices = [];
+    keep.forEach(o => { indices.push(out.length); out.push(o.v); scores.push(o.s); });
+    posGroups.push({anchor: open ? 0 : Math.min(...keep.map(o => _minFrettedFret(o.v))), open, indices});
   });
-
-  return seen;
+  out.totalCount = seen.length;
+  out.scores = scores;        // rank score per voicing (lower = better)
+  out.posGroups = posGroups;  // hand-position groups used by the voicing navigator
+  return out;
 }
 
 // Return the ideal fretStart to frame a given voicing on screen
@@ -9034,7 +9302,11 @@ function nearestVoicingIdx(fretStart) {
   CV.forEach((v, i) => {
     const fs = voicingFretStart(v);
     const dist = Math.abs(fs - fretStart);
-    if (dist < bestDist) { bestDist = dist; bestIdx = i; }
+    // Tie on distance → better-ranked voicing (CV.scores from buildAllVoicings), so a
+    // new chord opens on F 133211, not on a stray open-string variant in the same frame.
+    const better = dist < bestDist ||
+      (dist === bestDist && CV.scores && CV.scores[i] < CV.scores[bestIdx]);
+    if (better) { bestDist = dist; bestIdx = i; }
   });
   return bestIdx;
 }
@@ -9051,7 +9323,7 @@ function nearestVoicingIdx(fretStart) {
 // 3. Window: open strings always available; fretted notes in bf-1…bf+5.
 // 4. Required check: all chord tones must appear in {upper notes ∪ bassNote}.
 // 5. Fast dedup via Set fingerprint instead of O(n²) array scan.
-function getSlashVoicings(root, chordId, bassNote, tuningKey){
+function _slashVoicingsRaw(root, chordId, bassNote, tuningKey){
   const formula=ALL_CHORDS.find(c=>c.id===chordId)?.f||[0,4,7];
   const chordNotes=getChordNotes(root,formula);
   const chordSet=new Set(chordNotes);
@@ -9094,6 +9366,9 @@ function getSlashVoicings(root, chordId, bassNote, tuningKey){
           const pl = cur.filter(x => !x.mute);
           if(pl.length < 1) return;
           // All required chord tones must appear in {upper notes ∪ bassNote}
+          // The chosen bass must be the lowest-sounding note: an open upper string
+          // can't sound below it (e.g. 8-0-7-10 is not F/C, the open A is lower)
+          if(cur.some((x,k)=>!x.mute && tuning[si+1+k]+x.fret < tuning[si]+bf)) return;
           const present = new Set([...pl.map(x => x.note), bassNote]);
           if(!required.every(n => present.has(n))) return;
           // Build full 6-string voicing and test playability
@@ -9134,6 +9409,42 @@ function getSlashVoicings(root, chordId, bassNote, tuningKey){
   return results;
 }
 
+// Voicings kept per hand position for inversions / slash chords (rows scroll sideways,
+// so fewer than for root position). Every voicing stays reachable with «Ver todas».
+const _SLASH_PER_POSITION=2;
+const _slashCache=new Map();
+// Curated slash/inversion catalog: ranked with voicingRankScore (playability + style),
+// grouped by hand position (open position on its own), best `_SLASH_PER_POSITION`
+// per position unless `showAll`. Order: by position, best first. Deterministic, so
+// S.invVarIdx / S.slashVarIdx keep pointing at the same voicing for the same flag.
+// `result.totalCount` = size before curation.
+function getSlashVoicings(root, chordId, bassNote, tuningKey, showAll){
+  const key=[root,chordId,bassNote,tuningKey||'standard',showAll?1:0].join('|');
+  if(_slashCache.has(key))return _slashCache.get(key);
+  const raw=_slashVoicingsRaw(root, chordId, bassNote, tuningKey);
+  // Standard inversions are a method shape plus a bass note below it (C/E 032010 =
+  // C x32010 + E; D/F# 200232 = D xx0232 + F#): if muting the bass leaves a
+  // canonical root-position shape, rank it like one.
+  const scored=raw.map(v=>{
+    let sc=voicingRankScore(v,root,chordId,tuningKey);
+    const b=v.findIndex(x=>!x.mute);
+    if(b>=0){
+      const upper=v.map((x,i)=>i===b?{fret:-1,note:null,mute:true}:x);
+      if(canonicalVoicingInfo(upper,root,chordId,tuningKey))sc-=4;
+    }
+    return {v,s:sc};
+  });
+  const out=[];
+  _groupByPosition(scored).forEach(g=>{
+    g.items.sort((a,b)=>a.s-b.s);
+    (showAll?g.items:g.items.slice(0,_SLASH_PER_POSITION)).forEach(o=>out.push(o.v));
+  });
+  out.totalCount=raw.length;
+  if(_slashCache.size>400)_slashCache.clear();
+  _slashCache.set(key,out);
+  return out;
+}
+
 // Returns true only for chords where the / separates chord/bass note (e.g. a "G/B" type entry),
 // NOT for chords where / is part of the name like sus2/4, 6/9, m6/9.
 function _isSlashBassChord(chord){
@@ -9145,7 +9456,7 @@ function _isSlashBassChord(chord){
 // ── INVERSION VOICINGS (all chord tones as bass) ──
 // Returns [{bassNote, label, voicings}] for each possible inversion,
 // with ALL voicings across the full neck, sorted by position.
-function getInversionGroups(root, chordId, tuningKey){
+function getInversionGroups(root, chordId, tuningKey, showAll){
   const chord=ALL_CHORDS.find(c=>c.id===chordId);
   if(!chord||_isSlashBassChord(chord))return[];
 
@@ -9155,13 +9466,96 @@ function getInversionGroups(root, chordId, tuningKey){
 
   chordNotes.forEach((bassNote,idx)=>{
     if(idx===0)return; // root position handled by main voicings
-    const voicings=getSlashVoicings(root,chordId,bassNote,tuningKey);
+    const voicings=getSlashVoicings(root,chordId,bassNote,tuningKey,showAll);
     if(voicings.length) groups.push({bassNote, label:'/'+noteDisp(bassNote), voicings});
   });
   return groups;
 }
 
+// ── LEFT-HAND FINGERING SEARCH ──
+// Exhaustive search over fingers 1–4 for every fretted note (≤ 4^6 cases), same model as
+// voicing-audit/audit.js `fingering()`: one finger = one fret; a finger pressing several
+// strings is a barre that needs every string under it fretted at ≥ that fret (index: any
+// width; middle 2, ring 4, pinky 3 strings); higher finger never on a lower fret; stretch
+// between consecutive fingers ≤ (finger gap + 1) frets; total span ≤ 5 frets. Picks the
+// cheapest assignment (fewer fingers, smaller span, barres, stretches, crossings).
+// Returns {fingers:[0..4 per string], barre:{fret,from,to}|null, cost} or null if impossible.
+const _MAX_BARRE_STRINGS={1:6,2:2,3:4,4:3};
+function _searchFingering(fr){
+  const notes=[];
+  fr.forEach((f,si)=>{if(f>0)notes.push({si,f});});
+  if(!notes.length)return{fingers:fr.map(()=>0),barre:null,cost:0};
+  const minF=Math.min(...notes.map(n=>n.f)),maxF=Math.max(...notes.map(n=>n.f));
+  const span=maxF-minF;
+  if(span>4)return null;
+  const lowPos=minF<5;
+  let best=null;
+  const assign=new Array(notes.length);
+  const evaluate=()=>{
+    const groups={};
+    for(let i=0;i<notes.length;i++)(groups[assign[i]]=groups[assign[i]]||[]).push(notes[i]);
+    const used=Object.keys(groups).map(Number).sort((a,b)=>a-b);
+    const info={};
+    let cost=0,barre=null;
+    for(const d of used){
+      const g=groups[d],F=g[0].f;
+      if(g.some(n=>n.f!==F))return;
+      const lo=Math.min(...g.map(n=>n.si)),hi=Math.max(...g.map(n=>n.si));
+      if(g.length>1){
+        if(hi-lo+1>_MAX_BARRE_STRINGS[d])return;
+        for(let k=lo;k<=hi;k++)if(fr[k]<F)return;
+        const w=hi-lo+1;
+        if(d===1){cost+=w>=5?0.6:w>=3?0.4:0.2;barre={fret:F,from:lo,to:hi};}
+        else cost+=w>=3?0.6:0.4;
+      }
+      info[d]={f:F,lo,hi};
+    }
+    for(let a=0;a<used.length;a++)for(let b=a+1;b<used.length;b++){
+      const A=info[used[a]],B=info[used[b]];
+      if(A.f>B.f)return;
+      if(A.f===B.f){
+        const multi=(A.hi>A.lo)||(B.hi>B.lo);
+        if(multi&&used[a]===1){
+          let mergeable=true;
+          for(let k=Math.min(A.lo,B.lo);k<=Math.max(A.hi,B.hi);k++)if(fr[k]<A.f){mergeable=false;break;}
+          if(mergeable)return;
+        }
+        if(A.lo>B.hi)cost+=0.3;
+        const l=Math.min(A.lo,B.lo),h=Math.max(A.hi,B.hi);
+        if(h-l>=3)for(let z=l+1;z<h;z++)if(fr[z]>A.f){cost+=0.6;break;}
+      }
+    }
+    for(let c=1;c<used.length;c++){
+      const p=info[used[c-1]],q=info[used[c]],gap=used[c]-used[c-1],dist=q.f-p.f;
+      if(dist>gap+1)return;
+      if(dist>gap)cost+=lowPos?1.2:0.8;
+    }
+    cost+=span*0.6+used.length*0.35;
+    if(span===4)cost+=lowPos?2:1.2;
+    if(!best||cost<best.cost)best={cost,assign:assign.slice(),barre};
+  };
+  const rec=i=>{
+    if(i===notes.length){evaluate();return;}
+    for(let d=1;d<=4;d++){assign[i]=d;rec(i+1);}
+  };
+  rec(0);
+  if(!best)return null;
+  const fingers=fr.map(()=>0);
+  notes.forEach((n,i)=>{fingers[n.si]=best.assign[i];});
+  return{fingers,barre:best.barre,cost:best.cost};
+}
+
+// Finger per string {si: 1..4}. Uses the exhaustive search; falls back to the simple
+// fret-order heuristic only when the search finds no 4-finger solution.
 function assignFingers(voicing){
+  const r=_searchFingering(voicing.map(v=>v.mute?-1:v.fret));
+  if(!r)return _assignFingersSimple(voicing);
+  const a={};
+  r.fingers.forEach((f,si)=>{if(f)a[si]=f;});
+  return a;
+}
+
+function _assignFingersSimple(voicing){
   const pressed=voicing.map((v,si)=>({...v,si})).filter(v=>!v.mute&&v.fret>0);
   if(pressed.length===0)return{};
   const byFret=[...pressed].sort((a,b)=>a.fret-b.fret||a.si-b.si);
@@ -9209,14 +9603,15 @@ function assignFingers(voicing){
 function analyzeFingers(voicing){
   const assignment=assignFingers(voicing);
   const pressed=voicing.map((v,si)=>({...v,si})).filter(v=>!v.mute&&v.fret>0);
-  const {isBarre,minFret,barreLoStr,barreHiStr}=_detectBarreInfo(voicing);
-
-  // Barré type
+  // Barré type: from the index-finger barre the search chose (≥5 strings = full)
+  const search=_searchFingering(voicing.map(v=>v.mute?-1:v.fret));
   let barreType=null;
-  if(isBarre){
-    const NS=6;
-    const barreSpan=(barreHiStr-barreLoStr+1);
-    barreType=barreSpan>=NS?'full':barreSpan>=3?'half':null;
+  if(search&&search.barre){
+    const w=search.barre.to-search.barre.from+1;
+    barreType=w>=5?'full':w>=3?'half':null;
+  }else if(!search){
+    const {isBarre,barreLoStr,barreHiStr}=_detectBarreInfo(voicing);
+    if(isBarre){const w=barreHiStr-barreLoStr+1;barreType=w>=6?'full':w>=3?'half':null;}
   }
 
   // Extensión: distancia en trastes entre dedo 1 y dedo 4
@@ -9474,10 +9869,16 @@ function detectCAGED(voicing,root,tuningKey){
   }
 
   // A / C shape: root on A-string (si=1)
+  // A vs C with the root on the A string: the A shape doubles the root on the G string
+  // and builds the chord at/above the root fret (x02220, x35553); the C shape doubles it
+  // on the B string and reaches BELOW the root fret (x32010, moved: x54232).
   if(hasRootOn(1)){
-    const isOpenChord=openCount>=1&&minFret<=3&&!isBarre;
-    if(isOpenChord)return{shape:'C',desc:'C-shape'};
-    return{shape:'A',desc:'A-shape'};
+    if(hasRootOn(3))return{shape:'A',desc:'A-shape'};
+    if(hasRootOn(4))return{shape:'C',desc:'C-shape'};
+    const rf=voicing[1].fret;
+    const mids=[2,3,4].filter(si=>!voicing[si].mute).map(si=>voicing[si].fret);
+    const below=mids.filter(f=>f<rf).length, above=mids.filter(f=>f>=rf).length;
+    return below>above?{shape:'C',desc:'C-shape'}:{shape:'A',desc:'A-shape'};
   }
 
   // D-shape: root on D-string (si=2) or B-string (si=4, closed upper-register D)
@@ -9764,11 +10165,11 @@ function toggleShowAll(){
   // Determine the current active voicing exactly as renderExplorer does
   let activeVoicing=null;
   if(S.slashBass){
-    const sv=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning);
+    const sv=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning,S.allVoicings);
     if(sv.length)activeVoicing=sv[Math.min(S.slashVarIdx,sv.length-1)];
   }
   if(!activeVoicing&&S.invBass){
-    const iv=getSlashVoicings(S.root,S.chordId,S.invBass,S.tuning);
+    const iv=getSlashVoicings(S.root,S.chordId,S.invBass,S.tuning,S.allVoicings);
     if(iv.length)activeVoicing=iv[Math.min(S.invVarIdx,iv.length-1)];
   }
   if(S.injectedVoicing)activeVoicing=S.injectedVoicing;
@@ -9854,8 +10255,8 @@ function applyScaleOverlay(svgId){
   // Voicing activo completo para detectar notas fuera de escala
   let activeVoicingForScale=null;
   {
-    if(S.slashBass){const sv=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning);if(sv&&sv.length)activeVoicingForScale=sv[S.slashVarIdx]||sv[0];}
-    if(!activeVoicingForScale&&S.invBass){const iv=getSlashVoicings(S.root,S.chordId,S.invBass,S.tuning);if(iv&&iv.length)activeVoicingForScale=iv[S.invVarIdx]||iv[0];}
+    if(S.slashBass){const sv=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning,S.allVoicings);if(sv&&sv.length)activeVoicingForScale=sv[S.slashVarIdx]||sv[0];}
+    if(!activeVoicingForScale&&S.invBass){const iv=getSlashVoicings(S.root,S.chordId,S.invBass,S.tuning,S.allVoicings);if(iv&&iv.length)activeVoicingForScale=iv[S.invVarIdx]||iv[0];}
     if(!activeVoicingForScale)activeVoicingForScale=CV[S.varIdx]||null;
   }
 
@@ -10044,8 +10445,8 @@ function applyCagedOverlay(svgId){
   const cat=CHORD_CATS[S.cat];if(!cat)return;
   const chord=cat.find(c=>c.id===S.chordId);if(!chord)return;
   let activeVoicing=null;
-  if(S.slashBass){const sv=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning);if(sv.length)activeVoicing=sv[S.slashVarIdx]||sv[0];}
-  if(!activeVoicing&&S.invBass){const iv=getSlashVoicings(S.root,S.chordId,S.invBass,S.tuning);if(iv.length)activeVoicing=iv[S.invVarIdx]||iv[0];}
+  if(S.slashBass){const sv=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning,S.allVoicings);if(sv.length)activeVoicing=sv[S.slashVarIdx]||sv[0];}
+  if(!activeVoicing&&S.invBass){const iv=getSlashVoicings(S.root,S.chordId,S.invBass,S.tuning,S.allVoicings);if(iv.length)activeVoicing=iv[S.invVarIdx]||iv[0];}
   if(!activeVoicing)activeVoicing=CV[S.varIdx]||null;
   if(!activeVoicing)return;
 
@@ -10141,8 +10542,8 @@ function applyFingeringOverlay(svgId){
   const cat=CHORD_CATS[S.cat];if(!cat)return;
   const chord=cat.find(c=>c.id===S.chordId);if(!chord)return;
   let activeVoicing=null;
-  if(S.slashBass){const sv=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning);if(sv&&sv.length)activeVoicing=sv[S.slashVarIdx]||sv[0];}
-  if(!activeVoicing&&S.invBass){const iv=getSlashVoicings(S.root,S.chordId,S.invBass,S.tuning);if(iv&&iv.length)activeVoicing=iv[S.invVarIdx]||iv[0];}
+  if(S.slashBass){const sv=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning,S.allVoicings);if(sv&&sv.length)activeVoicing=sv[S.slashVarIdx]||sv[0];}
+  if(!activeVoicing&&S.invBass){const iv=getSlashVoicings(S.root,S.chordId,S.invBass,S.tuning,S.allVoicings);if(iv&&iv.length)activeVoicing=iv[S.invVarIdx]||iv[0];}
   if(!activeVoicing)activeVoicing=CV[S.varIdx]||null;
   if(!activeVoicing)return;
 
@@ -12808,7 +13209,7 @@ async function playCurrentChord() {
   // Play the active slash or inversion voicing if set
   var activeBass = S.slashBass || S.invBass;
   if(activeBass){
-    var slashVoicings = getSlashVoicings(S.root, S.chordId, activeBass, S.tuning);
+    var slashVoicings = getSlashVoicings(S.root, S.chordId, activeBass, S.tuning, S.allVoicings);
     var varI = S.slashBass ? S.slashVarIdx : S.invVarIdx;
     var v = slashVoicings[varI] || slashVoicings[0];
     if(v){
@@ -13909,11 +14310,11 @@ function renderFretboardOnly(){
   // Determine active voicing
   let activeVoicing=null;
   if(S.slashBass){
-    const slashCV=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning);
+    const slashCV=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning,S.allVoicings);
     if(slashCV.length){if(S.slashVarIdx>=slashCV.length)S.slashVarIdx=0;activeVoicing=slashCV[S.slashVarIdx];}
   }
   if(!activeVoicing&&S.invBass){
-    const invCV=getSlashVoicings(S.root,S.chordId,S.invBass,S.tuning);
+    const invCV=getSlashVoicings(S.root,S.chordId,S.invBass,S.tuning,S.allVoicings);
     if(invCV.length){if(S.invVarIdx>=invCV.length)S.invVarIdx=0;activeVoicing=invCV[S.invVarIdx];}
   }
   if(!activeVoicing)activeVoicing=CV[S.varIdx]||null;
@@ -13962,22 +14363,32 @@ function renderFretboardOnly(){
 
 function _groupCVByPosition(){
   if(!CV||!CV.length)return[];
+  // Same groups the curation used (buildAllVoicings) — keeps «T3 ×4» consistent
+  if(CV.posGroups)return CV.posGroups.map(g=>({anchor:g.anchor,open:g.open,indices:[...g.indices]}));
   const groups=[];
   CV.forEach((v,idx)=>{
     const frets=v.filter(x=>!x.mute&&x.fret>0).map(x=>x.fret);
     const minF=frets.length?Math.min(...frets):0;
     // Find an existing group whose anchor is within 1 fret
-    const g=groups.find(gr=>Math.abs(gr.anchor-minF)<=1);
+    const isOpen=_isOpenPositionVoicing(v);
+    const g=groups.find(gr=>gr.open===isOpen&&Math.abs(gr.anchor-minF)<=1);
     if(g){g.indices.push(idx);}
-    else{groups.push({anchor:minF,indices:[idx]});}
+    else{groups.push({anchor:minF,indices:[idx],open:isOpen});}
   });
-  // Sort groups by anchor fret
-  groups.sort((a,b)=>a.anchor-b.anchor);
+  // Sort groups: open position first, then by anchor fret
+  groups.sort((a,b)=>(b.open-a.open)||(a.anchor-b.anchor));
   return groups;
 }
 
-function _posLabel(anchor){
-  return anchor===0?'Open':'T'+anchor;
+// Open position = uses open strings and stays within the first 4 frets (x32010 is
+// "Abierta", not "T1").
+function _isOpenPositionVoicing(v){
+  const snd=v.filter(x=>!x.mute);
+  const mx=Math.max(0,...snd.map(x=>x.fret));
+  return snd.some(x=>x.fret===0)&&mx<=4;
+}
+function _posLabel(anchor,open){
+  return (anchor===0||open)?'Abierta':'T'+anchor;
 }
 
 // Returns the group index that contains S.varIdx
@@ -13996,7 +14407,7 @@ function _renderVoicingNavigator(formula, vlRef){
     posRow.innerHTML=groups.map((g,gi)=>{
       const isActive=gi===activeGrp;
       const countBadge=g.indices.length>1?`<span class="vpos-count">×${g.indices.length}</span>`:'';
-      return`<button class="vpos ${isActive?'active':''}" onclick="selectPosition(${gi})">${_posLabel(g.anchor)}${countBadge}</button>`;
+      return`<button class="vpos ${isActive?'active':''}" onclick="selectPosition(${gi})">${_posLabel(g.anchor,g.open)}${countBadge}</button>`;
     }).join('');
   }
 
@@ -14047,10 +14458,14 @@ function _renderVoicingNavigator(formula, vlRef){
       else if(cost<=vlBestCost+2){vlBadge=`<div class="vl-score-badge vl-score-good">${label}</div>`;}
       else{vlBadge=`<div class="vl-score-badge vl-score-mid">${label}</div>`;}
     }
+    const shapeName=canonicalVoicingName(v,S.root,S.chordId,S.tuning);
+    const posTxt=_isOpenPositionVoicing(v)||mf===0?'Abierta':'T'+mf;
+    const tip=shapeName?`${shapeName} · ${posTxt}`:posTxt;
     return`<div class="cbox ${isActive?'active':''} ${vlClass}" data-va-id="root_${cvIdx}" id="cbox-wrap-${cvIdx}"
+      title="${tip}" aria-label="${tip}"
       onclick="selectVar(${cvIdx});vaTap('root_${cvIdx}','root',${cvIdx},0)">
       <svg width="54" height="62" id="cbox-r-${cvIdx}"></svg>
-      <div class="cbox-lbl">${mf>0?'T'+mf:'Open'}</div>
+      <div class="cbox-lbl">${posTxt}${shapeName?' ★':''}</div>
       ${vlBadge}
     </div>`;
   }).join('');
@@ -14062,6 +14477,7 @@ function _renderVoicingNavigator(formula, vlRef){
 
   // Store groups for selectPosition
   if(rootEl)rootEl._groups=groups;
+  _updateAllVoicingsBtn();
 }
 
 // Select a hand position — picks the first variant in that group
@@ -14071,6 +14487,23 @@ function selectPosition(gi){
   if(!groups||!groups[gi])return;
   selectVar(groups[gi].indices[0]);
 }
+
+// «Ver todas / Principales»: curated catalog (canonical + best per position) vs. every voicing.
+function _updateAllVoicingsBtn(){
+  const b=document.getElementById('vnav-all-btn');
+  if(!b||!CV)return;
+  const total=CV.totalCount||CV.length;
+  const hidden=total-CV.length;
+  b.hidden=false; // inversions and slash are curated too, so there is always more to show
+  b.textContent=S.allVoicings?'Solo principales':`Ver todas (${total})`;
+  b.setAttribute('aria-pressed',S.allVoicings?'true':'false');
+  b.classList.toggle('on',!!S.allVoicings);
+}
+document.addEventListener('click',e=>{
+  if(!e.target.closest||!e.target.closest('#vnav-all-btn'))return;
+  S.allVoicings=!S.allVoicings;
+  renderExplorer();
+});
 
 // ── Keep _renderVdots as a no-op shim (called from renderFretboardOnly)
 function _renderVdots(){
@@ -14123,10 +14556,10 @@ function renderExplorer(){
 
   // ── Build full-neck voicing catalog (stable — not position-dependent) ──
   // Only rebuild when chord/root/tuning actually changed (guarded by _cvKey)
-  const cvKey = `${S.root}|${S.chordId}|${S.tuning}`;
+  const cvKey = `${S.root}|${S.chordId}|${S.tuning}|${S.allVoicings?'all':'main'}`;
   if(S._cvKey !== cvKey){
     S._cvKey = cvKey;
-    CV = buildAllVoicings(S.root, S.chordId, S.tuning);
+    CV = buildAllVoicings(S.root, S.chordId, S.tuning, !!S.allVoicings);
     // On a new chord, pick the closest voicing to current fretStart
     S.varIdx = nearestVoicingIdx(S.fretStart);
   }
@@ -14139,7 +14572,7 @@ function renderExplorer(){
   let activeIsSlash=false;
 
   if(S.slashBass){
-    const slashCV=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning);
+    const slashCV=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning,S.allVoicings);
     if(slashCV.length){
       if(S.slashVarIdx>=slashCV.length)S.slashVarIdx=0;
       activeVoicing=slashCV[S.slashVarIdx];
@@ -14150,7 +14583,7 @@ function renderExplorer(){
     }
   }
   if(!activeVoicing&&S.invBass){
-    const invCV=getSlashVoicings(S.root,S.chordId,S.invBass,S.tuning);
+    const invCV=getSlashVoicings(S.root,S.chordId,S.invBass,S.tuning,S.allVoicings);
     if(invCV.length){
       if(S.invVarIdx>=invCV.length)S.invVarIdx=0;
       activeVoicing=invCV[S.invVarIdx];
@@ -14306,9 +14739,9 @@ function renderChordBoxes(formula){
   const chord=CHORD_CATS[S.cat]?.find(c=>c.id===S.chordId);
   if(chord&&_isSlashBassChord(chord)){invEl.innerHTML='';if(invNameEl)invNameEl.textContent='';return;}
 
-  const invGroups=getInversionGroups(S.root,S.chordId,S.tuning);
+  const invGroups=getInversionGroups(S.root,S.chordId,S.tuning,S.allVoicings);
   if(!invGroups.length){
-    invEl.innerHTML=`<span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--fg3);">No inversion voicings found for this chord in standard tuning</span>`;
+    invEl.innerHTML=`<span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--fg3);">No hay inversiones para este acorde en esta afinación</span>`;
     if(invNameEl)invNameEl.textContent='';
     return;
   }
@@ -14353,7 +14786,7 @@ function renderChordBoxes(formula){
       }
       invHtml+=`<div class="cbox is-inv ${boxActive?'active':''} ${invVLClass}" data-va-id="inv_${gi}_${vi}" onclick="selectInversion(${gi},${vi});vaTap('inv_${gi}_${vi}','inv',${gi},${vi})">
         <svg width="54" height="62" id="${id}"></svg>
-        <div class="cbox-lbl">${mf>0?'T'+mf:'Open'}</div>
+        <div class="cbox-lbl">${_isOpenPositionVoicing(v)||mf===0?'Abierta':'T'+mf}</div>
         ${invVLBadge}
       </div>`;
       svgJobs.push({id,v});
@@ -14387,13 +14820,13 @@ function renderChordBoxes(formula){
     const isAct=S.slashBass===n;
     return`<button class="slash-note-btn ${isAct?'active':''} ${isCT?'disabled':''}"
       onclick="${isCT?'':('selectSlashNote(\''+n+'\')')}"
-      title="${isCT?'Chord tone (use Inversions)':noteDisp(n)+' in bass'}"
+      title="${isCT?'Nota del acorde (ver Inversiones)':noteDisp(n)+' en el bajo'}"
       >${noteDisp(n)}</button>`;
   }).join('');
 
   if(S.slashBass){
     if(slashNameEl)slashNameEl.textContent='· '+S.root+chord.sym+'/'+noteDisp(S.slashBass);
-    const slashVoicings=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning);
+    const slashVoicings=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning,S.allVoicings);
     if(slashVoicings.length){
       const sjobs=[];
       const slashInjFP = S.injectedVoicing && S.slashBass
@@ -14407,13 +14840,13 @@ function renderChordBoxes(formula){
         sjobs.push({id,v});
         return`<div class="cbox ${isActive?'active':''}" style="border-color:rgba(77,184,255,.35);" data-va-id="slash_${vi}" onclick="selectSlashVoicing(${vi});vaTap('slash_${vi}','slash',${vi},0)">
           <svg width="54" height="62" id="${id}"></svg>
-          <div class="cbox-lbl">${mf>0?'T'+mf:'Open'}</div>
+          <div class="cbox-lbl">${_isOpenPositionVoicing(v)||mf===0?'Abierta':'T'+mf}</div>
         </div>`;
       }).join('');
       slashEl._voicings=slashVoicings;
       sjobs.forEach(({id,v})=>{const el=document.getElementById(id);if(el)renderMiniBox(el,v,S.root,formula);});
     }else{
-      slashEl.innerHTML=`<span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--fg3);">No voicings found for /${noteDisp(S.slashBass)}</span>`;
+      slashEl.innerHTML=`<span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--fg3);">No hay digitaciones con ${noteDisp(S.slashBass)} en el bajo</span>`;
     }
   }else{
     if(slashNameEl)slashNameEl.textContent='';
@@ -14623,8 +15056,8 @@ function renderArpeggioPanel(chord, root){
 
   // Voicing activo — mismo orden de precedencia que renderExplorer
   let activeVoicing = null;
-  if(S.slashBass){const sv=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning);if(sv&&sv.length)activeVoicing=sv[S.slashVarIdx]||sv[0];}
-  if(!activeVoicing&&S.invBass){const iv=getSlashVoicings(S.root,S.chordId,S.invBass,S.tuning);if(iv&&iv.length)activeVoicing=iv[S.invVarIdx]||iv[0];}
+  if(S.slashBass){const sv=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning,S.allVoicings);if(sv&&sv.length)activeVoicing=sv[S.slashVarIdx]||sv[0];}
+  if(!activeVoicing&&S.invBass){const iv=getSlashVoicings(S.root,S.chordId,S.invBass,S.tuning,S.allVoicings);if(iv&&iv.length)activeVoicing=iv[S.invVarIdx]||iv[0];}
   if(!activeVoicing) activeVoicing = CV[S.varIdx]||null;
 
   // Detectar forma CAGED del voicing activo
@@ -14752,8 +15185,8 @@ function _applyArpeggioLayer(svgId, notes, root, shape, formula){
 
   // Voicing activo — para cubrir TODAS sus notas con círculo neutro
   let activeVoicing = null;
-  if(S.slashBass){const sv=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning);if(sv&&sv.length)activeVoicing=sv[S.slashVarIdx]||sv[0];}
-  if(!activeVoicing&&S.invBass){const iv=getSlashVoicings(S.root,S.chordId,S.invBass,S.tuning);if(iv&&iv.length)activeVoicing=iv[S.invVarIdx]||iv[0];}
+  if(S.slashBass){const sv=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning,S.allVoicings);if(sv&&sv.length)activeVoicing=sv[S.slashVarIdx]||sv[0];}
+  if(!activeVoicing&&S.invBass){const iv=getSlashVoicings(S.root,S.chordId,S.invBass,S.tuning,S.allVoicings);if(iv&&iv.length)activeVoicing=iv[S.invVarIdx]||iv[0];}
   if(!activeVoicing) activeVoicing = CV[S.varIdx]||null;
 
   // Set de posiciones del patrón visible (si,fret) para saber cuáles cubrir
@@ -14861,8 +15294,8 @@ function _ivlRefresh(){
   if(!svg) return;
 
   let av=null;
-  if(S.slashBass){const sv=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning);if(sv&&sv.length)av=sv[S.slashVarIdx]||sv[0];}
-  if(!av&&S.invBass){const iv=getSlashVoicings(S.root,S.chordId,S.invBass,S.tuning);if(iv&&iv.length)av=iv[S.invVarIdx]||iv[0];}
+  if(S.slashBass){const sv=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning,S.allVoicings);if(sv&&sv.length)av=sv[S.slashVarIdx]||sv[0];}
+  if(!av&&S.invBass){const iv=getSlashVoicings(S.root,S.chordId,S.invBass,S.tuning,S.allVoicings);if(iv&&iv.length)av=iv[S.invVarIdx]||iv[0];}
   if(!av) av=CV[S.varIdx]||null;
 
   const _chord=CHORD_CATS[S.cat]?.find(c=>c.id===S.chordId);
@@ -15020,8 +15453,8 @@ function renderExplorerTab(){
 
   // Voicing activo
   let av = null;
-  if(S.slashBass){const sv=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning);if(sv&&sv.length)av=sv[S.slashVarIdx]||sv[0];}
-  if(!av&&S.invBass){const iv=getSlashVoicings(S.root,S.chordId,S.invBass,S.tuning);if(iv&&iv.length)av=iv[S.invVarIdx]||iv[0];}
+  if(S.slashBass){const sv=getSlashVoicings(S.root,S.chordId,S.slashBass,S.tuning,S.allVoicings);if(sv&&sv.length)av=sv[S.slashVarIdx]||sv[0];}
+  if(!av&&S.invBass){const iv=getSlashVoicings(S.root,S.chordId,S.invBass,S.tuning,S.allVoicings);if(iv&&iv.length)av=iv[S.invVarIdx]||iv[0];}
   if(!av) av = CV[S.varIdx]||null;
 
   if(!av){ el.innerHTML='<div style="color:var(--fg3);font-size:11px;padding:8px;">Sin voicing disponible.</div>'; return; }
@@ -19821,7 +20254,7 @@ function lvOpenInExplorer(zi, ci) {
     // Activate inversion system so Explorer shows Cmaj7/E name, badge, etc.
     S.invBass=step.bassNote;
     // Find the invVarIdx that matches this exact voicing
-    const invCV=getSlashVoicings(ch.root, ch.chordId, step.bassNote, 'standard');
+    const invCV=getSlashVoicings(ch.root, ch.chordId, step.bassNote, 'standard', S.allVoicings);
     const matchIdx=invCV.findIndex(v=>
       v.every((x,i)=>x.fret===step.voicing[i].fret && x.mute===step.voicing[i].mute)
     );
@@ -20765,7 +21198,7 @@ function loadFromID(root, chordId, bassNote){
     if(chord){
       const chordTones = getChordNotes(root, chord.f);
       const isInv = chordTones.includes(bassNote) && bassNote !== root;
-      const slashVoicings = getSlashVoicings(root, chordId, bassNote, S.idTuning||S.tuning);
+      const slashVoicings = getSlashVoicings(root, chordId, bassNote, S.idTuning||S.tuning, true);
       if(slashVoicings.length){
         // Find the voicing in our catalog that best matches what was played
         let bestIdx = 0, bestCost = Infinity;
@@ -33897,7 +34330,7 @@ function compLVOpenInExplorer(zi,ci){
   S.injectedVoicing=null;S.injectedDisplay=null;
   if(step.isInversion&&step.bassNote){
     S.invBass=step.bassNote;
-    const invCV=getSlashVoicings(ch.root,ch.chordId,step.bassNote,'standard');
+    const invCV=getSlashVoicings(ch.root,ch.chordId,step.bassNote,'standard',S.allVoicings);
     const matchIdx=invCV.findIndex(v=>v.every((x,i)=>x.fret===step.voicing[i].fret&&x.mute===step.voicing[i].mute));
     S.invVarIdx=matchIdx>=0?matchIdx:0;
     if(matchIdx<0)S.injectedVoicing=step.voicing.map(v=>({...v}));
@@ -34103,7 +34536,7 @@ window.compSecLVSlotTap=function(secId,zi,ci,globalOffset){
     S.injectedVoicing=null;S.injectedDisplay=null;
     if(step.isInversion&&step.bassNote){
       S.invBass=step.bassNote;
-      const invCV=getSlashVoicings(ch.root,ch.chordId,step.bassNote,'standard');
+      const invCV=getSlashVoicings(ch.root,ch.chordId,step.bassNote,'standard',S.allVoicings);
       const mi=invCV.findIndex(v=>v.every((x,i)=>x.fret===step.voicing[i].fret&&x.mute===step.voicing[i].mute));
       S.invVarIdx=mi>=0?mi:0;if(mi<0)S.injectedVoicing=step.voicing.map(v=>({...v}));
     }else{
@@ -51893,7 +52326,7 @@ const AU = (() => {
   var FLAT = {'C#':'D♭','D#':'E♭','F#':'F♯','G#':'A♭','A#':'B♭'};
   function rootDisp(n){ return FLAT[n] || n; }
 
-  var CAT_ES = {'Triads':'Tríadas','7th Chords':'Cuatríadas','Extended':'Extendidos','Altered Dominant':'Alterados','Add / Omit':'Add / Omit'};
+  var CAT_ES = {'Triads':'Tríadas','7th Chords':'Cuatríadas','Extended':'Extendidos','Altered Dominant':'Alterados','Add / Omit':'Añadidas'};
   var TYPE_ES = {
     maj:['Mayor','Brillante y estable. La piedra angular de la armonía occidental.'],
     min:['Menor','Oscuro y melancólico. Central en el jazz, el blues y el rock.'],
@@ -51986,7 +52419,7 @@ const AU = (() => {
   function spell(rootSharp, semi, deg){
     var rd = rootDisp(rootSharp), li = (LET.indexOf(rd[0]) + deg - 1) % 7;
     var pc = (pcOf(rootSharp) + semi) % 12, d = ((pc - NAT[li] + 18) % 12) - 6;
-    var acc = {'-2':'♭♭','-1':'♭','0':'','1':'♯','2':'♯♯'}[String(d)];
+    var acc = {'-2':'𝄫','-1':'♭','0':'','1':'♯','2':'𝄪'}[String(d)];
     return LET[li] + (acc === undefined ? '' : acc);
   }
   function curChord(){
@@ -52003,6 +52436,53 @@ const AU = (() => {
     });
   }
   function spellPc(pc){ return spellMap[pc] || rootDisp(CHR[pc]); }
+  // Bass notes outside the chord (slash): follow the chord's accidental family
+  // (E♭m → G♭, not F♯); chord tones use the by-degree spelling.
+  var SHARP_N = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+  var FLAT_N  = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
+  function spellBass(pc){
+    if (spellMap[pc]) return spellMap[pc];
+    var names = Object.keys(spellMap).map(function(k){ return spellMap[k]; }).join('');
+    if (/♭|𝄫/.test(names)) return FLAT_N[pc];
+    if (/♯|𝄪/.test(names)) return SHARP_N[pc];
+    return rootDisp(CHR[pc]);
+  }
+  // Note name → pitch class, including E♯, C♭, 𝄫 and 𝄪 (pcOf/nIdx only know C♯/D♭ style)
+  function bassPcOf(txt){
+    var chars = Array.from(String(txt).trim()), li = LET.indexOf(chars[0]);
+    if (li < 0) return 0;
+    var pc = NAT[li];
+    chars.slice(1).forEach(function(c){ pc += ({'♯':1,'#':1,'♭':-1,'b':-1,'𝄪':2,'𝄫':-2})[c] || 0; });
+    return (pc % 12 + 12) % 12;
+  }
+  // Inversion rows, slash grid and active names: spelled by the chord, Spanish labels.
+  function relabelBass(){
+    var ch = curChord(); if (!ch) return;
+    buildSpellMap(ch);
+    var nm = rootDisp(S.root) + ch.sym;
+    var inv = document.getElementById('boxes-inv');
+    if (inv) Array.prototype.forEach.call(inv.children, function(row){
+      var lbl = row.firstElementChild;
+      if (lbl && /^\/[A-G]/.test(lbl.textContent.trim())) lbl.textContent = '/' + spellBass(bassPcOf(lbl.textContent.trim().slice(1)));
+    });
+    var ia = document.getElementById('inv-active-name');
+    if (ia) ia.textContent = S.invBass ? '· ' + nm + '/' + spellBass(pcOf(S.invBass)) : '';
+    var sa = document.getElementById('slash-active-name');
+    if (sa) sa.textContent = S.slashBass ? '· ' + nm + '/' + spellBass(pcOf(S.slashBass)) : '';
+    var grid = document.getElementById('slash-note-grid');
+    if (grid) Array.prototype.forEach.call(grid.querySelectorAll('.slash-note-btn'), function(b, i){
+      if (!CHR[i]) return;
+      var n = spellBass(i);
+      b.textContent = n;
+      b.title = b.classList.contains('disabled') ? 'Nota del acorde (ver Inversiones)' : n + ' en el bajo';
+    });
+    var pi = document.getElementById('var-pos-info');
+    if (pi) pi.textContent = pi.textContent
+      .replace(/(\d+) pos · (\d+) voicings/, '$1 posiciones · $2 digitaciones')
+      .replace(/^Inv \//, 'Inversión /').replace(/^Slash \//, 'Bajo /').replace(/· Open$/, '· abierta')
+      .replace(/\/([A-G][♯♭#b]?)/, function(_, n){ return '/' + spellBass(bassPcOf(n)); });
+  }
+  wrap('renderChordBoxes', relabelBass);
 
   // ── Tamaño mínimo y familia tipográfica (fuera de SVG) ──
   var WORD = /[A-Za-zÁÉÍÓÚáéíóúÑñ]{3,}/;
@@ -52100,8 +52580,7 @@ const AU = (() => {
         return '<span class="ivp"><span class="iv ' + cls[Math.min(i, cls.length - 1)] + '">' + iv + '</span><span class="ivp-n">' + (names[i] || '') + '</span></span>';
       }).join('');
     }
-    var pi = document.getElementById('var-pos-info');
-    if (pi) pi.textContent = pi.textContent.replace(/(\d+) pos · (\d+) voicings/, '$1 posiciones · $2 digitaciones').replace(/^Slash \//, 'Bajo /').replace(/· Open$/, '· abierta');
+    relabelBass();
     var cb = document.getElementById('caged-badge-wrap');
     if (cb) Array.prototype.forEach.call(cb.querySelectorAll('*'), function(n){ for (var c = n.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && /-shape/.test(c.nodeValue)) c.nodeValue = trText(c.nodeValue); });
     fixFretDisp();
