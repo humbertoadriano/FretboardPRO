@@ -52710,6 +52710,7 @@ const AU = (() => {
     return `<span class="root">${r}</span>${rest}${bass}`;
   }
   function tick(force) {
+    if (!S.song) return; // entre canciones (analizando otra) el bucle sigue vivo sin canción
     const t = AU.time(), ch = S.song.chords, beats = S.song.beats;
     const i = TH.idxAt(ch, t, c => c.start), bi = TH.idxAt(beats, t);
     const bar = S.bars ? TH.idxAt(S.bars, bi, b => b.start) : -1;
