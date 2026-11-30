@@ -4706,6 +4706,10 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
 #panel-tocar .toc-step output:has(small){height:36px}
 #panel-tocar .toc-step output small{line-height:16px;height:16px;overflow:hidden;text-overflow:ellipsis}
 
+#audio-hint{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:900;max-width:calc(100% - 32px);
+  padding:10px 16px;border-radius:14px;background:var(--ink2);border:1px solid var(--ink5);color:var(--fg);font:500 14px 'Inter',sans-serif;
+  box-shadow:0 8px 24px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s}
+#audio-hint.on{opacity:1}
 </style>
 </head>
 <body>
@@ -12592,9 +12596,35 @@ function _audioSessionPlayback() {
   try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
 }
 
+// Aviso breve cuando el sistema todavía no devuelve el audio: el siguiente toque lo vuelve a intentar desde cero
+function _audioHint() {
+  var t = document.getElementById('audio-hint');
+  if (!t) { t = document.createElement('div'); t.id = 'audio-hint'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.textContent = 'El sonido no respondió · toca otra vez para reactivarlo';
+  t.classList.add('on'); clearTimeout(_audioHint.h); _audioHint.h = setTimeout(function(){ t.classList.remove('on'); }, 3200);
+}
+// Vigila el contexto: si iOS lo interrumpe (llamada, otra app, bloqueo) queda marcado para rehacerlo en el próximo toque
+function _acWatch(ac) {
+  if (!ac || ac.__watched) return; ac.__watched = true;
+  try { ac.addEventListener('statechange', function(){ if (ac === _AC && ac.state === 'interrupted') window._audioStale = true; }); } catch (e) {}
+}
+// Comprueba que el reloj del audio avanza: en iOS puede decir «running» y estar detenido (mudo)
+function _acVerify(ac) {
+  var t0 = ac.currentTime;
+  setTimeout(function(){
+    if (ac !== _AC || document.visibilityState !== 'visible' || ac.state === 'closed') return;
+    if (ac.currentTime - t0 < 0.05) { window._audioStale = true; _audioReady = false; _audioHint(); }
+  }, 450);
+}
+
 function _ensureAudio() {
   _audioSessionPlayback();
-  return new Promise(function(resolve) {
+  return new Promise(function(resolveRaw) {
+    // resume() puede no responder nunca mientras iOS mantiene interrumpido el audio: tras 700 ms se da por fallido,
+    // se marca para rehacer el contexto y el siguiente toque crea uno nuevo (antes se quedaba esperando sin sonido)
+    var settled = false;
+    function resolve(v) { if (settled) return; settled = true; clearTimeout(guard); resolveRaw(v); }
+    var guard = setTimeout(function(){ if (!settled) { window._audioStale = true; _audioReady = false; _audioHint(); resolve(false); } }, 700);
     var _tl = function(){
       return typeof WAF_ENGINE !== 'undefined' ? WAF_ENGINE.getToneLabel() : 'Guitar';
     };
@@ -12603,6 +12633,7 @@ function _ensureAudio() {
       if (!_masterGain) _buildChain(_AC);
       _audioReady = true;
       _setAudioBadge('🎸 ' + _tl());
+      _acWatch(_AC); _acVerify(_AC);
       resolve(true);
     }
 
@@ -12623,6 +12654,7 @@ function _ensureAudio() {
         // Nuevo AC también suspended — resume dentro del gesto (esto funciona en iOS)
         _AC.resume().then(_ok).catch(function() { resolve(false); });
       } else {
+        window._audioStale = true; _audioHint(); // nació interrumpido: el siguiente toque lo intenta de nuevo
         resolve(false);
       }
     }
@@ -52513,7 +52545,13 @@ const AU = (() => {
     try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
     const c = ensureCtx(), p = c.resume(); // resume() se pide dentro del toque; no se espera antes de construir
     if (!sh) build(lastPos); sh.connect(gain); playing = true; lastWall = performance.now(); shown = Math.min(shown, lastPos);
-    try { await p; } catch (e) {}
+    // si el reloj del audio no avanza (iOS interrumpido), se detiene, se marca para rehacerlo y se avisa: otro toque lo arregla
+    const t0 = c.currentTime;
+    setTimeout(() => {
+      if (c !== ctx || !playing || document.visibilityState !== 'visible' || c.currentTime - t0 >= 0.05) return;
+      const at = time(); stale = true; pause(); lastPos = at; shown = at; onEnd(); if (typeof _audioHint === 'function') _audioHint();
+    }, 500);
+    await Promise.race([p.catch(() => {}), new Promise(r => setTimeout(r, 700))]);
   }
   function pause() { if (sh && playing) sh.disconnect(); playing = false; }
   function seek(t) {
