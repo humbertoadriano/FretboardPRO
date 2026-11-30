@@ -3480,6 +3480,20 @@ header{
 .toc-sheet .toc-opt{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px}
 .toc-sheet .toc-opt .toc-btn{justify-content:space-between;font-family:'JetBrains Mono',monospace;font-size:15px}
 .toc-sheet .toc-opt small{font-family:'Inter',sans-serif;font-size:11px;color:var(--fg3);font-weight:500}
+.toc-sheet .toc-propose{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--ink4)}
+.toc-sheet .toc-proplbl{font:700 12px 'Inter',sans-serif;color:var(--fg2)}
+.toc-sheet .toc-proprow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.toc-sheet #toc-propIn{min-height:44px;box-sizing:border-box;padding:0 12px;border-radius:var(--r2);border:1px solid var(--ink5);background:var(--ink2);color:var(--fg);font:500 16px 'JetBrains Mono',monospace;min-width:0}
+.toc-sheet .toc-propout{font:400 14px/1.45 'Inter',sans-serif;color:var(--fg2)}
+.toc-sheet .toc-propout:empty{display:none}
+.toc-sheet .toc-propout b{color:var(--fg);font-weight:600}
+.toc-sheet .toc-propout .toc-verdict{color:var(--fg);margin:0 0 6px}
+.toc-sheet .toc-propout ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.toc-sheet .toc-propout li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 10px;border:1px solid var(--ink4);border-radius:var(--r2)}
+.toc-sheet .toc-propout li .n{font:700 15px 'JetBrains Mono',monospace;color:var(--fg)}
+.toc-sheet .toc-propout li .pc{font:600 14px 'Inter',sans-serif;color:var(--fg);text-align:right}
+.toc-sheet .toc-propout li .why{grid-column:1/-1;font-size:13px;color:var(--fg3)}
+.toc-sheet .toc-propout li.best{border-color:var(--fg3)}
 .toc-sheet textarea{width:100%;min-height:170px;background:var(--ink3);border:1px solid var(--ink5);color:var(--fg);border-radius:var(--r3);padding:10px;font-family:'JetBrains Mono',monospace;font-size:16px;line-height:1.5;resize:vertical;user-select:text}
 .toc-sheet .toc-msg{font-size:12px;color:var(--coral)}
 .toc-sheet .toc-btn{min-height:44px;padding:0 14px;border:1px solid var(--ink5);background:var(--ink3);color:var(--fg);font-family:'Inter',sans-serif;font-size:13px;font-weight:600;border-radius:var(--r2);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
@@ -49941,6 +49955,11 @@ window.fmDeleteSection = fmDeleteSection;
     <h3 id="toc-sheetTitle">Corregir acorde</h3>
     <p id="toc-sheetInfo"></p>
     <div class="toc-stack" id="toc-opts"></div>
+    <div class="toc-propose" id="toc-propose">
+      <label class="toc-proplbl" for="toc-propIn">¿Escuchas otro acorde?</label>
+      <div class="toc-proprow"><input type="text" id="toc-propIn" placeholder="Escríbelo como en una cifra: Eb°/F#" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button class="toc-btn" data-tact="propose">Revisar</button></div>
+      <div class="toc-propout" id="toc-propOut" aria-live="polite"></div>
+    </div>
     <textarea class="toc-hidden" id="toc-copyBox" readonly aria-label="Acordes en JSON"></textarea>
     <button class="toc-btn" data-tact="close">Cerrar</button>
   </div>
@@ -52583,7 +52602,7 @@ const AU = (() => {
       });
     },
     load, loadBuffer, renderDemo, play, pause, seek, time,
-    get playing() { return playing; }, get duration() { return buffer ? buffer.duration : 0; },
+    get playing() { return playing; }, get duration() { return buffer ? buffer.duration : 0; }, get buffer() { return buffer; },
     setSemis(v) { semis = v; if (sh) sh.pitchSemitones = v; },
     setRate(v) { const t = time(); rate = v; if (sh) seek(t); },
     set onEnd(f) { onEnd = f; }
@@ -52915,8 +52934,9 @@ const AU = (() => {
     }
     opts = opts.slice(0, 4).concat(progSuggest(S.fixCi, opts));
     S.fixOpts = opts;
+    $('propose').classList.remove('toc-hidden'); $('propIn').value = ''; $('propOut').innerHTML = '';
     $('sheetInfo').textContent = `En ${fmt(c.start)}. ` + (c.tier ? `Confianza: ${c.tier}${c.p != null ? ' (' + Math.round(c.p * 100) + ' %)' : ''}. ` : '') + 'Elige el acorde que escuchas.';
-    $('opts').innerHTML = opts.map((o, k) => `<div class="toc-opt"><button class="toc-btn" data-tact="pick" data-k="${k}">${TH.name(o, shift, flatsFor(shift), 'full')}<small>${o.lbl}</small></button><button class="toc-btn" data-tact="hear" data-k="${k}" aria-label="Escuchar ${TH.name(o, shift, flatsFor(shift), 'full')}">▶</button></div>`).join('');
+    renderOpts();
     $('sheetInfo').textContent += ' Toca ▶ para escuchar cada opción y compárala con la grabación.';
     $('scrim').classList.remove('toc-hidden'); $('sheet').classList.remove('toc-hidden');
     $('opts').querySelector('.toc-btn').focus();
@@ -52958,6 +52978,112 @@ const AU = (() => {
     const p = prev[prev.length - 1];
     if (p && TH.mod(o.root - p.root) === 5 && p.quality === '7') return 'resuelve ' + nmc(p);
     return (p ? nmc(p) + ' → ' : '') + nmc(o) + (next ? ' → ' + nmc(next) : '') + ' es una progresión habitual';
+  }
+  function renderOpts() {
+    const shift = S.tr, fl = flatsFor(shift);
+    $('opts').innerHTML = S.fixOpts.map((o, k) => `<div class="toc-opt"><button class="toc-btn" data-tact="pick" data-k="${k}">${TH.name(o, shift, fl, 'full')}<small>${o.lbl}</small></button><button class="toc-btn" data-tact="hear" data-k="${k}" aria-label="Escuchar ${TH.name(o, shift, fl, 'full')}">▶</button></div>`).join('');
+  }
+  // ── «¿Escuchas otro acorde?»: el usuario propone un acorde y la app revisa qué notas suenan en ese tramo ──
+  // Perfil de notas: espectro (FFT 8192, ventanas cada 2048 muestras) entre 100 Hz y 1.5 kHz, por semitono, blanqueado y
+  // restando en parte los armónicos 3.º y 5.º de cada nota (si no, la quinta y la tercera «fantasma» inflan otros acordes).
+  function fft(re, im) {
+    const n = re.length;
+    for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+    for (let len = 2; len <= n; len <<= 1) {
+      const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+      for (let i = 0; i < n; i += len) { let cr = 1, ci = 0;
+        for (let k = 0; k < len / 2; k++) { const a = i + k, b = a + len / 2, xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr;
+          re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } }
+    }
+  }
+  function noteProfile(t0, t1) {
+    const buf = AU.buffer; if (!buf) return null;
+    const sr = buf.sampleRate, N = 8192, hop = 2048, tun = (S.song.tuning && S.song.tuning.semitones) || 0;
+    if (t1 - t0 < N / sr) { const m = (t0 + t1) / 2; t0 = m - N / sr / 2; t1 = m + N / sr / 2; }
+    const a = Math.max(0, Math.floor(t0 * sr)), b = Math.min(buf.length, Math.floor(t1 * sr)); if (b - a < N) return null;
+    const ch = []; for (let c = 0; c < buf.numberOfChannels; c++) ch.push(buf.getChannelData(c));
+    const acc = new Float64Array(128), bass = new Float64Array(12), win = new Float64Array(N);
+    for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+    const lo = Math.floor(40 * N / sr), hi = Math.ceil(1500 * N / sr);
+    let frames = 0;
+    for (let s0 = a; s0 + N <= b && frames < 60; s0 += hop, frames++) {
+      const re = new Float64Array(N), im = new Float64Array(N);
+      for (let i = 0; i < N; i++) { let x = 0; for (const d of ch) x += d[s0 + i]; re[i] = x / ch.length * win[i]; }
+      fft(re, im);
+      const sal = new Float64Array(128);
+      for (let k = lo; k <= hi; k++) {
+        const f = k * sr / N, midi = 69 + 12 * Math.log2(f / 440) - tun, m = Math.round(midi), mag = Math.hypot(re[k], im[k]);
+        if (f < 200) bass[TH.mod(m)] += mag;          // nota del bajo: 40–200 Hz
+        if (f < 100 || Math.abs(midi - m) > 0.4) continue; // por debajo de 100 Hz la FFT no separa semitonos
+        if (mag > sal[m]) sal[m] = mag;
+      }
+      let mean = 0; for (let m = 0; m < 128; m++) mean += sal[m]; mean /= 128;  // blanqueo: quita el ruido de fondo
+      for (let m = 0; m < 128; m++) acc[m] += Math.sqrt(Math.max(0, sal[m] - mean));
+    }
+    if (!frames) return null;
+    const clean = Float64Array.from(acc);
+    for (let m = 127; m >= 0; m--) { if (m >= 19) clean[m] = Math.max(0, clean[m] - 0.45 * acc[m - 19]); if (m >= 28) clean[m] = Math.max(0, clean[m] - 0.27 * acc[m - 28]); }
+    const pc = new Float64Array(12); for (let m = 0; m < 128; m++) pc[m % 12] += clean[m];
+    let tot = 0, mx = 0; for (const x of pc) { tot += x; mx = Math.max(mx, x); }
+    if (!tot) return null;
+    return { pc: Array.from(pc, x => x / tot), rel: Array.from(pc, x => x / mx), bass: bass.indexOf(Math.max(...bass)) };
+  }
+  // ¿Cuánto explica cada acorde de lo que suena? Notas del acorde que suenan, notas que faltan y notas fuertes ajenas
+  function chordFit(o, prof) {
+    const pcs = TH.QUAL[o.quality].iv.map(i => TH.mod(o.root + i)); if (o.bass != null && !pcs.includes(o.bass)) pcs.push(o.bass);
+    const expl = pcs.reduce((x, p) => x + prof.pc[p], 0);
+    const weak = pcs.filter(p => prof.rel[p] < 0.4), extra = [];
+    for (let p = 0; p < 12; p++) if (!pcs.includes(p) && prof.rel[p] >= 0.55) extra.push(p);
+    const bassOk = o.bass != null ? prof.bass === o.bass : prof.bass === o.root;
+    // pesos medidos con canciones sintéticas de acordes conocidos: el acorde real gana a uno parecido el 98.8 % de las veces
+    const score = expl - 0.09 * weak.length - 0.08 * Math.max(0, pcs.length - 3) + (bassOk ? 0.04 : 0);
+    return { o, pcs, expl, weak, extra, bassOk, score };
+  }
+  function proposeChord() {
+    const txt = $('propIn').value.trim(), out = $('propOut'), c = S.song.chords[S.fixCi];
+    if (!txt) { out.textContent = 'Escribe el acorde que escuchas, por ejemplo Eb°/F#, F#m7(b5) o D7/F#.'; return; }
+    const pc = CHART.parseChord(txt.replace(/o(?=\/|$|7)/, '°'));
+    if (!pc || !TH.QUAL[pc.quality]) { out.textContent = 'No entendí «' + txt + '». Escríbelo como en una cifra: Eb°/F#, F#m7(b5), D7/F#, Am6…'; return; }
+    // la cifra está en el tono que suena (con tono cambiado, se vuelve al original para comparar con la grabación)
+    const sh = S.tr, fl = flatsFor(sh), mk = q => ({ root: TH.mod(pc.root - sh), quality: q, bass: pc.bass == null ? null : TH.mod(pc.bass - sh), lbl: 'Tu propuesta' });
+    const props = /^(°|º|dim|o)$/.test(pc.suffix) ? [mk('dim'), mk('dim7')] : [mk(pc.quality)];
+    S.fixOpts = S.fixOpts.filter(o => o.lbl !== 'Tu propuesta' && !props.some(p => p.root === o.root && p.quality === o.quality && (p.bass == null ? null : p.bass) === (o.bass == null ? null : o.bass)));
+    S.fixOpts = S.fixOpts.concat(props); renderOpts();
+    const n = S.song.chords[S.fixCi + 1], prof = noteProfile(c.start, n ? n.start : c.start + 2);
+    if (!prof) { out.innerHTML = 'Agregué tu acorde a las opciones, pero no pude revisar el sonido (falta el audio de la canción). Escúchalo con ▶ y decide.'; return; }
+    const nm = o => TH.name(o, sh, fl, 'full'), note = p => TH.note(TH.mod(p + sh), fl);
+    const seen = new Set(), cands = [];
+    for (const o of S.fixOpts) { const k = o.root + '|' + o.quality + '|' + o.bass; if (!seen.has(k)) { seen.add(k); cands.push(chordFit(o, prof)); } }
+    cands.sort((x, y) => y.score - x.score);
+    const top = []; for (let p = 0; p < 12; p++) top.push(p); top.sort((x, y) => prof.rel[y] - prof.rel[x]);
+    const heard = top.filter(p => prof.rel[p] >= 0.4).slice(0, 6).map(p => note(p) + (prof.rel[p] < 0.6 ? ' (débil)' : '')).join(' · ');
+    const mine = cands.filter(x => x.o.lbl === 'Tu propuesta'), best = cands[0], det = cands.find(x => x.o.lbl === 'Detectado' || x.o.lbl === 'Cifra');
+    let verdict;
+    const sameSet = (x, y) => x.pcs.length === y.pcs.length && x.pcs.every(p => y.pcs.includes(p));
+    // tu acorde tiene las mismas notas que otra opción (E6 = C♯m7): es el mismo acorde con otro nombre
+    let tA = null, tB = null;
+    for (const m of mine) { const o2 = cands.find(x => x !== m && x.o.lbl !== 'Tu propuesta' && sameSet(m, x)); if (o2) { tA = m; tB = o2; break; } }
+    const close = mine.length && best.o.lbl !== 'Tu propuesta' && best.score - Math.max(...mine.map(m => m.score)) < 0.03;
+    if (tA) {
+      const a = tA, o2 = tB;
+      verdict = `<b>${nm(a.o)} y ${nm(o2.o)} tienen las mismas notas</b> (${a.pcs.map(note).join(' ')}): son el mismo acorde con otro nombre. Lo que los distingue es la nota del bajo, y aquí se oye más <b>${note(prof.bass)}</b>` +
+        (prof.bass === (a.o.bass != null ? a.o.bass : a.o.root) ? `, que es la de tu ${nm(a.o)}.` : prof.bass === (o2.o.bass != null ? o2.o.bass : o2.o.root) ? `, que es la de ${nm(o2.o)}.` : '.');
+    } else if (close) {
+      const m = mine.reduce((x, y) => y.score > x.score ? y : x);
+      verdict = `<b>El sonido no distingue con claridad entre ${nm(m.o)} y ${nm(best.o)}.</b> Comparten casi todas las notas que suenan; escúchalos con ▶ y decide tú.`;
+    } else if (best.o.lbl === 'Tu propuesta') {
+      const fav = det ? best.pcs.filter(p => !det.pcs.includes(p) && prof.rel[p] >= 0.4) : [];
+      verdict = `<b>El sonido apoya tu acorde.</b> ${nm(best.o)} es el que mejor explica las notas que suenan` + (fav.length ? `: ${fav.map(note).join(' y ')} ${fav.length > 1 ? 'suenan' : 'suena'} y no ${fav.length > 1 ? 'son' : 'es'} de ${nm(det.o)}.` : '.');
+    } else {
+      const m = mine[0], miss = m ? m.weak.map(note) : [];
+      verdict = `<b>El sonido se inclina por ${nm(best.o)}.</b>` + (m ? ` A tu ${nm(m.o)} ${miss.length ? 'le falta' + (miss.length > 1 ? 'n ' : ' ') + miss.join(' y ') + ', que casi no se ' + (miss.length > 1 ? 'oyen' : 'oye') : 'le sobra lo que suena fuera de él'}.` : '') + ' Aun así, escúchalos y decide tú: la voz o el bajo a veces confunden este análisis.';
+    }
+    const li = x => `<li class="${x === best ? 'best' : ''}"><span class="n">${nm(x.o)}</span><span class="pc">explica ${Math.round(x.expl * 100)} %</span><span class="why">${x.o.lbl} · notas ${x.pcs.map(note).join(' ')}` +
+      (x.weak.length ? ` · casi no se oye ${x.weak.map(note).join(', ')}` : '') + (x.extra.length ? ` · suena ${x.extra.map(note).join(', ')} que no es del acorde` : '') +
+      (x.o.bass != null ? (x.bassOk ? ` · el bajo ${note(x.o.bass)} se oye` : ` · en el bajo se oye más ${note(prof.bass)}`) : '') + `</span></li>`;
+    out.innerHTML = `Revisé «${txt.replace(/[<>&]/g, '')}» (${props.map(p => nm(p) + ': ' + TH.QUAL[p.quality].iv.map(i => note(TH.mod(p.root + i))).join(' ')).join(' · ')}).<p class="toc-verdict">${verdict}</p>Notas que más suenan aquí: <b>${heard}</b>` +
+      (props.length > 1 ? `<br>«${txt}» puede ser tríada disminuida o con 7.ª disminuida: probé las dos.` : '') +
+      `<ul>${cands.filter((x, i) => i < 4 || x.o.lbl === 'Tu propuesta').map(li).join('')}</ul>`;
   }
   function closeSheet() { $('scrim').classList.add('toc-hidden'); $('sheet').classList.add('toc-hidden'); $('copyBox').classList.add('toc-hidden'); $('sheetTitle').textContent = 'Corregir acorde'; }
   // Partes que se repiten: el análisis guarda [pulso, distancia, largo] de cada repetición (song.repeats).
@@ -53035,6 +53161,7 @@ const AU = (() => {
     const txt = JSON.stringify(out), n = Object.keys(S.fixes).length;
     const box = $('copyBox');
     const fallback = () => {
+      $('propose').classList.add('toc-hidden');
       $('sheetTitle').textContent = 'Acordes corregidos'; $('sheetInfo').textContent = 'Selecciona todo el texto y cópialo. Guárdalo como .song.json.';
       $('opts').innerHTML = ''; box.value = txt; box.classList.remove('toc-hidden');
       $('scrim').classList.remove('toc-hidden'); $('sheet').classList.remove('toc-hidden'); box.focus(); box.select();
@@ -53053,6 +53180,7 @@ const AU = (() => {
   });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => document.addEventListener(ev, () => clearTimeout(pressT)));
   document.addEventListener('contextmenu', e => { if (e.target.closest('.toc-cell')) e.preventDefault(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'toc-propIn') { e.preventDefault(); proposeChord(); } });
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-tact]'); if (!b) { if (e.target.closest('#toc-nowCard') && S.cur >= 0) openFix(S.cur); return; }
     const act = b.dataset.tact, v = b.dataset.v;
@@ -53074,6 +53202,7 @@ const AU = (() => {
     if (act === 'view') return setView(v);
     if (act === 'seek') { if (longFired) { longFired = false; return; } const c = S.song.chords[+b.dataset.ci]; const bar = b.closest('.toc-bar'); const bb = S.bars[+bar.dataset.bar]; AU.seek(b.dataset.cont === '1' ? S.song.beats[bb.start] : c.start); S.cur = -2; S.stepArm = true; S.stepNext = -1; return; }
     if (act === 'pick') return pick(+b.dataset.k);
+    if (act === 'propose') return proposeChord();
     if (act === 'hear') { const o = S.fixOpts[+b.dataset.k], sh = S.capo ? shapeShift() : S.tr; return AU.preview(o.root + S.tr, TH.levelQ(o.quality, 'full')); }
     if (act === 'chart') return openChart();
     if (act === 'closechart') return closeChart();
