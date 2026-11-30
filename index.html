@@ -5310,7 +5310,7 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
           <li>Toca <b>Sacar acordes</b>. El análisis corre aquí mismo, sin subir nada a internet: tarda alrededor de un minuto por canción en computadora y algo más en teléfono. La primera vez descarga los modelos (5.6 MB).</li>
           <li>La canción queda en <b>Tus canciones</b>: la próxima vez se abre al instante.</li>
         </ol>
-        <p>Medido con grabaciones que los modelos nunca oyeron. Con guitarra sola (GuitarSet, 180 grabaciones) reconoce el <b>96 %</b> de los acordes (mayor o menor); con banda completa (RWC, 100 canciones pop de estudio) el <b>87 %</b>. Cada acorde trae su confianza: <b>seguro</b> acierta 97 % con guitarra y 95 % con banda, <b>probable</b> 83 y 78 %, <b>dudoso</b> 53 y 54 %. Distingue acordes que cambian una sola nota (Bm, BmMaj7, Bm7, Bm6; C, Caug, C6, C7) y nombra los clichés de bajo (Am, Am/G#, Am/G, Am/F#), aunque ahí acierta menos: alrededor de 7 de cada 10. Si pegas la cifra de la canción, el acierto sube. Mantén pulsado un compás para corregir un acorde.</p>
+        <p>Medido con grabaciones que los modelos nunca oyeron. Con guitarra sola (GuitarSet, 180 grabaciones) reconoce el <b>96 %</b> de los acordes (mayor o menor); con banda completa (RWC, 100 canciones pop de estudio) el <b>87 %</b>. Cada acorde trae su confianza: <b>seguro</b> acierta 97 % con guitarra y 95 % con banda, <b>probable</b> 83 y 79 %, <b>dudoso</b> 53 y 57 %. Distingue acordes que cambian una sola nota (Bm, BmMaj7, Bm7, Bm6; C, Caug, C6, C7) y nombra los clichés de bajo (Am, Am/G#, Am/G, Am/F#), aunque ahí acierta menos: alrededor de 7 de cada 10. Cuando una parte de la canción se repite (otra estrofa, el coro que vuelve), compara las repeticiones y usa la que se oye más clara para todas. Si pegas la cifra de la canción, el acierto sube. Mantén pulsado un compás para corregir un acorde.</p>
       </details>
     </div>
 
@@ -12560,7 +12560,24 @@ function _buildChain(ctx) {
   if (typeof window._gbVolValue === 'number') _masterGain.gain.value = window._gbVolValue;
 }
 
+// Al bloquear la pantalla del teléfono, iOS interrumpe el AudioContext. Al volver puede decir «running» y
+// sin embargo no sonar, o quedarse en «interrupted». Por eso, tras un rato oculta, el primer toque reconstruye
+// el contexto desde cero (dentro del gesto, que es cuando iOS lo permite) en vez de fiarse de resume().
+var _acHiddenAt = 0;
+window._audioStale = false;
+document.addEventListener('visibilitychange', function() {
+  if (document.visibilityState === 'hidden') _acHiddenAt = Date.now();
+  else if (_acHiddenAt && Date.now() - _acHiddenAt > 1000 && (!_AC || _AC.state !== 'running' || _isIOS())) window._audioStale = true;
+});
+function _isIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)); }
+window.addEventListener('pageshow', function(e) { if (e.persisted) window._audioStale = true; });
+function _audioSessionPlayback() {
+  // iOS 17+: sesión de reproducción, como una app de música (no la silencia el interruptor lateral tras volver)
+  try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
+}
+
 function _ensureAudio() {
+  _audioSessionPlayback();
   return new Promise(function(resolve) {
     var _tl = function(){
       return typeof WAF_ENGINE !== 'undefined' ? WAF_ENGINE.getToneLabel() : 'Guitar';
@@ -12594,8 +12611,10 @@ function _ensureAudio() {
       }
     }
 
-    // Sin AC o cerrado → crear desde cero
-    if (!_AC || _AC.state === 'closed') {
+    // Sin AC, cerrado, o la app volvió de estar oculta (pantalla bloqueada) → crear desde cero
+    if (!_AC || _AC.state === 'closed' || window._audioStale) {
+      window._audioStale = false;
+      if (typeof window._tocAudioStale === 'function') window._tocAudioStale();
       _rebuildAndResume();
       return;
     }
@@ -19501,10 +19520,14 @@ window.jamLoopStart = function() {
 
   // Asegurar AC activo — también cubre el caso Loop pulsado directamente
   // sin haber pasado por sendProgToJam (ej. Composer ya inicializó _AC)
-  if(!_AC || _AC.state === 'closed') {
+  if(!_AC || _AC.state === 'closed' || window._audioStale) {
+    window._audioStale = false;
+    if(_AC && _AC.state !== 'closed') { try { _AC.close(); } catch(e) {} }
+    if(typeof WAF_ENGINE !== 'undefined') WAF_ENGINE.clearZoneBuffers();
+    _masterGain = null;
     try { _AC = new (window.AudioContext || window.webkitAudioContext)(); _buildChain(_AC); } catch(e) {}
   }
-  if(_AC && _AC.state === 'suspended') { _AC.resume().catch(function(){}); }
+  if(_AC && _AC.state !== 'running' && _AC.state !== 'closed') { _AC.resume().catch(function(){}); }
 
   JAM.loopActive = true;
   JAM.loopChordIdx = (JAM.sectionMode === 'section') ? 0
@@ -50406,7 +50429,7 @@ window.fmDeleteSection = fmDeleteSection;
 (function (G) {
   'use strict';
   const CL = G.CL = G.CL || {};
-  const VERSION = '0.8.0-web';
+  const VERSION = '0.9.0-web';
 
   // ---------------------------------------------------------------- theory (mirrors analyzer.py)
   const PC_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -50567,7 +50590,9 @@ window.fmDeleteSection = fmDeleteSection;
   // downbeat / beat 3 / other beats; cs: change cost between beats; kp: key-prior strength; nPen/nGate: no-chord penalty
   // where the audio is loud; relabel: each segment takes its best mean class. Tuned by 2-fold cross-validation on
   // GuitarSet comp (players 00-02 / 03-05, both folds chose the same values within one grid step).
-  CL.P0 = {"wcnn": 0.4, "temp": 1, "qdim": 1.5, "q6": 1.5, "grid": 0.1, "cd": 1.2, "cm": 1.8, "co": 7, "cs": 9, "kp": 0.6, "nPen": 6, "nGate": 4, "relabel": 1, "m4": 1, "same": 0.15, "qx": {"minmaj7": 2, "aug": 2}, "cliche": 1, "bLo": 0.1, "bHi": 0.19, "full": {"wcnn": 0.85, "qdim": 0.5, "q6": 0.75}};
+  // v0.9: rep* = repeated passages share evidence (2-fold CV on RWC: +0.4 / +0.3 pt; repeats with the same chords 84 -> 95 %);
+  // minSeg: chords shorter than 0.35 s between two others are absorbed (they flickered during playback, 60 % right).
+  CL.P0 = {"wcnn": 0.4, "temp": 1, "qdim": 1.5, "q6": 1.5, "grid": 0.1, "cd": 1.2, "cm": 1.8, "co": 7, "cs": 9, "kp": 0.6, "nPen": 6, "nGate": 4, "relabel": 1, "m4": 1, "same": 0.15, "qx": {"minmaj7": 2, "aug": 2}, "cliche": 1, "rep": 1, "repF": 0.5, "repW": 8, "repT": 0.9, "repMin": 16, "repLag": 8, "repG": 2, "repN": 3, "repBar": 1, "minSeg": 0.35, "repFull": 1, "bLo": 0.1, "bHi": 0.19, "full": {"wcnn": 0.85, "qdim": 0.5, "q6": 0.75}};
   function keyPrior(tonic, mode, kp) {
     const sc = new Set((mode === 'major' ? MAJOR_SCALE : MINOR_UNION).map(s => (tonic + s) % 12)), pri = new Float64Array(170);
     for (let i = 0; i < 168; i++) { const [r, q] = idx2chord(i); let out = 0; for (const p of pcs(r, q)) if (!sc.has(p)) out++; pri[i] = -0.6 * out * kp; }
@@ -50814,6 +50839,65 @@ window.fmDeleteSection = fmDeleteSection;
   }
   CL.fineGrid = fineGrid;
 
+  // v0.9 repetition: a passage that repeats (verse 2 = verse 1, a chorus that comes back) should get the same chords.
+  // Beat similarity (chroma and/or fused posteriors) is compared along every lag; runs of >= P.repMin beats whose
+  // smoothed similarity is >= P.repT are repeats. Each grid row then mixes in the rows at the same place of its repeats,
+  // weighted by how sure each copy is (peak posterior ^ P.repG), so the clearer copy decides the chord for all of them.
+  const MINQ = BTC_QUALS.map(q => /^min|dim|hdim/.test(q));
+  function repAverage(bpG, G, beats, bp, chB, dur, P, meter) {
+    const K = 170, B = beats.length, n = G.t.length;
+    const feat = new Float64Array(B * 24), PV = new Float64Array(B * K);
+    for (let b = 0; b < B; b++) {
+      let z1 = 0, z2 = 0;
+      for (let k = 0; k < 12; k++) { const v = Math.sqrt(chB[b * 12 + k]); feat[b * 24 + k] = v; z1 += v * v; }
+      // posterior folded to 12 roots x (maj-ish, min-ish) for a model view of the harmony
+      const fz = Math.sqrt(z1) + 1e-9; for (let k = 0; k < 12; k++) feat[b * 24 + k] /= fz;
+      let pz = 0;
+      if (P.repFull) { for (let k = 0; k < K; k++) { const v = Math.sqrt(bp[b * K + k]); PV[b * K + k] = v; pz += v * v; } pz = Math.sqrt(pz) + 1e-9; for (let k = 0; k < K; k++) PV[b * K + k] /= pz; }
+      else {
+        const pv = new Float64Array(24);
+        for (let k = 0; k < 168; k++) { const r = (k / 14) | 0, q = k % 14; pv[r + (MINQ[q] ? 12 : 0)] += bp[b * K + k]; }
+        for (let k = 0; k < 24; k++) { pv[k] = Math.sqrt(pv[k]); pz += pv[k] * pv[k]; } pz = Math.sqrt(pz) + 1e-9;
+        for (let k = 0; k < 24; k++) PV[b * K + k] = pv[k] / pz;
+      }
+    }
+    function sim(i, j) {
+      let c = 0, p = 0; for (let k = 0; k < 12; k++) c += feat[i * 24 + k] * feat[j * 24 + k];
+      const D = P.repFull ? K : 24; for (let k = 0; k < D; k++) p += PV[i * K + k] * PV[j * K + k];
+      return P.repF * p + (1 - P.repF) * c;
+    }
+    const partners = Array.from({ length: B }, () => []), W = P.repW, half = W >> 1;
+    const s = new Float64Array(B), sm = new Float64Array(B);
+    for (let L = P.repLag; L < B; L++) {
+      if (P.repBar && meter && L % meter) continue;
+      const m = B - L; for (let i = 0; i < m; i++) s[i] = sim(i, i + L);
+      let acc = 0; for (let i = 0; i < m; i++) { acc += s[i]; if (i >= W) acc -= s[i - W]; if (i >= W - 1) sm[i - half] = acc / W; }
+      for (let i = 0; i < Math.min(half, m); i++) sm[i] = s[i]; for (let i = Math.max(0, m - half); i < m; i++) sm[i] = s[i];
+      for (let i = 0; i < m;) {
+        if (sm[i] < P.repT) { i++; continue; }
+        let j = i; while (j + 1 < m && sm[j + 1] >= P.repT) j++;
+        if (j - i + 1 >= P.repMin) { let q = 0; for (let b = i; b <= j; b++) q += sm[b]; q /= j - i + 1; for (let b = i; b <= j; b++) { partners[b].push([b + L, q]); partners[b + L].push([b, q]); } }
+        i = j + 1;
+      }
+    }
+    for (let b = 0; b < B; b++) if (partners[b].length > P.repN) { partners[b].sort((x, y) => y[1] - x[1]); partners[b].length = P.repN; }
+    const src = bpG.slice(), w = new Float64Array(n);
+    for (let t = 0; t < n; t++) { let mx = 0; for (let k = 0; k < K; k++) if (src[t * K + k] > mx) mx = src[t * K + k]; w[t] = Math.pow(mx, P.repG); }
+    const near = x => { let lo = 0, hi = n - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (G.t[m] <= x + 1e-6) lo = m; else hi = m - 1; } return lo; };
+    for (let t = 0; t < n; t++) {
+      const b = G.beatOf[t]; if (b < 0 || b + 1 >= B || !partners[b].length) continue;
+      const fr = (G.t[t] - beats[b]) / (beats[b + 1] - beats[b]);
+      let ws = w[t]; const acc = new Float64Array(K); for (let k = 0; k < K; k++) acc[k] = w[t] * src[t * K + k];
+      for (const [j] of partners[b]) {
+        if (j + 1 >= B) continue;
+        const u = near(beats[j] + fr * (beats[j + 1] - beats[j])), wu = P.rep * w[u];
+        for (let k = 0; k < K; k++) acc[k] += wu * src[u * K + k]; ws += wu;
+      }
+      for (let k = 0; k < K; k++) bpG[t * K + k] = acc[k] / ws;
+    }
+  }
+
+
 
 
 
@@ -50839,6 +50923,7 @@ window.fmDeleteSection = fmDeleteSection;
       G = fineGrid(met.beats, met.pos, dur, P.grid);
       bcG = bassChroma(mag, nFr, fps, G.t, dur);
       bpG = fuseRows(beatPool(probs, K, fps, G.t, dur), cnnF && beatPool(cnnF, K, CL.CNN_FPS, G.t, dur), P, rowLoud(mag, nFr, fps, G.t, dur));
+      if (P.rep > 0) repAverage(bpG, G, met.beats, bp, beatPool(chromaFrames(mag, nFr), 12, fps, met.beats, dur), dur, P, met.meter);
       pathG = CL.viterbi(bpG, K, G.pos, met.meter, prior, vit);
       if (P.relabel) { // second pass: each decoded segment takes the class with the highest mean posterior over the whole segment
         const agg = new Float64Array(K);
@@ -50848,6 +50933,18 @@ window.fmDeleteSection = fmDeleteSection;
           let b = 0; for (let k = 1; k < K; k++) if (agg[k] > agg[b]) b = k;
           for (let t = i; t <= j; t++) pathG[t] = b; i = j + 1;
         }
+      }
+    }
+    if (G && P.minSeg > 0) { // a chord shorter than P.minSeg seconds between two others is absorbed by the neighbour that fits it better
+      for (let pass = 0; pass < 2; pass++) for (let i = 0; i < pathG.length;) {
+        let j = i; while (j + 1 < pathG.length && pathG[j + 1] === pathG[i]) j++;
+        const len = (j + 1 < G.t.length ? G.t[j + 1] : dur) - G.t[i];
+        if (len < P.minSeg && i > 0 && j + 1 < pathG.length) {
+          const a = pathG[i - 1], b = pathG[j + 1]; let sa = 0, sb = 0;
+          for (let t = i; t <= j; t++) { sa += bpG[t * K + a]; sb += bpG[t * K + b]; }
+          const w = sa >= sb ? a : b; for (let t = i; t <= j; t++) pathG[t] = w;
+        }
+        i = j + 1;
       }
     }
     // beat-level path: the decoded chord covering most of each beat (or beat Viterbi when the grid is off)
@@ -52271,9 +52368,26 @@ const CHART = (() => {
 // ===== Motor de audio (sin DOM): SoundTouch para tono y tempo independientes =====
 const AU = (() => {
   let ctx = null, buffer = null, sh = null, gain = null, playing = false, onEnd = () => {};
-  let semis = 0, rate = 1, lastPos = 0, lastWall = 0;
+  let semis = 0, rate = 1, lastPos = 0, lastWall = 0, shown = 0;
   const LAT = 0.12; // s: búfer del ScriptProcessor + latencia de SoundTouch
+  let stale = false;
+  // tras bloquear la pantalla el contexto puede quedar mudo aunque diga «running»: se rehace en el siguiente toque
+  window._tocAudioStale = () => { stale = true; };
+  let hidAt = 0, hidPos = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { hidAt = Date.now(); hidPos = time(); return; }
+    if (!ctx || !hidAt || Date.now() - hidAt < 1000) return;
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+    if (ctx.state === 'running' && !ios) return; // en computadora la pestaña de fondo sigue sonando: no se toca
+    stale = true;
+    if (playing) { pause(); lastPos = hidPos; shown = hidPos; onEnd(); } // el sistema la detuvo: queda en pausa donde iba
+  });
   function ensureCtx() {
+    if (ctx && (stale || ctx.state === 'closed' || ctx.state === 'interrupted')) {
+      const at = time(); pause(); try { ctx.close(); } catch (e) {}
+      ctx = null; sh = null; lastPos = at;
+    }
+    stale = false;
     if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; ctx = new C(); gain = ctx.createGain(); gain.connect(ctx.destination); }
     return ctx;
   }
@@ -52286,7 +52400,7 @@ const AU = (() => {
     sh.pitchSemitones = semis; sh.tempo = rate;
     sh.on('play', d => { lastPos = d.timePlayed; lastWall = performance.now(); });
     if (at) sh.percentagePlayed = at / buffer.duration;
-    lastPos = at || 0; lastWall = performance.now();
+    lastPos = at || 0; lastWall = performance.now(); shown = Math.max(0, lastPos - LAT * rate);
   }
   async function load(arr) { const b = await decode(arr); pause(); buffer = b; sh = null; lastPos = 0; return b.duration; }
   function loadBuffer(b) { pause(); buffer = b; sh = null; lastPos = 0; return b.duration; }
@@ -52310,7 +52424,13 @@ const AU = (() => {
     }
     return loadBuffer(await oc.startRendering());
   }
-  async function play() { if (!buffer) return; await ensureCtx().resume(); if (!sh) build(0); sh.connect(gain); playing = true; lastWall = performance.now(); }
+  async function play() {
+    if (!buffer) return;
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
+    const c = ensureCtx(), p = c.resume(); // resume() se pide dentro del toque; no se espera antes de construir
+    if (!sh) build(lastPos); sh.connect(gain); playing = true; lastWall = performance.now(); shown = Math.min(shown, lastPos);
+    try { await p; } catch (e) {}
+  }
   function pause() { if (sh && playing) sh.disconnect(); playing = false; }
   function seek(t) {
     if (!buffer) return;
@@ -52320,7 +52440,12 @@ const AU = (() => {
   function time() {
     if (!buffer) return 0;
     if (!playing) return lastPos;
-    return Math.max(0, Math.min(buffer.duration, lastPos + (performance.now() - lastWall) / 1000 * rate - LAT * rate));
+    const raw = Math.max(0, Math.min(buffer.duration, lastPos + (performance.now() - lastWall) / 1000 * rate - LAT * rate));
+    // El reloj de SoundTouch avanza a saltos (un bloque de 4096 muestras): al corregirse podía retroceder
+    // unas décimas de segundo y el acorde en pantalla iba y volvía en cada cambio (parpadeo). Durante la
+    // reproducción el tiempo mostrado nunca retrocede; un salto atrás de verdad pasa por seek()/build().
+    if (raw < shown && shown - raw < 1) return shown;
+    return (shown = raw);
   }
   return {
     preview(root, quality) {
@@ -52585,6 +52710,7 @@ const AU = (() => {
     return `<span class="root">${r}</span>${rest}${bass}`;
   }
   function tick(force) {
+    if (!S.song) return; // entre canciones (analizando otra) el bucle sigue vivo sin canción
     const t = AU.time(), ch = S.song.chords, beats = S.song.beats;
     const i = TH.idxAt(ch, t, c => c.start), bi = TH.idxAt(beats, t);
     const bar = S.bars ? TH.idxAt(S.bars, bi, b => b.start) : -1;
