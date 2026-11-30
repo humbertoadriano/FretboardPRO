@@ -5592,7 +5592,7 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
       <div id="cm-hover-note" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--coral);min-height:16px;margin-bottom:6px;text-align:center;"></div>
       <button data-cmaction="clearfretboard" class="ref-ghost cm-clearfb">Limpiar selección</button>
 
-      <div class="cm-step"><span class="cm-step-n">2</span><span>Melodía<small>Toca una nota para armonizarla (objetivo); si no eliges ninguna, se armonizan todas</small></span></div>
+      <div class="cm-step"><span class="cm-step-n">2</span><span>Melodía<small>Toca una nota para que el acorde cambie justo ahí (objetivo); si no marcas ninguna, la app decide dónde cambiar</small></span></div>
 
       <!-- Entrada de texto alternativa -->
       <div id="cm-text-input-row" style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
@@ -45934,135 +45934,6 @@ function _cmInScale(notePC, keyPC, mode){
   return scale.indexOf(rel)>=0;
 }
 
-// ── Adivinar acorde diatónico más apropiado para una nota en el campo modal ──
-// Considera el modo activo y prioriza acordes donde la nota es extensión rica
-function _cmGuess(notePC, key, mode){
-  mode=mode||'major';
-  if(typeof ALL_CHORDS==='undefined'||typeof MODE_SCALE_DEGREES==='undefined'){
-    var r=CMN[notePC];return{root:r,chordId:'maj7',display:r+'maj7'};
-  }
-  var kpc=(typeof nIdx==='function')?nIdx(key):CMN.indexOf(key);
-  var md=MODE_SCALE_DEGREES[mode]||MODE_SCALE_DEGREES['major'];
-  var degs=md.seventh||md.triads||[];
-
-  // Construir candidatos: grados donde la nota pertenece al acorde
-  var cands=[];
-  for(var i=0;i<degs.length;i++){
-    var ch=(typeof degreeToChord==='function')?degreeToChord(key,degs[i],'seventh'):null;
-    if(!ch)continue;
-    var f=ch.chord&&ch.chord.f?ch.chord.f:[0,4,7];
-    var rpc=(typeof nIdx==='function')?nIdx(ch.root):CMN.indexOf(ch.root);
-    var pcs=f.map(function(x){return((rpc+x)%12+12)%12;});
-    if(pcs.indexOf(notePC)<0)continue;
-    // Calcular rol de la nota en este acorde
-    var iv=((notePC-rpc)+12)%12;
-    var role=CM_ROLE_MAP[iv]||'?';
-    var score=CM_ROLE_SCORE[role]||0;
-    cands.push({root:ch.root,chordId:ch.chordId,display:ch.display,score:score,degIdx:i});
-  }
-  if(!cands.length)return{root:key,chordId:'maj7',display:key+'maj7'};
-  // Elegir el candidato con mejor score de extensión
-  cands.sort(function(a,b){return b.score-a.score;});
-  return{root:cands[0].root,chordId:cands[0].chordId,display:cands[0].display};
-}
-
-// ── Reharm avanzado: préstamos modales, secundarios, tritono substitution ──
-function cmReharm(targetPC, key, mode){
-  if(targetPC===null)return[];
-  mode=mode||'major';
-  var kpc=(typeof nIdx==='function')?nIdx(key):CMN.indexOf(key);
-  if(typeof ALL_CHORDS==='undefined')return[];
-
-  var opts=[];
-  var seen=new Set();
-
-  // 1. CAMPO DIATÓNICO COMPLETO del modo actual
-  var md=MODE_SCALE_DEGREES[mode]||MODE_SCALE_DEGREES['major'];
-  var degs=md.seventh||md.triads||[];
-  degs.forEach(function(deg){
-    var ch=(typeof degreeToChord==='function')?degreeToChord(key,deg,'seventh'):null;
-    if(!ch||!ch.chord)return;
-    var rpc=(typeof nIdx==='function')?nIdx(ch.root):CMN.indexOf(ch.root);
-    var pcs=ch.chord.f.map(function(x){return((rpc+x)%12+12)%12;});
-    if(pcs.indexOf(targetPC)<0)return;
-    var iv=((targetPC-rpc)+12)%12;
-    var role=CM_ROLE_MAP[iv]||'?';
-    var k=ch.root+'_'+ch.chordId;
-    if(seen.has(k))return; seen.add(k);
-    opts.push({root:ch.root,chordId:ch.chordId,chord:ch.chord,role:role,display:ch.display,source:'diatónico'});
-  });
-
-  // 2. DOMINANTES SECUNDARIOS — V7 de cada grado diatónico
-  degs.forEach(function(deg){
-    var ch=(typeof degreeToChord==='function')?degreeToChord(key,deg,'basic'):null;
-    if(!ch)return;
-    var targetRootPC=(typeof nIdx==='function')?nIdx(ch.root):CMN.indexOf(ch.root);
-    // El V7 de este grado tiene raíz a una 5ª justa arriba
-    var secDomPC=((targetRootPC+7)%12+12)%12;
-    var secRoot=CMN[secDomPC];
-    var chord7=ALL_CHORDS.find(function(c){return c.id==='7';});
-    if(!chord7)return;
-    var pcs=chord7.f.map(function(x){return((secDomPC+x)%12+12)%12;});
-    if(pcs.indexOf(targetPC)<0)return;
-    var iv=((targetPC-secDomPC)+12)%12;
-    var role=CM_ROLE_MAP[iv]||'?';
-    var k=secRoot+'_7';
-    if(seen.has(k))return; seen.add(k);
-    opts.push({root:secRoot,chordId:'7',chord:chord7,role:role,display:secRoot+'7',source:'sec.dom'});
-  });
-
-  // 3. TRITONO SUBSTITUTION — bII7 de cada dominante secundario
-  opts.slice().forEach(function(o){
-    if(o.chordId!=='7')return;
-    var oRpc=(typeof nIdx==='function')?nIdx(o.root):CMN.indexOf(o.root);
-    var tritPC=(oRpc+6)%12;
-    var tritRoot=CMN[tritPC];
-    var chord7=ALL_CHORDS.find(function(c){return c.id==='7';});
-    if(!chord7)return;
-    var pcs=chord7.f.map(function(x){return((tritPC+x)%12+12)%12;});
-    if(pcs.indexOf(targetPC)<0)return;
-    var iv=((targetPC-tritPC)+12)%12;
-    var role=CM_ROLE_MAP[iv]||'?';
-    var k=tritRoot+'_7_trit';
-    if(seen.has(k))return; seen.add(k);
-    opts.push({root:tritRoot,chordId:'7',chord:chord7,role:role,display:tritRoot+'7',source:'tritono'});
-  });
-
-  // 4. PRÉSTAMOS MODALES — del menor paralelo, dórico, mixolidio
-  var parallelModes=['minor','dorian','mixolydian','harmonic_minor','phrygian'];
-  if(mode==='major')parallelModes=['minor','dorian','phrygian','harmonic_minor'];
-  else if(mode==='minor')parallelModes=['major','dorian','mixolydian','harmonic_minor'];
-  else parallelModes=['major','minor'];
-
-  parallelModes.forEach(function(pm){
-    if(pm===mode)return;
-    var pmd=MODE_SCALE_DEGREES[pm]||{};
-    var pdegs=pmd.seventh||pmd.triads||[];
-    pdegs.forEach(function(deg){
-      var ch=(typeof degreeToChord==='function')?degreeToChord(key,deg,'seventh'):null;
-      if(!ch||!ch.chord)return;
-      var rpc=(typeof nIdx==='function')?nIdx(ch.root):CMN.indexOf(ch.root);
-      var pcs=ch.chord.f.map(function(x){return((rpc+x)%12+12)%12;});
-      if(pcs.indexOf(targetPC)<0)return;
-      var iv=((targetPC-rpc)+12)%12;
-      var role=CM_ROLE_MAP[iv]||'?';
-      var k=ch.root+'_'+ch.chordId;
-      if(seen.has(k))return; seen.add(k);
-      opts.push({root:ch.root,chordId:ch.chordId,chord:ch.chord,role:role,display:ch.display,source:'modal'});
-    });
-  });
-
-  // Ordenar: primero los con rol más rico, luego diatónicos, luego préstamos
-  var rolePri=CM_ROLE_SCORE;
-  var srcPri={'diatónico':0,'sec.dom':1,'tritono':2,'modal':3};
-  opts.sort(function(a,b){
-    var rs=(rolePri[b.role]||0)-(rolePri[a.role]||0);
-    if(rs!==0)return rs;
-    return (srcPri[a.source]||9)-(srcPri[b.source]||9);
-  });
-
-  return opts.slice(0,12);
-}
 // ─── OPCIÓN C: MELODÍA TRAZADA EN DIAPASÓN ────────────────────────────────
 
 // Paso 1: Trazar la melodía completa en el diapasón
@@ -46086,11 +45957,13 @@ function _cmTraceMelody(melody, zoneKey){
     if(!positions.length){
       for(var si2=0;si2<6;si2++){
         var fret2=midi-CMT[si2];
-        if(fret2>=0&&fret2<=16){
+        if(fret2>=0&&fret2<=20){
           positions.push({si:si2,fret:fret2,midi:midi});
         }
       }
     }
+    // fuera del diapasón: la nota queda sin posición (sin acorde) en vez de romper el trazo de toda la melodía
+    if(!positions.length)positions.push({si:-1,fret:-1,midi:midi,none:true});
     return positions;
   });
   
@@ -46117,7 +45990,7 @@ function _cmTraceMelody(melody, zoneKey){
       var strPref=(5-pos.si)*0.5;
       var best=99999,bestPrev=-1;
       notePositions[i-1].forEach(function(prev,k){
-        var fretDist=Math.abs(pos.fret-prev.fret);
+        var fretDist=(pos.none||prev.none)?0:Math.abs(pos.fret-prev.fret);
         var strDist=Math.abs(pos.si-prev.si)*0.3;
         var cost=dp[i-1][k]+fretDist+strDist;
         if(cost<best){best=cost;bestPrev=k;}
@@ -46143,263 +46016,236 @@ function _cmTraceMelody(melody, zoneKey){
   return path; // [{si, fret, midi}] para cada nota de la melodía
 }
 
-// Paso 2: Voicings anclados a una posición fija de soprano
-// La nota soprano debe estar en una cuerda y traste ESPECÍFICOS
-function cmVoicingsAnchored(root, chordId, sopSi, sopFret){
-  if(typeof ALL_CHORDS==='undefined'||typeof _generateVoicingsAtPos==='undefined') return [];
-  var formula=(function(){var c=ALL_CHORDS.find(function(c){return c.id===chordId;});return c?c.f:[0,4,7];}());
-  var sopMidi=CMT[sopSi]+sopFret;
-  var sopPC=cmpc(sopMidi);
-  var all=[];
-  
-  // Generar voicings en posiciones cercanas al traste soprano
-  var posStart=Math.max(0,sopFret-3);
-  var posEnd=Math.min(12,sopFret+1);
-  for(var pos=posStart;pos<=posEnd;pos++){
-    try{
-      var vv=_generateVoicingsAtPos(root,formula,'standard',pos,true);
-      vv.forEach(function(v){all.push(v);});
-    }catch(e){}
+// ─── MOTOR DE ARMONIZACIÓN POR TRAMOS ─────────────────────────────────────
+// Antes cada nota recibía su propio acorde (el de la tonalidad donde la nota fuera la extensión «más rica»):
+// la melodía quedaba casi siempre como séptima y la tónica no aparecía nunca. Ahora la melodía se divide en
+// tramos y se elige la progresión completa de una vez (Viterbi), sumando:
+//  · encaje: la primera nota de cada tramo debe ser nota del acorde; las demás pueden ser de paso (por grado conjunto)
+//  · progresión: probabilidad de cada cambio según el modelo de progresiones de Tocar (CL.PROG, canciones reales)
+//  · función: empezar en la tónica, terminar en la tónica con cadencia, dominantes secundarias que resuelven
+// Si el usuario marca notas, el acorde cambia justo ahí (y solo ahí).
+var CM_BTC={maj:'maj',min:'min',dim:'dim',aug:'aug',maj7:'maj7','7':'7',min7:'min7',m7b5:'hdim7',dim7:'dim7',mMaj7:'minmaj7','6':'maj6',min6:'min6',sus2:'sus2',sus4:'sus4'};
+var CM_ROMAN=['I','♭II','II','♭III','III','IV','♯IV','V','♭VI','VI','♭VII','VII'];
+var CM_MODE_ES={major:'mayor',minor:'menor',dorian:'dórico',mixolydian:'mixolidio',lydian:'lidio',phrygian:'frigio',locrian:'locrio',harmonic_minor:'menor armónica',melodic_minor:'menor melódica',lydian_dominant:'lidio dominante'};
+function _cmPc(n){var p=(typeof nIdx==='function')?nIdx(n):CMN.indexOf(n);return p<0?CMN.indexOf(n):p;}
+function _cmChordDef(id){return (typeof ALL_CHORDS!=='undefined')?ALL_CHORDS.find(function(x){return x.id===id;}):null;}
+function _cmChordPcs(rpc,chordId){var c=_cmChordDef(chordId),f=c?c.f:[0,4,7],s=[];f.forEach(function(x){var p=(rpc+x)%12;if(s.indexOf(p)<0)s.push(p);});return s;}
+// número romano con su calidad: ii7, V7, ♭VII, vii°…
+function _cmRoman(kpc,rpc,chordId){
+  var r=CM_ROMAN[((rpc-kpc)%12+12)%12],minor=/^(min|m7b5|dim|dim7|mMaj7|min6|min7)$/.test(chordId);
+  if(minor)r=r.replace(/[IV]+/,function(x){return x.toLowerCase();});
+  var suf={maj:'',min:'',dim:'°',aug:'+',maj7:'Δ7','7':'7',min7:'7',m7b5:'ø7',dim7:'°7',mMaj7:'(Δ7)','6':'6',min6:'6',sus2:'sus2',sus4:'sus4'}[chordId];
+  return r+(suf==null?'':suf);
+}
+var CM_FL=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'],_cmFlats=true;
+// Nombres con bemol o sostenido según la armadura (la tonalidad mayor relativa del modo); en C, bemoles (B♭, A♭, E♭ prestados)
+function _cmSetSpelling(key,mode){var sh={major:0,lydian:7,mixolydian:5,lydian_dominant:5,dorian:10,minor:3,harmonic_minor:3,melodic_minor:3,phrygian:8,locrian:1}[mode]||0;
+  _cmFlats=[7,2,9,4,11].indexOf((_cmPc(key)+sh)%12)<0;}
+function _cmName(pc){return (_cmFlats?CM_FL:CMN)[pc];}
+function _cmMk(rpc,chordId,src,fn,pen,extra){
+  var c=_cmChordDef(chordId),q=CM_BTC[chordId],cl=(typeof CL!=='undefined'&&CL.BTC_QUALS)?CL.BTC_QUALS.indexOf(q):-1;
+  var o={rpc:rpc,root:CMN[rpc],chordId:chordId,display:_cmName(rpc)+(c?c.sym:''),pcs:_cmChordPcs(rpc,chordId),btc:cl>=0?rpc*14+cl:-1,src:src,fn:fn,pen:pen};
+  if(extra)for(var k in extra)o[k]=extra[k];
+  return o;
+}
+function _cmQual(iv){ // intervalos desde la fundamental → id de acorde
+  var t=iv.join(',');
+  return {'4,7':'maj','3,7':'min','3,6':'dim','4,8':'aug','4,7,11':'maj7','4,7,10':'7','3,7,10':'min7','3,6,10':'m7b5','3,6,9':'dim7','3,7,11':'mMaj7'}[t]||null;
+}
+// Acordes candidatos de la tonalidad: diatónicos (tríada y cuatríada), dominantes secundarias, préstamos del modo
+// paralelo y, al rearmonizar, sustitutos de tritono.
+function _cmCandidates(key,mode,color){
+  _cmSetSpelling(key,mode);
+  var kpc=_cmPc(key),sc=CM_SCALES[mode]||CM_SCALES.major,out=[],seen={};
+  function add(o){var k=o.rpc+'|'+o.chordId;if(seen[k])return;seen[k]=1;out.push(o);}
+  var degs=[];
+  for(var d=0;d<7;d++){
+    var r=sc[d],deg=function(k){return((sc[(d+k)%7]-r)%12+12)%12;};
+    var tri=_cmQual([deg(2),deg(4)]),sev=_cmQual([deg(2),deg(4),deg(6)]),rpc=(kpc+r)%12;
+    degs.push({d:d,rpc:rpc,tri:tri});
+    if(tri)add(_cmMk(rpc,tri,'diat',_cmRoman(kpc,rpc,tri),((d===0||d===3||d===4)?0:0.2)+(color?0.35:0),{deg:d})); // I, IV y V primero; al rearmonizar, cuatríadas
+    if(sev){var cheap=(d===1||d===4); // ii7 y V7 son tan naturales como su tríada
+      add(_cmMk(rpc,sev,'diat',_cmRoman(kpc,rpc,sev),color?0:(cheap?0.05:0.35),{deg:d}));}
   }
-  
-  // Filtrar: la cuerda sopSi debe tener exactamente sopFret
-  // Y ninguna cuerda más aguda debe sonar
-  var matched=all.filter(function(v){
-    // La cuerda soprano debe ser sopSi con sopFret
-    var vSop=v[sopSi];
-    if(!vSop||vSop.mute||vSop.fret!==sopFret)return false;
-    // Ninguna cuerda más aguda (si > sopSi) debe sonar
-    for(var s=sopSi+1;s<6;s++){
-      if(v[s]&&!v[s].mute)return false;
-    }
-    // La nota en sopSi debe ser del acorde
-    if(cmpc(sopMidi)!==sopPC)return false;
-    return true;
+  var dia={};out.forEach(function(o){dia[o.rpc+'|'+o.chordId]=1;});
+  var minorish=/^(minor|dorian|phrygian)$/.test(mode);
+  if(minorish)add(_cmMk((kpc+7)%12,'7','diat','V7',mode==='minor'?0:0.4,{deg:4,note:'dominante de la menor armónica'}));
+  // dominantes secundarias: V7 de cada grado mayor o menor (no de la tónica ni de los disminuidos)
+  degs.forEach(function(g){
+    if(g.d===0||!g.tri||(g.tri!=='maj'&&g.tri!=='min'))return;
+    var dom=(g.rpc+7)%12;if(dia[dom+'|7'])return;
+    var tn=_cmRoman(kpc,g.rpc,g.tri);
+    add(_cmMk(dom,'7','sec','V7/'+tn,color?0.2:1.3,{target:g.rpc,note:'dominante secundaria: prepara '+_cmName(g.rpc)+(g.tri==='min'?'m':'')}));
+    if(color)add(_cmMk((dom+6)%12,'7','trit','subV7/'+tn,0.5,{target:g.rpc,note:'sustituto de tritono: resuelve medio tono abajo a '+_cmName(g.rpc)+(g.tri==='min'?'m':'')}));
   });
-  
-  // Deduplicar
-  var seen=new Set();
-  var d=matched.filter(function(v){
-    var fp=v.map(function(x){return x.mute?'x':x.fret;}).join(',');
-    if(seen.has(fp))return false; seen.add(fp); return true;
+  if(color){var vd=(kpc+7)%12;add(_cmMk((vd+6)%12,'7','trit','subV7',0.5,{target:kpc,note:'sustituto de tritono del V: resuelve medio tono abajo a la tónica'}));}
+  // préstamos del modo paralelo
+  var bor=(mode==='major'||mode==='lydian'||mode==='mixolydian')
+    ?[[5,'min','iv'],[8,'maj','♭VI'],[10,'maj','♭VII'],[3,'maj','♭III'],[5,'min6','iv6']]
+    :(minorish?[[5,'maj','IV'],[0,'maj','I (picardía)']]:[]);
+  bor.forEach(function(b){var rpc=(kpc+b[0])%12;if(dia[rpc+'|'+b[1]])return;
+    add(_cmMk(rpc,b[1],'bor',b[2],color?0.4:1.1,{note:mode==='major'||mode==='lydian'||mode==='mixolydian'?'préstamo del menor paralelo':'préstamo del mayor paralelo'}));});
+  return out.filter(function(o){return o.pcs.length>=3;});
+}
+function _cmIsTonic(c,kpc){return c.src==='diat'&&c.rpc===kpc&&c.deg===0;}
+function _cmIsDominant(c,kpc){return c.rpc===(kpc+7)%12&&c.pcs.indexOf((kpc+11)%12)>=0||(c.rpc===(kpc+11)%12&&/dim|m7b5/.test(c.chordId));}
+// Encaje de un tramo de la melodía con un acorde
+function _cmSegFit(m,s,e,c){
+  var sc=0;
+  for(var i=s;i<e;i++){
+    var pc=m[i]%12,inC=c.pcs.indexOf(pc)>=0;
+    if(i===s){
+      sc+=inC?2.2:-4.5;
+      // la melodía medio tono arriba de una nota del acorde (C sobre Cmaj7, F sobre C7…) choca
+      if(inC&&c.pcs.indexOf((pc+11)%12)>=0)sc-=1.6;
+      if(inC){var iv=(pc-c.rpc+12)%12;if(iv===0)sc+=0.35;else if(iv===3||iv===4)sc+=0.25;}
+    }else if(inC)sc+=1.4+(m[i]===m[i-1]?0.4:0);
+    else{var nx=i+1<m.length?m[i+1]:null,step=Math.abs(m[i]-m[i-1])<=2&&(nx===null||Math.abs(nx-m[i])<=2);sc+=step?-0.45:-1.7;}
+  }
+  return sc;
+}
+function _cmTrans(p,c,kpc,isEnd){
+  var sc=0;
+  if(p){
+    if(typeof CL!=='undefined'&&CL.progLogP&&p.btc>=0&&c.btc>=0)sc+=0.4*(CL.progLogP(-1,p.btc,c.btc)+3);
+    if(p.rpc===c.rpc&&p.chordId===c.chordId)sc-=1.2;          // mismo acorde dos veces: mejor un tramo más largo
+    if(p.target!=null)sc+=(c.rpc===p.target)?(c.src==='diat'?1.6:0.5):-1.8; // la dominante secundaria debe resolver (mejor a un acorde de la tonalidad)
+    if((c.rpc-p.rpc+12)%12===5)sc+=0.35;                        // movimiento por cuartas (ciclo de quintas)
+    if(_cmIsDominant(p,kpc)&&_cmIsTonic(c,kpc))sc+=0.8;         // dominante → tónica
+    if(_cmIsDominant(c,kpc)&&p.src==='diat'&&(p.deg===1||p.deg===3))sc+=0.5; // subdominante (ii, IV) → dominante
+  }
+  if(isEnd){sc+=_cmIsTonic(c,kpc)?3.2:-1.5;if(p&&_cmIsTonic(c,kpc)&&_cmIsDominant(p,kpc))sc+=1.3;}
+  return sc;
+}
+function _cmNoise(seed,a,b){if(!seed)return 0;var x=Math.sin(seed*12.9898+a*78.233+b*37.719)*43758.5453;return (x-Math.floor(x))*1.0;}
+// Devuelve los tramos [{s,e,c,alts}] con la mejor progresión
+function cmHarmonize(midis,key,mode,opts){
+  opts=opts||{};
+  var n=midis.length;if(!n)return[];
+  var kpc=_cmPc(key),C=_cmCandidates(key,mode,!!opts.color),L=opts.forced&&opts.forced.length?n:4;
+  var forced=opts.forced||[],isF=function(i){return forced.indexOf(i)>=0;};
+  var canStart=function(i){return i===0||!forced.length||isF(i);};
+  var canEnd=function(i){return i===n||!forced.length||isF(i);};
+  var crosses=function(s,e){for(var i=s+1;i<e;i++)if(isF(i))return true;return false;};
+  var best=[],bp=[];for(var i=0;i<=n;i++){best.push(new Float64Array(C.length).fill(-1e9));bp.push([]);}
+  for(var e=1;e<=n;e++){if(!canEnd(e))continue;
+    for(var s=Math.max(0,e-L);s<e;s++){if(!canStart(s)||crosses(s,e))continue;
+      for(var ci=0;ci<C.length;ci++){var c=C[ci];
+        var f=_cmSegFit(midis,s,e,c)-c.pen-1.6+_cmNoise(opts.seed,s,ci);
+        if(s===0){var v=f+(_cmIsTonic(c,kpc)?2.6:0)+_cmTrans(null,c,kpc,e===n);if(v>best[e][ci]){best[e][ci]=v;bp[e][ci]=[s,-1];}continue;}
+        for(var pi=0;pi<C.length;pi++){if(best[s][pi]<-1e8)continue;
+          var v2=best[s][pi]+f+_cmTrans(C[pi],c,kpc,e===n);
+          if(v2>best[e][ci]){best[e][ci]=v2;bp[e][ci]=[s,pi];}}
+      }}}
+  var bi=0;for(var k=1;k<C.length;k++)if(best[n][k]>best[n][bi])bi=k;
+  var segs=[],e2=n,c2=bi;
+  while(e2>0&&bp[e2][c2]){var b=bp[e2][c2];segs.unshift({s:b[0],e:e2,c:C[c2]});e2=b[0];c2=b[1];if(c2<0)break;}
+  // alternativas de cada tramo: otros acordes que encajan con la melodía y con sus vecinos
+  segs.forEach(function(g,gi){
+    var prev=gi>0?segs[gi-1].c:null,next=gi+1<segs.length?segs[gi+1]:null;
+    var local=function(c){return _cmSegFit(midis,g.s,g.e,c)-c.pen+(gi===0&&_cmIsTonic(c,kpc)?2.6:0)+_cmTrans(prev,c,kpc,g.e===n)+(next?_cmTrans(c,next.c,kpc,next.e===n):0);};
+    var base=local(g.c);
+    g.alts=C.filter(function(c){return c!==g.c&&c.pcs.indexOf(midis[g.s]%12)>=0;})
+      .map(function(c){return{c:c,v:local(c)};}).filter(function(x){return x.v>base-7;})
+      .sort(function(a,b){return b.v-a.v;}).slice(0,8).map(function(x){return x.c;});
   });
-  
-  // Ordenar: más variedad de PCs primero, luego menor extensión de mano
-  d.sort(function(a,b){
-    function npc(v){var s=new Set();v.forEach(function(x,si){if(!x.mute)s.add(cmpc(CMT[si]+x.fret));});return s.size;}
-    function span(v){var f=v.filter(function(x){return !x.mute&&x.fret>0;}).map(function(x){return x.fret;});return f.length?Math.max.apply(null,f)-Math.min.apply(null,f):0;}
-    var npDiff=npc(b)-npc(a);
-    if(npDiff!==0)return npDiff;
-    return span(a)-span(b);
-  });
-  
-  return d.slice(0,6);
+  return segs;
 }
 
-// Voicings fallback (soprano por PC, cualquier cuerda) — para cuando anchored no encuentra
-function cmVoicingsInZone(root, chordId, targetPC, zoneMin, zoneMax){
-  if(typeof ALL_CHORDS==='undefined'||typeof _generateVoicingsAtPos==='undefined') return [];
-  var formula=(function(){var c=ALL_CHORDS.find(function(c){return c.id===chordId;});return c?c.f:[0,4,7];}());
-  var all=[];
-  var positions=[0,1,2,3,4,5,6,7,8,9,10,11,12];
-  positions.forEach(function(pos){
-    try{var vv=_generateVoicingsAtPos(root,formula,'standard',pos,true);vv.forEach(function(v){all.push(v);});}catch(e){}
-  });
-  var matched=all.filter(function(v){return cmSopPC(v)===targetPC;});
-  var seen=new Set();
-  var d=matched.filter(function(v){var fp=v.map(function(x){return x.mute?'x':x.fret;}).join(',');if(seen.has(fp))return false;seen.add(fp);return true;});
-  if(zoneMin>0){
-    d.sort(function(a,b){
-      var mfa=cmMinFret(a),mfb=cmMinFret(b);
-      var inA=(mfa>=zoneMin&&mfa<=zoneMax+2)?0:1,inB=(mfb>=zoneMin&&mfb<=zoneMax+2)?0:1;
-      if(inA!==inB)return inA-inB;
-      function npc(v){var s=new Set();v.forEach(function(x,si){if(!x.mute)s.add(cmpc(CMT[si]+x.fret));});return s.size;}
-      return npc(b)-npc(a);
-    });
-  }else{
-    d.sort(function(a,b){function npc(v){var s=new Set();v.forEach(function(x,si){if(!x.mute)s.add(cmpc(CMT[si]+x.fret));});return s.size;}return npc(b)-npc(a);});
-  }
-  return d.slice(0,6);
-}
-
-// Reharm options — usa mode correctamente
-function cmReharm(targetPC, key, mode){
-  if(targetPC===null)return[];
-  mode=mode||'major';
-  var keyPC=(typeof nIdx==='function')?nIdx(key):CMN.indexOf(key);
-  if(typeof ALL_CHORDS==='undefined')return[];
-  var opts=[];
-  var seen=new Set();
-  // Dominantes secundarios y préstamos modales
-  var IM={1:[{id:'7b9',role:'b9'}],2:[{id:'9',role:'9'},{id:'min9',role:'9'}],
-    3:[{id:'min7',role:'b3'}],4:[{id:'maj7',role:'3'},{id:'9',role:'3'}],
-    5:[{id:'min11',role:'11'}],6:[{id:'7#11',role:'#11'}],
-    9:[{id:'7',role:'13'}],10:[{id:'7',role:'b7'},{id:'min7',role:'b7'}],
-    11:[{id:'maj7',role:'\u03947'}]};
-  for(var off=0;off<12;off++){
-    var rpc=((keyPC+off)%12+12)%12;
-    var iv=((targetPC-rpc)+12)%12;
-    var cs=IM[iv]||[];
-    cs.forEach(function(c){
-      if(typeof ALL_CHORDS==='undefined')return;
-      var chord=ALL_CHORDS.find(function(x){return x.id===c.id;});
-      if(!chord)return;
-      var k=CMN[rpc]+'_'+c.id;
-      if(seen.has(k))return; seen.add(k);
-      opts.push({root:CMN[rpc],chordId:c.id,chord:chord,role:c.role,display:CMN[rpc]+chord.sym});
-    });
-  }
-  var pri={'\u03947':0,'b7':1,'3':2,'b3':3,'9':4,'13':5,'#11':6,'11':7,'b9':8};
-  opts.sort(function(a,b){return(pri[a.role]||99)-(pri[b.role]||99);});
-  return opts.slice(0,10);
-}
-
-// _cmGuess con mode correcto
-function _cmGuess(notePC, key, mode){
-  mode=mode||'major';
-  if(typeof ALL_CHORDS==='undefined'||typeof MODE_SCALE_DEGREES==='undefined'){
-    var r=CMN[notePC];return{root:r,chordId:'maj7',display:r+'maj7'};
-  }
-  var kpc=(typeof nIdx==='function')?nIdx(key):CMN.indexOf(key);
-  var md=MODE_SCALE_DEGREES[mode]||MODE_SCALE_DEGREES['major'];
-  var degs=md.seventh||md.triads||[];
-  var cands=[];
-  for(var i=0;i<degs.length;i++){
-    var ch=(typeof degreeToChord==='function')?degreeToChord(key,degs[i],'seventh'):null;
-    if(!ch||!ch.chord)continue;
-    var f=ch.chord.f||[0,4,7];
-    var rpc=(typeof nIdx==='function')?nIdx(ch.root):CMN.indexOf(ch.root);
-    var pcs=f.map(function(x){return((rpc+x)%12+12)%12;});
-    if(pcs.indexOf(notePC)<0)continue;
-    var iv=((notePC-rpc)+12)%12;
-    var role=CM_ROLE_MAP[iv]||'?';
-    var score=CM_ROLE_SCORE[role]||0;
-    cands.push({score:score,root:ch.root,chordId:ch.chordId,display:ch.display});
-  }
-  if(!cands.length)return{root:key,chordId:'maj7',display:key+'maj7'};
-  cands.sort(function(a,b){return b.score-a.score;});
-  return{root:cands[0].root,chordId:cands[0].chordId,display:cands[0].display};
-}
-
-// ─── MOTOR DE ARREGLOS POR ZONA (OPCIÓN C) ────────────────────────────────
-function _cmBuildArrangement(targets, key, mode, zoneKey){
-  var zone=ZONES[zoneKey];
-  var arr=[];
-  var prevVoicing=null;
-
-  // Paso 1: trazar TODA la melodía en el diapasón de esta zona
-  var melodyTrace=_cmTraceMelody(targets,zoneKey);
-
-  targets.forEach(function(n,ti){
-    var tpc=cmpc(n.midi);
-    var dc=_cmGuess(tpc,key,mode);
-    var rhopts=cmReharm(tpc,key,mode);
-    
-    // Posición de la nota en el diapasón (del trace)
-    var tracedPos=melodyTrace[ti]||null;
-    
-    // Paso 2: buscar voicings anclados a esa posición fija
-    var dvv=[];
-    if(tracedPos){
-      dvv=cmVoicingsAnchored(dc.root,dc.chordId,tracedPos.si,tracedPos.fret);
+// ─── DIGITACIONES CON LA MELODÍA EXACTA ARRIBA ────────────────────────────
+// La nota de la melodía queda en la cuerda y traste que trazó _cmTraceMelody; debajo se buscan notas del acorde
+// en las cuerdas graves, todas más graves que la melodía (antes se suponía que «cuerda más aguda = nota más
+// aguda», y un A3 en la 4.ª cuerda quedaba por encima del G3 de la 3.ª al aire). Nunca se cambia la melodía:
+// si no cabe un acorde, queda la melodía con su bajo, o sola.
+function cmMelodyVoicings(pcs,rpc,chordId,sopSi,sopFret){
+  var sop=CMT[sopSi]+sopFret,def=_cmChordDef(chordId),f=def?def.f.map(function(x){return x%12;}):[0,4,7];
+  var thirds=f.filter(function(x){return x===3||x===4||x===2||x===5;}).map(function(x){return(rpc+x)%12;});
+  var sevenths=f.filter(function(x){return x===10||x===11||(x===9&&chordId==='dim7')||(x===9&&/6/.test(chordId));}).map(function(x){return(rpc+x)%12;});
+  var choices=[];
+  for(var si=0;si<sopSi;si++){
+    var arr=[-1];
+    for(var fr=0;fr<=Math.min(17,sopFret+4);fr++){
+      if(fr>0&&sopFret>0&&Math.abs(fr-sopFret)>3)continue;
+      if(fr>0&&sopFret===0&&fr>4)continue;
+      var m=CMT[si]+fr;if(m>=sop||pcs.indexOf(m%12)<0)continue;arr.push(fr);
     }
-    // Fallback si no hay voicings anclados
-    if(!dvv.length){
-      dvv=cmVoicingsInZone(dc.root,dc.chordId,tpc,zone.min,zone.max);
-    }
+    choices.push(arr);
+  }
+  var res=[],cur=new Array(sopSi);
+  function evalV(){
+    var notes=[];for(var s=0;s<sopSi;s++)if(cur[s]>=0)notes.push({si:s,fret:cur[s],m:CMT[s]+cur[s]});
+    var all=notes.concat([{si:sopSi,fret:sopFret,m:sop}]);
+    var fretted=all.filter(function(x){return x.fret>0;}).map(function(x){return x.fret;});
+    if(fretted.length){var mn=Math.min.apply(null,fretted),mx=Math.max.apply(null,fretted);
+      if(mx-mn>3)return;
+      var atMin=fretted.filter(function(x){return x===mn;}).length,fingers=fretted.length-(atMin>=2?atMin-1:0);if(fingers>4)return;}
+    var sc={0:-6,1:-2.5,2:0,3:0.6,4:0.2,5:-0.4}[notes.length];
+    if(notes.length){var low=notes[0].si,inner=0;for(var s2=low+1;s2<sopSi;s2++)if(cur[s2]<0)inner++;if(inner>1)return;sc-=0.8*inner;
+      var bass=notes[0].m%12;sc+=bass===rpc?2.5:(thirds.indexOf(bass)>=0?-0.6:-1.6);}
+    for(var u=0;u<all.length;u++)for(var w=u+1;w<all.length;w++)if(all[u].m===all[w].m)return; // la misma nota en dos cuerdas no suma
+    var have={};all.forEach(function(x){have[x.m%12]=1;});
+    sc+=have[rpc]?1.2:0;sc+=thirds.some(function(p){return have[p];})?2:-2;
+    if(sevenths.length)sc+=sevenths.some(function(p){return have[p];})?1.2:-1;
+    notes.forEach(function(x){var d=sop-x.m;if(d%12===1)sc-=2.5;if(x.m%12===sop%12)sc-=0.4;});
+    for(var a=0;a<notes.length;a++)for(var b=a+1;b<notes.length;b++){var dd=Math.abs(notes[a].m-notes[b].m);if(dd===1||dd===2&&notes[a].m<52)sc-=1;}
+    if(fretted.length)sc-=0.25*(Math.max.apply(null,fretted)-Math.min.apply(null,fretted));
+    var v=[];for(var s3=0;s3<6;s3++){if(s3<sopSi)v.push(cur[s3]<0?{mute:true,fret:0}:{mute:false,fret:cur[s3]});else if(s3===sopSi)v.push({mute:false,fret:sopFret});else v.push({mute:true,fret:0});}
+    res.push({v:v,sc:sc});
+  }
+  (function rec(s){if(s===sopSi){evalV();return;}for(var k=0;k<choices[s].length;k++){cur[s]=choices[s][k];rec(s+1);}})(0);
+  res.sort(function(a,b){return b.sc-a.sc;});
+  var seen={},out=[];
+  res.forEach(function(r){var fp=r.v.map(function(x){return x.mute?'x':x.fret;}).join(',');if(!seen[fp]&&out.length<6){seen[fp]=1;out.push(r.v);}});
+  return out;
+}
+function _cmPickVoicing(vv,prev){
+  if(!vv.length)return null;if(!prev||typeof scoreVLCost!=='function')return vv[0];
+  var best=vv[0],bc=1e9;vv.forEach(function(v,i){var c=scoreVLCost(prev,v)*0.35+i*0.6;if(c<bc){bc=c;best=v;}});return best;
+}
+// Compatibilidad: el resto del módulo pide digitaciones por nombre de acorde
+function cmVoicingsAnchored(root,chordId,sopSi,sopFret){var rpc=_cmPc(root);return cmMelodyVoicings(_cmChordPcs(rpc,chordId),rpc,chordId,sopSi,sopFret);}
+function cmVoicingsInZone(){return[];}
 
-    // Paso 3: elegir mejor voicing por voice leading
-    var bestVoicing=null;
-    if(dvv.length>0){
-      if(!prevVoicing){
-        bestVoicing=dvv[0];
-      }else{
-        var bestCost=99999;
-        dvv.forEach(function(v){
-          var cost=(typeof scoreVLCost==='function')?scoreVLCost(prevVoicing,v):0;
-          if(cost<bestCost){bestCost=cost;bestVoicing=v;}
-        });
-      }
-    }
-
-    var rpc=(typeof nIdx==='function')?nIdx(dc.root):CMN.indexOf(dc.root);
-    var role=CM_ROLE_MAP[((tpc-rpc)+12)%12]||'?';
-
-    arr.push({
-      noteIdx:n.idx,midi:n.midi,note:n.note,octave:n.octave,tpc:tpc,
-      root:dc.root,chordId:dc.chordId,display:dc.display,
-      voicing:bestVoicing,
-      // Guardar posición en diapasón para mostrar en UI
-      tracedSi:tracedPos?tracedPos.si:-1,
-      tracedFret:tracedPos?tracedPos.fret:-1,
-      isReharm:false,role:role,rhRole:'',source:'diatónico',
-      rhopts:rhopts,
-      altVoicings:dvv,
-      altPvi:0
-    });
-    if(bestVoicing)prevVoicing=bestVoicing;
+// ─── ARREGLOS POR ZONA ────────────────────────────────────────────────────
+function _cmEntry(c,base,n,ti,trace,prevV,span,midis){
+  var pos=trace[ti]&&!trace[ti].none?trace[ti]:null,vv=pos?cmMelodyVoicings(c.pcs,c.rpc,c.chordId,pos.si,pos.fret):[];
+  var v=_cmPickVoicing(vv,prevV),tpc=cmpc(n.midi);
+  var rest=[];for(var k=1;k<span;k++)rest.push(cmname(midis[ti+k]));
+  return{noteIdx:ti,span:span,rest:rest,midi:n.midi,note:n.note,octave:n.octave,tpc:tpc,
+    root:c.root,chordId:c.chordId,display:c.display,fn:c.fn,fnNote:c.note||'',voicing:v,
+    tracedSi:pos?pos.si:-1,tracedFret:pos?pos.fret:-1,
+    isReharm:!(base&&base.rpc===c.rpc&&base.chordId===c.chordId),role:CM_ROLE_MAP[((tpc-c.rpc)+12)%12]||'?',rhRole:'',
+    source:{diat:'diatónico',sec:'dominante secundaria',bor:'préstamo',trit:'tritono'}[c.src]||'',
+    base:base,cur:c,rhopts:[],altVoicings:vv,altPvi:0};
+}
+function _cmBuildArrangement(melody,segs,zoneKey){
+  var midis=melody.map(function(n){return n.midi;}),trace=_cmTraceMelody(melody,zoneKey),arr=[],prevV=null;
+  segs.forEach(function(g){
+    var r=_cmEntry(g.c,g.base||g.c,melody[g.s],g.s,trace,prevV,g.e-g.s,midis);
+    r.rhopts=[g.base||g.c].concat(g.alts).filter(function(c,i,a){return a.indexOf(c)===i;}).map(function(c){return{root:c.root,chordId:c.chordId,display:c.display,role:CM_ROLE_MAP[((r.tpc-c.rpc)+12)%12]||'?',fn:c.fn,c:c};});
+    arr.push(r);if(r.voicing)prevV=r.voicing;
   });
   return arr;
 }
-
-// Punto de entrada principal
-// Punto de entrada principal
-function _cmGenerateImpl(){
-  var el=document.getElementById('cm-results');
-  if(!el){return;}
-
-  var targets=CM.melody
-    .map(function(n,i){return{midi:n.midi,note:n.note,octave:n.octave,isTarget:n.isTarget,idx:i};})
-    .filter(function(n){return n.isTarget;});
-
-  if(!targets.length){
-    if(!CM.melody.length){
-      el.innerHTML='<div class="cm-empty">Escribe o toca una melodía primero.</div>';
-      return;
-    }
-    CM.melody.forEach(function(n){n.isTarget=true;});
-    try{cmRenderStaff();}catch(e){}
-    targets=CM.melody.map(function(n,i){return{midi:n.midi,note:n.note,octave:n.octave,isTarget:true,idx:i};});
-  }
-
-  var key=CM.key||'C';
-  var mode=CM.mode||'major';
-
-  // Mostrar estado ANTES de generar
-  el.innerHTML='<div style="font-family:JetBrains Mono,monospace;font-size:11px;color:var(--coral);padding:8px;background:rgba(242,100,80,.1);border-radius:6px;margin-bottom:8px;">Generando '+key+' '+mode+' ('+targets.length+' notas)</div>';
-
-  // Limpiar arreglos
-  CM.arrangements={low:[],mid:[],high:[]};
-  CM.activeArrangement='low';
-
-  var low=[],mid=[],high=[];
-  var errMsg='';
-  try{low=_cmBuildArrangement(targets,key,mode,'low');}catch(e){errMsg+=' low:'+e.message;}
-  try{mid=_cmBuildArrangement(targets,key,mode,'mid');}catch(e){errMsg+=' mid:'+e.message;}
-  try{high=_cmBuildArrangement(targets,key,mode,'high');}catch(e){errMsg+=' high:'+e.message;}
-
-  if(errMsg){
-    el.innerHTML+='<div style="font-family:JetBrains Mono,monospace;font-size:10px;color:var(--rose);padding:4px 8px;">'+errMsg+'</div>';
-    return;
-  }
-
-  CM.arrangements={low:low,mid:mid,high:high};
-
-  // Mostrar resultado DESPUÉS de generar  
-  var summary='✓ '+key+' '+mode+' → ';
-  low.forEach(function(r){summary+=r.note+'='+r.display+' ';});
-  el.innerHTML='<div style="font-family:JetBrains Mono,monospace;font-size:10px;color:var(--teal);padding:6px 8px;background:rgba(34,211,168,.08);border-radius:6px;margin-bottom:8px;word-break:break-all;">'+summary+'</div>';
-
-  try{cmRenderArrangements();}catch(e){
-    el.innerHTML+='<div style="color:var(--rose);font-family:JetBrains Mono,monospace;font-size:10px;padding:4px 8px;">Render error: '+e.message+'</div>';
-    return;
-  }
-  try{cmRenderStaff();}catch(e){}
+function _cmRun(opts){
+  var el=document.getElementById('cm-results');if(!el)return;
+  if(!CM.melody.length){el.innerHTML='<div class="cm-empty">Escribe o toca una melodía primero.</div>';return;}
+  var key=CM.key||'C',mode=CM.mode||'major';
+  var forced=[];CM.melody.forEach(function(n,i){if(n.isTarget&&i>0)forced.push(i);});
+  if(forced.length)forced.unshift(0);
+  var midis=CM.melody.map(function(n){return n.midi;});
+  var segs=cmHarmonize(midis,key,mode,{forced:forced,color:!!opts.color,seed:opts.seed});
+  if(opts.color){var plain=cmHarmonize(midis,key,mode,{forced:forced});segs.forEach(function(g){var p=plain.find(function(x){return x.s===g.s;});g.base=p?p.c:g.c;});}
+  var mel=CM.melody.map(function(n,i){return{midi:n.midi,note:n.note,octave:n.octave,idx:i};});
+  var keep=CM.activeArrangement||'low';
+  CM.arrangements={low:_cmBuildArrangement(mel,segs,'low'),mid:_cmBuildArrangement(mel,segs,'mid'),high:_cmBuildArrangement(mel,segs,'high')};
+  CM.activeArrangement=opts.keepZone?keep:'low';
+  cmRenderArrangements();
   var t=document.getElementById('cm-transport');if(t)t.style.display='flex';
   var sr=document.getElementById('cm-save-row');if(sr)sr.style.display='flex';
-  var bd=document.getElementById('cm-bpm-disp'),bv=(document.getElementById('cm-bpm')||{}).value||72;
-  if(bd)bd.textContent=bv+' BPM';
+  var bd=document.getElementById('cm-bpm-disp'),bv=(document.getElementById('cm-bpm')||{}).value||72;if(bd)bd.textContent=bv+' BPM';
 }
+function _cmGenerateImpl(){_cmRun({});}
 
 // ─── MINI FRETBOARD ────────────────────────────────────────────────────────
 function cmMFB(voicing){
@@ -46453,7 +46299,8 @@ function cmRenderArrangements(){
   var activeArr=CM.arrangements[CM.activeArrangement]||[];
   var html='';
 
-  html+='<div style="font-family:\'JetBrains Mono\',monospace;font-size:8px;color:var(--fg3);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;">'+key+' '+mode.replace(/_/g,' ')+'</div>';
+  html+='<div style="font-family:\'JetBrains Mono\',monospace;font-size:8px;color:var(--fg3);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;">'+key+' '+(CM_MODE_ES[mode]||mode.replace(/_/g,' '))+'</div>';
+  html+='<div class="cm-prog" style="font-family:\'JetBrains Mono\',monospace;font-size:12px;font-weight:700;color:var(--fg);margin-bottom:10px;line-height:1.6;">'+activeArr.map(function(r){return r.display+'<sub style="font-size:8px;font-weight:400;color:var(--fg3);margin-left:2px;">'+(r.fn||'')+'</sub>';}).join(' &nbsp;')+'</div>';
   html+='<div style="display:flex;gap:4px;margin-bottom:10px;">';
   Object.keys(ZONES).forEach(function(zk){
     var z=ZONES[zk];
@@ -46473,7 +46320,9 @@ function cmRenderArrangements(){
     html+='<button type="button" tabindex="-1" data-cmplaychord="'+CM.activeArrangement+','+ri+'" style="padding:4px 8px;background:var(--ink3);border:1px solid var(--ink5);border-radius:var(--r2);font-family:\'JetBrains Mono\',monospace;font-size:11px;color:var(--teal);cursor:pointer;flex-shrink:0;">\u25b6</button>';
     html+='<span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;font-weight:800;color:var(--coral);">'+r.note+r.octave+'</span>';
     html+='<span style="font-family:\'JetBrains Mono\',monospace;font-size:14px;font-weight:700;color:var(--fg);">'+r.display+'</span>';
-    html+='<span style="font-family:\'JetBrains Mono\',monospace;font-size:9px;color:var(--fg3);background:var(--ink3);border:1px solid var(--ink5);border-radius:4px;padding:1px 6px;">'+r.note+'='+r.role+'</span>';
+    html+='<span title="'+(r.fnNote||'')+'" style="font-family:\'JetBrains Mono\',monospace;font-size:9px;color:var(--fg3);background:var(--ink3);border:1px solid var(--ink5);border-radius:4px;padding:1px 6px;">'+(r.fn?r.fn+' · ':'')+r.note+'='+r.role+'</span>';
+    if(r.rest&&r.rest.length)html+='<span style="font-family:\'JetBrains Mono\',monospace;font-size:9px;color:var(--fg3);">luego '+r.rest.join(' ')+'</span>';
+    if(r.fnNote&&r.source!=='diat\u00f3nico')html+='<div style="width:100%;font-size:10px;color:var(--fg3);">'+r.fnNote+'</div>';
     if(r.isReharm&&r.source&&r.source!=='diat\u00f3nico')html+='<span style="font-family:\'JetBrains Mono\',monospace;font-size:8px;color:var(--gold);background:rgba(240,180,41,.1);border:1px solid rgba(240,180,41,.3);border-radius:4px;padding:1px 6px;">'+r.source+'</span>';
     html+='</div>';
     if(r.voicing){html+='<div style="margin-bottom:8px;">'+cmMFB(r.voicing)+'</div>';}
@@ -46488,11 +46337,11 @@ function cmRenderArrangements(){
     }
     if(r.rhopts&&r.rhopts.length){
       html+='<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;padding-top:6px;border-top:1px solid var(--ink4);">';
-      html+='<span style="font-family:\'JetBrains Mono\',monospace;font-size:7px;color:var(--fg3);text-transform:uppercase;letter-spacing:1px;align-self:center;" class="cm-rh-lbl">Otras armonías</span>';
+      html+='<span style="font-family:\'JetBrains Mono\',monospace;font-size:7px;color:var(--fg3);text-transform:uppercase;letter-spacing:1px;align-self:center;" class="cm-rh-lbl">Otros acordes posibles</span>';
       r.rhopts.forEach(function(opt,oi){
-        var isOn=(r.isReharm&&r.root===opt.root&&r.chordId===opt.chordId);
+        var isOn=(r.root===opt.root&&r.chordId===opt.chordId);
         html+='<button type="button" tabindex="-1" data-cmpickrh="'+CM.activeArrangement+','+ri+','+oi+'" style="padding:3px 9px;border:1px solid '+(isOn?'var(--gold)':'rgba(240,180,41,.25)')+';background:'+(isOn?'var(--gold)':'rgba(240,180,41,.05)')+';color:'+(isOn?'var(--ink)':'var(--fg3)')+';font-family:\'JetBrains Mono\',monospace;font-size:9px;border-radius:5px;cursor:pointer;display:flex;flex-direction:column;align-items:center;font-weight:'+(isOn?'700':'400')+';">'
-          +'<span>'+opt.display+'</span><span style="font-size:7px;">'+r.note+'='+opt.role+'</span></button>';
+          +'<span>'+opt.display+'</span><span style="font-size:7px;">'+(opt.fn||(r.note+'='+opt.role))+'</span></button>';
       });
       html+='</div>';
     }
@@ -46554,50 +46403,7 @@ function cmRenderSaved(){
   }).join('');
 }
 
-function _cmRunAutoReharm(seed){
-  var zk=CM.activeArrangement;
-  var zone=ZONES[zk];
-  var arr=CM.arrangements[zk];
-  if(!arr||!arr.length)return;
-  var key=CM.key||'C';
-  var mode=CM.mode||'major';
-  var prevVoicing=null;
-  arr.forEach(function(r,ri){
-    var cands=[];
-    var dc=_cmGuess(r.tpc,key,mode);
-    var dvv=r.tracedSi>=0?cmVoicingsAnchored(dc.root,dc.chordId,r.tracedSi,r.tracedFret):[];
-    if(!dvv.length)dvv=cmVoicingsInZone(dc.root,dc.chordId,r.tpc,zone.min,zone.max);
-    dvv.forEach(function(v){
-      var pcs=new Set();v.forEach(function(x,si){if(!x.mute)pcs.add(cmpc(CMT[si]+x.fret));});
-      var rpc2=(typeof nIdx==='function')?nIdx(dc.root):CMN.indexOf(dc.root);
-      var role=CM_ROLE_MAP[((r.tpc-rpc2)+12)%12]||'?';
-      cands.push({root:dc.root,chordId:dc.chordId,display:dc.display,voicing:v,isReharm:false,role:role,rhRole:'',source:'diatónico',musScore:pcs.size+(CM_ROLE_SCORE[role]||0)});
-    });
-    (r.rhopts||[]).forEach(function(opt){
-      var rvv=r.tracedSi>=0?cmVoicingsAnchored(opt.root,opt.chordId,r.tracedSi,r.tracedFret):[];
-      if(!rvv.length)rvv=cmVoicingsInZone(opt.root,opt.chordId,r.tpc,zone.min,zone.max);
-      rvv.forEach(function(v){
-        var pcs=new Set();v.forEach(function(x,si){if(!x.mute)pcs.add(cmpc(CMT[si]+x.fret));});
-        cands.push({root:opt.root,chordId:opt.chordId,display:opt.display,voicing:v,isReharm:true,role:opt.role,rhRole:opt.role,source:opt.source||'reharm',musScore:pcs.size+(CM_ROLE_SCORE[opt.role]||0)+1});
-      });
-    });
-    if(!cands.length)return;
-    if(typeof seed==='number'){cands.forEach(function(c,ci){c.musScore+=((ci*13+seed*7+ri*5)%17)*0.4;});}
-    var best=cands[0],bestVal=99999;
-    cands.forEach(function(c){
-      var vlc=(prevVoicing&&typeof scoreVLCost==='function')?scoreVLCost(prevVoicing,c.voicing):0;
-      var val=vlc*2-c.musScore;if(val<bestVal){bestVal=val;best=c;}
-    });
-    var rpc=(typeof nIdx==='function')?nIdx(best.root):CMN.indexOf(best.root);
-    r.root=best.root;r.chordId=best.chordId;r.display=best.display;
-    r.voicing=best.voicing;r.isReharm=best.isReharm;r.rhRole=best.rhRole;
-    r.role=CM_ROLE_MAP[((r.tpc-rpc)+12)%12]||'?';
-    r.source=best.source;r.altVoicings=dvv;r.altPvi=0;
-    prevVoicing=best.voicing;
-  });
-  cmRenderArrangements();
-}
-
+function _cmRunAutoReharm(seed){_cmRun({color:true,seed:seed,keepZone:true});}
 window.cmAutoReharm=function(){_cmRunAutoReharm(undefined);};
 window.cmRegenReharm=function(){_cmRunAutoReharm(Math.floor(Math.random()*97)+1);};
 
@@ -47184,7 +46990,17 @@ window.cmSetZone=function(zk){
   cmRenderArrangements();
 };
 window.cmPickAlt=function(zk,ri,vi){var arr=CM.arrangements[zk];if(!arr||!arr[ri])return;var r=arr[ri];r.altPvi=vi;r.voicing=r.altVoicings[vi-1]||r.altVoicings[0]||r.voicing;_cmPropagateChord(zk,ri,r.root,r.chordId,r.display,false,'');cmRenderArrangements();};
-window.cmPickRH=function(zk,ri,oi){var arr=CM.arrangements[zk];if(!arr||!arr[ri])return;var r=arr[ri];var opt=r.rhopts[oi];if(!opt)return;if(r.isReharm&&r.root===opt.root&&r.chordId===opt.chordId){var dc=_cmGuess(r.tpc,CM.key||'C',CM.mode||'major');var zone=ZONES[zk];var vv=r.tracedSi>=0?cmVoicingsAnchored(dc.root,dc.chordId,r.tracedSi,r.tracedFret):[];if(!vv.length)vv=cmVoicingsInZone(dc.root,dc.chordId,r.tpc,zone.min,zone.max);r.root=dc.root;r.chordId=dc.chordId;r.display=dc.display;r.voicing=vv[0]||null;r.altVoicings=vv;r.altPvi=0;r.isReharm=false;r.rhRole='';r.source='diat\u00f3nico';_cmPropagateChord(zk,ri,dc.root,dc.chordId,dc.display,false,'');}else{var zone2=ZONES[zk];var rvv=r.tracedSi>=0?cmVoicingsAnchored(opt.root,opt.chordId,r.tracedSi,r.tracedFret):[];if(!rvv.length)rvv=cmVoicingsInZone(opt.root,opt.chordId,r.tpc,zone2.min,zone2.max);if(!rvv.length)return;r.root=opt.root;r.chordId=opt.chordId;r.display=opt.display;r.voicing=rvv[0];r.altVoicings=rvv;r.altPvi=0;r.isReharm=true;r.rhRole=opt.role;r.source='reharm';_cmPropagateChord(zk,ri,opt.root,opt.chordId,opt.display,true,opt.role);}cmRenderArrangements();};
+window.cmPickRH=function(zk,ri,oi){var arr=CM.arrangements[zk];if(!arr||!arr[ri])return;var r=arr[ri],opt=r.rhopts[oi];if(!opt)return;
+  var c=opt.c||{rpc:_cmPc(opt.root),root:opt.root,chordId:opt.chordId,display:opt.display,fn:opt.fn};
+  // tocar el acorde que ya está elegido vuelve al de la armonización original
+  if(r.root===opt.root&&r.chordId===opt.chordId&&r.isReharm&&r.base)c=r.base;
+  var rpc=c.rpc!=null?c.rpc:_cmPc(c.root),pcs=c.pcs||_cmChordPcs(rpc,c.chordId);
+  Object.keys(ZONES).forEach(function(z){var a=CM.arrangements[z],x=a&&a[ri];if(!x)return;
+    var vv=x.tracedSi>=0?cmMelodyVoicings(pcs,rpc,c.chordId,x.tracedSi,x.tracedFret):[];
+    x.root=c.root;x.chordId=c.chordId;x.display=c.display;x.fn=c.fn||'';x.fnNote=c.note||'';x.cur=c;
+    x.voicing=_cmPickVoicing(vv,ri>0&&a[ri-1]?a[ri-1].voicing:null);x.altVoicings=vv;x.altPvi=0;
+    x.isReharm=!(x.base&&x.base.root===c.root&&x.base.chordId===c.chordId);x.role=CM_ROLE_MAP[((x.tpc-rpc)+12)%12]||'?';});
+  cmRenderArrangements();};
 window.cmSaveArrangement=function(){
   var inp=document.getElementById('cm-save-name');
   var name=(inp&&inp.value.trim())||('CM '+CM.key+' '+(CM.mode||'major').replace(/_/g,' ')+' #'+(CM.saved.length+1));
@@ -47245,7 +47061,7 @@ window.cmLoadArr=function(i){
   var sr=document.getElementById('cm-save-row');if(sr)sr.style.display=hasArr?'flex':'none';
 };
 window.cmDelSaved=function(i){CM.saved.splice(i,1);_cmPersistSaved();cmRenderSaved();};
-window.cmModuleOnKeyChange=function(){var hasTargets=CM.melody.some(function(n){return n.isTarget;});if(hasTargets)window.cmGenerate();};
+window.cmModuleOnKeyChange=function(){var has=CM.arrangements&&CM.arrangements.low&&CM.arrangements.low.length;if(has)window.cmGenerate();};
 window.cmTogglePlay=function(){
   if(CM.playing){
     CM.playing=false;
