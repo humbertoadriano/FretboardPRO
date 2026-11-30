@@ -3584,6 +3584,37 @@ header{
 /* «Ver todas»: se ve como los demás (36 px) pero la zona táctil llega a 44 px */
 #panel-explorer .vnav-all-btn{position:relative;white-space:nowrap;}
 #comp-gen-btn.busy{opacity:.75;cursor:progress;}
+/* Lead Voicings del Compositor: clases en lugar de estilos en línea */
+.comp-lv-card{margin-top:0;padding:12px;}
+.comp-lv-help{font-size:13px;color:var(--fg2);line-height:1.5;margin:4px 0 10px;}
+#comp-lv-panel .lv-zone-label{color:var(--fg);}
+.comp-lv-badge{font-family:'Inter',sans-serif;font-size:12px;font-weight:700;padding:1px 6px;border-radius:4px;margin-left:4px;}
+.comp-lv-badge.best{color:var(--teal);background:rgba(34,211,168,.15);border:1px solid rgba(34,211,168,.4);}
+.comp-lv-badge.inv{color:var(--violet);background:rgba(155,110,243,.18);border:1px solid rgba(155,110,243,.4);}
+#comp-lv-panel .comp-lv-svg{display:block;width:116px;height:128px;border:1.5px solid var(--ink5);border-radius:6px;background:var(--ink3);}
+#comp-lv-panel .lv-chord-slot.inv .comp-lv-svg{border-color:rgba(155,110,243,.55);}
+#comp-lv-panel .lv-chord-slot.inv .lv-chord-name{color:var(--violet);}
+#comp-lv-panel .lv-chord-name,#comp-lv-panel .lv-chord-pos,#comp-lv-panel .lv-arrow-cost{font-size:13px;}
+#comp-lv-panel .lv-arrow-cost.c0{color:var(--teal);}
+#comp-lv-panel .lv-arrow-cost.c1{color:var(--sky);}
+#comp-lv-panel .lv-arrow-cost.c2{color:var(--gold);}
+#comp-lv-panel .lv-arrow-cost.c3{color:var(--coral);}
+#comp-lv-panel .lv-zone-play{min-height:44px;}
+#comp-lv-panel .lv-zone-play.ico-btn{width:44px!important;height:44px!important;min-height:44px!important;}
+#comp-lv-panel .lv-arrow-sym,#comp-lv-panel .lv-zone-cost{font-size:13px;}
+#comp-lv-panel .lv-subtitle{font-family:'Inter',sans-serif;font-size:13px;}
+.rpe-rows{display:flex;flex-direction:column;gap:6px;padding:4px 2px;}
+.rpe-row{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;}
+.rpe-row::-webkit-scrollbar{display:none;}
+.rpe-bar-lbl{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--fg3);min-width:34px;flex-shrink:0;}
+.rpe-btn{flex:0 0 auto;min-width:44px;min-height:44px;padding:0 10px;font-family:'JetBrains Mono',monospace;font-size:13px;
+  background:var(--ink3);border:1.5px solid var(--ink5);border-radius:8px;color:var(--fg);cursor:pointer;}
+.rpe-btn.on{font-weight:700;background:rgba(74,180,247,.2);border-color:var(--sky);color:var(--sky);}
+.rpe-btn.rpe-merge{color:var(--fg3);}
+.rpe-btn.rpe-unmerge{font-weight:700;background:rgba(155,110,243,.15);border-color:var(--violet);color:var(--violet);}
+.rpe-copy-btn{min-height:44px;padding:0 12px;font-family:'Inter',sans-serif;font-size:13px;border-radius:8px;border:1.5px solid var(--ink5);background:var(--ink3);color:var(--fg2);cursor:pointer;}
+.rpe-copy-btn.reset{color:var(--rose);border-color:rgba(240,77,136,.35);}
+#panel-composer .rpe-sec-pill{min-height:44px;min-width:44px;}
 /* Compositor: estilos que estaban en línea en el marcado (display y los que la capa de diseño busca por [style*=…] siguen en línea) */
 #panel-composer .cs-00d59d{align-items:center;gap:6px;flex-wrap:wrap}
 #panel-composer .cs-0332d9{border-color:rgba(240,180,41,.4);color:var(--gold)}
@@ -16793,102 +16824,104 @@ const LV_ZONES = [
   [0,  12, 'Óptima + inversiones', 'var(--fg)',  true,  true ],
 ];
 
-// Get all playable voicings for a chord within a fret zone
-function lvGetVoicingsInZone(root, chordId, tuningKey, fretLo, fretHi, allowInv=false) {
+// Get the playable voicings for a chord within a fret zone, ranked like the Explorer
+// (voicingRankScore: method shapes first, then the easiest). A chord with a slash bass
+// (ch.bass) uses the Explorer's voicings for that bass. Cached: a song repeats chords.
+const _LV_MAX_CANDS = 24;
+const _lvZoneCache = new Map();
+function lvGetVoicingsInZone(root, chordId, tuningKey, fretLo, fretHi, allowInv=false, bass=null) {
+  const key = [root, chordId, tuningKey, fretLo, fretHi, allowInv ? 1 : 0, bass || ''].join('|');
+  const hit = _lvZoneCache.get(key); if (hit) return hit;
   const formula = ALL_CHORDS.find(c=>c.id===chordId)?.f || [0,4,7];
   const results = [];
-  const dedup = v => !results.some(r=>r.every((x,i)=>x.fret===v[i].fret&&x.mute===v[i].mute));
-
-  // Scan every fret start in zone
-  for (let pos = Math.max(0, fretLo-1); pos <= fretHi; pos++) {
-    const vs = _generateVoicingsAtPos(root, formula, tuningKey, pos===0?0:pos, allowInv);
-    vs.forEach(v => {
-      const frets = v.filter(x=>!x.mute&&x.fret>0).map(x=>x.fret);
-      if (!frets.length) { if(fretLo===0 && dedup(v)) results.push(v); return; }
-      const mn=Math.min(...frets), mx=Math.max(...frets);
-      if (fretHi===12 || (mn>=fretLo && mx<=fretHi+2)) {
-        if(dedup(v)) results.push(v);
-      }
-    });
+  const seen = new Set();
+  const sig = v => v.map(x=>x.mute?'x':x.fret).join(',');
+  const inZone = v => {
+    if (fretHi === 12) return true;
+    const frets = v.filter(x=>!x.mute&&x.fret>0).map(x=>x.fret);
+    if (!frets.length) return fretLo === 0;
+    return Math.min(...frets) >= fretLo && Math.max(...frets) <= fretHi + 2;
+  };
+  const add = v => { const k = sig(v); if (!seen.has(k) && inZone(v)) { seen.add(k); results.push(v); } };
+  if (bass && bass !== root && typeof getSlashVoicings === 'function') {
+    getSlashVoicings(root, chordId, bass, tuningKey, true).forEach(add);
+  } else {
+    for (let pos = Math.max(0, fretLo-1); pos <= fretHi; pos++)
+      _generateVoicingsAtPos(root, formula, tuningKey, pos===0?0:pos, allowInv).forEach(add);
+    if (fretLo === 0) generateVoicings(root, formula, tuningKey, 0, allowInv).forEach(add);
   }
-  // Unconstrained zone — scan wider
-  if (fretHi === 12) {
-    [0,3,5,7,9].forEach(pos => {
-      const vs = _generateVoicingsAtPos(root, formula, tuningKey, pos, allowInv);
-      vs.forEach(v => { if(dedup(v)) results.push(v); });
-    });
-    const vsOpen = generateVoicings(root, formula, tuningKey, 0, allowInv);
-    vsOpen.forEach(v => { if(dedup(v)) results.push(v); });
-  }
-  if (results.length) return results;
-  // Fallback: root-only voicings
-  return generateVoicings(root, formula, tuningKey, 0, false);
+  let out = results;
+  if (!out.length) out = generateVoicings(root, formula, tuningKey, 0, false);
+  // Explorer ranking; keep the best _LV_MAX_CANDS (always keeping method shapes)
+  const scored = out.map(v => {
+    let r = 4; try { r = voicingRankScore(v, root, chordId, tuningKey); } catch(e) {}
+    return { v, r, canon: !!(typeof canonicalVoicingInfo === 'function' && canonicalVoicingInfo(v, root, chordId, tuningKey)) };
+  }).sort((x, y) => x.r - y.r);
+  const kept = scored.filter((o, i) => i < _LV_MAX_CANDS || o.canon).slice(0, _LV_MAX_CANDS + 8);
+  kept.forEach(o => { o.v._lvRank = o.r; });
+  const list = kept.map(o => o.v);
+  if (_lvZoneCache.size > 600) _lvZoneCache.clear();
+  _lvZoneCache.set(key, list);
+  return list;
 }
 
-// DP: find chain of voicings across progression that minimizes total VL cost
-// Returns array of {voicing, cost_from_prev, cumulative_cost}
+// Real voice-leading distance in semitones between two voicings (register included):
+// each note of A goes to the nearest unused note of B; a voice that appears or
+// disappears costs 2. (scoreVLCost compared string by string and by pitch class only,
+// so a voice that changed string or octave cost 0.)
+function lvMoveCost(vA, vB, tuningKey) {
+  const t = TUNINGS[tuningKey || 'standard'];
+  const pitches = v => v.map((x, si) => x.mute ? null : t[si] + x.fret).filter(x => x != null).sort((a, b) => a - b);
+  const A = pitches(vA), B = pitches(vB), used = new Array(B.length).fill(false);
+  let total = 0;
+  for (const x of A) {
+    let bi = -1, bd = 1e9;
+    for (let i = 0; i < B.length; i++) { if (used[i]) continue; const d = Math.abs(B[i] - x); if (d < bd) { bd = d; bi = i; } }
+    if (bi >= 0) { total += bd; used[bi] = true; } else total += 2;
+  }
+  for (let i = 0; i < B.length; i++) if (!used[i]) total += 2;
+  return total;
+}
+
+// DP: find chain of voicings across progression that minimizes voice movement plus a
+// small playability term (Explorer rank), so it prefers the standard/easy shape when the
+// voice leading is about the same. Returns [{voicing, cost, cumCost, isInversion, bassNote}]
+// where cost/cumCost are the real movement in semitones.
+const _LV_RANK_WEIGHT = 0.6;
 function lvOptimizeChain(chords, tuningKey, fretLo, fretHi, allowInv=false) {
   if (!chords || !chords.length) return [];
   const N = chords.length;
-
-  // Step 1: get candidate voicings for each chord (with inversion flag)
   const candidates = chords.map(ch =>
-    lvGetVoicingsInZone(ch.root, ch.chordId, tuningKey, fretLo, fretHi, allowInv)
+    lvGetVoicingsInZone(ch.root, ch.chordId, tuningKey, fretLo, fretHi, allowInv, ch.bass || null)
   );
-
-  // Step 2: DP
-  // dp[i][j] = {minCost, prevIdx} — min cost to reach voicing j of chord i
-  const dp = candidates.map(vs => vs.map(() => ({minCost: Infinity, prevIdx: -1})));
-
-  // Init first chord: all voicings have cost 0
-  candidates[0].forEach((_, j) => { dp[0][j].minCost = 0; });
-
-  // Fill DP table
+  const rk = v => _LV_RANK_WEIGHT * (v._lvRank != null ? v._lvRank : 4);
+  const dp = candidates.map(vs => vs.map(() => ({minCost: Infinity, prevIdx: -1, move: 0})));
+  candidates[0].forEach((v, j) => { dp[0][j].minCost = rk(v); });
   for (let i = 1; i < N; i++) {
     for (let j = 0; j < candidates[i].length; j++) {
-      const vB = candidates[i][j];
+      const vB = candidates[i][j], own = rk(vB);
       for (let k = 0; k < candidates[i-1].length; k++) {
-        const vA = candidates[i-1][k];
-        const cost = scoreVLCost(vA, vB);
-        const total = dp[i-1][k].minCost + cost;
-        if (total < dp[i][j].minCost) {
-          dp[i][j].minCost = total;
-          dp[i][j].prevIdx = k;
-        }
+        if (dp[i-1][k].minCost === Infinity) continue;
+        const move = lvMoveCost(candidates[i-1][k], vB, tuningKey);
+        const total = dp[i-1][k].minCost + move + own;
+        if (total < dp[i][j].minCost) { dp[i][j].minCost = total; dp[i][j].prevIdx = k; dp[i][j].move = move; }
       }
     }
   }
-
-  // Step 3: Backtrack — find best final voicing
-  let bestFinalIdx = 0;
-  let bestFinalCost = Infinity;
-  for (let j = 0; j < candidates[N-1].length; j++) {
-    if (dp[N-1][j].minCost < bestFinalCost) {
-      bestFinalCost = dp[N-1][j].minCost;
-      bestFinalIdx = j;
-    }
-  }
-
-  // Backtrack path
+  let idx = 0, best = Infinity;
+  dp[N-1].forEach((d, j) => { if (d.minCost < best) { best = d.minCost; idx = j; } });
   const path = new Array(N);
-  let idx = bestFinalIdx;
   for (let i = N-1; i >= 0; i--) {
     const v = candidates[i][idx];
-    // Detect if this voicing is an inversion (bass note ≠ chord root)
     const bassV = v ? v.find(x=>!x.mute) : null;
     const bassNote = bassV ? (bassV.note || null) : null;
-    const chordRoot = chords[i].root;
-    const isInversion = bassNote && bassNote !== chordRoot;
-    path[i] = {
-      voicing: v,
-      cost: i > 0 ? dp[i][idx].minCost - dp[i-1][dp[i][idx].prevIdx].minCost : 0,
-      cumCost: dp[i][idx].minCost,
-      isInversion,
-      bassNote: isInversion ? bassNote : null
-    };
+    // A chord written with a slash bass is not an «inversion» of the shape: it is what was asked for
+    const isInversion = !chords[i].bass && bassNote && bassNote !== chords[i].root;
+    path[i] = { voicing: v, cost: i > 0 ? dp[i][idx].move : 0, cumCost: 0, isInversion, bassNote: isInversion ? bassNote : null };
     idx = dp[i][idx].prevIdx;
+    if (idx < 0 && i > 0) idx = 0;
   }
-
+  let cum = 0; path.forEach(p => { cum += p.cost; p.cumCost = cum; });
   return path;
 }
 
@@ -17044,7 +17077,7 @@ const JAM_MODAL_LEVELS = {
     {mode:'lydian',        name:'Lidio aumentado',     tip:'#4#5 — etéreo', steps:[0,2,4,6,8,9,11]},
   ],
   'maj9': [
-    {mode:'lydian',        name:'Lidio',         tip:'El #4 ya está en el maj9'},
+    {mode:'lydian',        name:'Lidio',         tip:'El ♯4 suma brillo al maj9'},
     {mode:'major',         name:'Jónico',        tip:'Más contenido'},
     {mode:'lydian',        name:'Lidio aumentado',     tip:'Máxima apertura', steps:[0,2,4,6,8,9,11]},
   ],
@@ -17052,7 +17085,7 @@ const JAM_MODAL_LEVELS = {
   '7': [
     {mode:'mixolydian',    name:'Mixolidio',     tip:'♭7 — el sonido dominante'},
     {mode:'mixolydian',    name:'Bebop Dom.',    tip:'Mixolidio + 7ª natural entre ♭7 y raíz', steps:[0,2,4,5,7,9,10,11]},
-    {mode:'phrygian_dominant', name:'Alterada', tip:'♭9♭13 — máxima tensión antes de resolver', steps:[0,1,4,5,7,8,10]},
+    {mode:'phrygian_dominant', name:'Frigio dominante', tip:'♭9 y ♭13 — tensión antes de resolver a menor', steps:[0,1,4,5,7,8,10]},
   ],
   '9': [
     {mode:'mixolydian',    name:'Mixolidio',     tip:'Natural sobre el dom9'},
@@ -17066,12 +17099,12 @@ const JAM_MODAL_LEVELS = {
   ],
   '7b9': [
     {mode:'phrygian_dominant', name:'Frigio dominante', tip:'♭2 sobre dominante — flamenco/jazz'},
-    {mode:'harmonic_minor', name:'Menor arm.',   tip:'Fuente del Frigio Dom.'},
+    {steps:[0,1,3,4,6,7,9,10], name:'Disminuida semitono-tono', tip:'♭9, ♯9, ♯11 y 13 — el 7♭9 del jazz'},
     {mode:'phrygian_dominant', name:'Alterada',  tip:'Todo alterado — máxima tensión', steps:[0,1,3,4,6,8,10]},
   ],
   '7alt': [
-    {mode:'phrygian_dominant', name:'Alterada',  tip:'♭9♭13 — jazz moderno', steps:[0,1,3,4,6,8,10]},
-    {mode:'melodic_minor', name:'Super Locria',  tip:'Todas las alteraciones', steps:[0,1,3,4,6,8,10]},
+    {mode:'phrygian_dominant', name:'Alterada',  tip:'♭9 ♯9 ♭5 ♯5 — todas las tensiones alteradas', steps:[0,1,3,4,6,8,10]},
+    {steps:[0,1,3,4,6,7,9,10], name:'Disminuida semitono-tono', tip:'♭9 y ♯9 con 5ª justa y 13'},
     {steps:[0,2,4,6,8,10],    name:'Tonos enteros', tip:'Simétrica: flotante, sin resolución'},
   ],
   // min / min7
@@ -17087,8 +17120,8 @@ const JAM_MODAL_LEVELS = {
   ],
   'min9': [
     {mode:'dorian',        name:'Dórico',         tip:'9na vive en el dórico'},
-    {mode:'melodic_minor', name:'Menor mel.',     tip:'9na + 6ª mayor'},
-    {mode:'phrygian',      name:'Frigio',         tip:'Tenso'},
+    {mode:'minor',         name:'Eólico',         tip:'9ª con ♭6 — más oscuro que el dórico'},
+    {steps:[0,2,3,4,5,7,9,10], name:'Dórico bebop', tip:'Dórico con la 3ª mayor de paso entre ♭3 y 4'},
   ],
   'mMaj7': [
     {mode:'harmonic_minor',name:'Menor arm.',     tip:'El sonido clásico del mMaj7'},
@@ -17099,12 +17132,12 @@ const JAM_MODAL_LEVELS = {
   'm7b5': [
     {mode:'locrian',       name:'Locrio',         tip:'Escala nativa del m7b5'},
     {mode:'minor',         name:'Locrio ♮2',      tip:'Locrio con 2ª natural — más suave', steps:[0,2,3,5,6,8,10]},
-    {mode:'harmonic_minor',name:'Menor arm.',     tip:'Contexto de dominante secundario'},
+    {steps:[0,1,3,5,6,9,10], name:'Locrio ♮6',   tip:'2º modo de la menor armónica — el ii° de una tonalidad menor'},
   ],
   'dim7': [
-    {mode:'harmonic_minor',name:'Menor arm.',     tip:'Dim7 vive en la menor armónica'},
-    {steps:[0,2,3,5,6,8,9,11], name:'Dis. Semit.', tip:'Simétrica — cada 2 semitonos'},
-    {steps:[0,1,3,4,6,7,9,10], name:'Dis. Tono',  tip:'Simétrica — alternando 1+2'},
+    {steps:[0,2,3,5,6,8,9,11], name:'Disminuida tono-semitono', tip:'Simétrica: la escala propia del dim7'},
+    {steps:[0,1,3,4,6,8,9], name:'Menor arm. (½ tono arriba)', tip:'El dim7 es el vii° de la menor armónica un semitono arriba'},
+    {steps:[0,1,3,4,6,7,9,10], name:'Disminuida semitono-tono', tip:'Simétrica: más tensa sobre el dim7'},
   ],
   // sus4 / sus2
   'sus4': [
@@ -17115,7 +17148,7 @@ const JAM_MODAL_LEVELS = {
   '7sus4': [
     {mode:'mixolydian',    name:'Mixolidio',      tip:'No toques la 3ra aún'},
     {mode:'mixolydian',    name:'Bebop Dom.',     tip:'Encaja tiempos fuertes', steps:[0,2,4,5,7,9,10,11]},
-    {mode:'melodic_minor', name:'Lidia Dom.',     tip:'#4♭7 — moderno', steps:[0,2,4,6,7,9,10]},
+    {mode:'phrygian',      name:'Frigio (sus♭9)', tip:'♭9 sobre la 4ª suspendida — sonido modal moderno'},
   ],
 };
 
@@ -17135,21 +17168,21 @@ const JAM_PENTA_LEVELS = {
   '7': [
     {steps:[0,2,4,7,9],    name:'Penta Mayor',   tip:'Segura sobre dominante'},
     {steps:[0,2,4,7,10],   name:'Penta Dom.',    tip:'Mayor con ♭7 — 5 notas'},
-    {steps:[0,3,5,6,10],   name:'Blues',         tip:'Penta menor + ♭5 — blue note'},
+    {steps:[0,3,5,6,7,10],   name:'Blues',         tip:'Penta menor + ♭5 — blue note'},
   ],
   'min':  [
     {steps:[0,3,5,7,10],   name:'Penta Menor',   tip:'La más versátil'},
     {steps:[0,3,5,7,10],   name:'Penta Menor',   tip:'Prueba desde el ♭III también'},
-    {steps:[0,3,5,6,10],   name:'Blues',         tip:'Blue note ♭5 incluida'},
+    {steps:[0,3,5,6,7,10],   name:'Blues',         tip:'Blue note ♭5 incluida'},
   ],
   'min7': [
     {steps:[0,3,5,7,10],   name:'Penta Menor',   tip:'Estándar para min7'},
     {steps:[0,2,3,7,10],   name:'Penta Dórica',  tip:'Con 6ª mayor — más color'},
-    {steps:[0,3,5,6,10],   name:'Blues',         tip:'Blue note — carácter'},
+    {steps:[0,3,5,6,7,10],   name:'Blues',         tip:'Blue note — carácter'},
   ],
   'm7b5': [
     {steps:[0,3,5,7,10],   name:'Penta Menor',   tip:'Funciona sobre m7b5'},
-    {steps:[0,3,5,6,10],   name:'Blues',         tip:'♭5 ya está en el acorde'},
+    {steps:[0,3,5,6,7,10],   name:'Blues',         tip:'♭5 ya está en el acorde'},
     {steps:[0,1,3,6,8],    name:'Penta Locria',  tip:'Las 5 notas más tensas'},
   ],
 };
@@ -17166,6 +17199,28 @@ const JAM_PENTA_LEVELS = {
 //   anuvadi:  notas de paso (resto — no se declara, son todas las demás)
 
 var JAM_RAGA_DATA = {
+  // ── Ragas para dominantes (3ª mayor con ♭7) ──────────────────────────────
+  khamaj: {
+    name:'Khamaj', time:'noche',
+    steps:[0,2,4,5,7,9,10],
+    aroha:[0,4,5,7,9,10], avaroha:[10,9,7,5,4,2,0],
+    vadi:4, samvadi:10, vivadi:[],
+    tip:'El mixolidio indio: 3ª mayor y ♭7. Natural sobre cualquier dominante.'
+  },
+  charukeshi: {
+    name:'Charukeshi', time:'noche',
+    steps:[0,2,4,5,7,8,10],
+    aroha:[0,2,4,5,7,8,10], avaroha:[10,8,7,5,4,2,0],
+    vadi:7, samvadi:0, vivadi:[],
+    tip:'Mixolidio con ♭6: dominante melancólico, ideal antes de resolver a menor.'
+  },
+  jog: {
+    name:'Jog', time:'noche',
+    steps:[0,3,4,5,7,10],
+    aroha:[0,4,5,7,10], avaroha:[10,7,5,3,0],
+    vadi:0, samvadi:7, vivadi:[],
+    tip:'3ª mayor al subir y ♭3 al bajar: el color «blue» de la música india.'
+  },
   // ── Ragas de mañana ──────────────────────────────────────────────────────
   bhairav: {
     name:'Bhairav', time:'mañana',
@@ -17256,14 +17311,14 @@ const JAM_RAGA_LEVELS = {
     {raga:'bhairav',       name:'Bhairav',        tip:'Contraste fuerte — fusión cinema'},
   ],
   '7': [
-    {raga:'bhairavi',      name:'Bhairavi',       tip:'Frigio Dom. indio — muy intenso'},
-    {raga:'bhairav',       name:'Bhairav',        tip:'♭2 sobre dominante — colorido'},
-    {raga:'marwa',         name:'Marwa',          tip:'Sin 5ª ni 4ª — el más exótico'},
+    {raga:'khamaj',        name:'Khamaj',         tip:'Mixolidio indio — todas sus notas caben en el dominante'},
+    {raga:'charukeshi',    name:'Charukeshi',     tip:'♭6 sobre el dominante — melancólico'},
+    {raga:'jog',           name:'Jog',            tip:'♭3 como nota «blue» sobre la 3ª mayor'},
   ],
   '9': [
-    {raga:'kafi',          name:'Kafi',           tip:'Dórico indio — fluido sobre dom9'},
-    {raga:'bhairavi',      name:'Bhairavi',       tip:'♭9 natural en Bhairavi'},
-    {raga:'darbari',       name:'Darbari',        tip:'Majestuoso — ♭6 da tensión extra'},
+    {raga:'khamaj',        name:'Khamaj',         tip:'Mixolidio indio — la 9ª natural incluida'},
+    {raga:'charukeshi',    name:'Charukeshi',     tip:'9ª natural con ♭6 — más oscuro'},
+    {raga:'jog',           name:'Jog',            tip:'Sin 9ª: ♭3 «blue» contra la 3ª — tenso'},
   ],
   'min': [
     {raga:'bhairavi',      name:'Bhairavi',       tip:'El raga menor más universal'},
@@ -17276,14 +17331,14 @@ const JAM_RAGA_LEVELS = {
     {raga:'darbari',       name:'Darbari',        tip:'Majestuoso — ♭3+♭6+♭7'},
   ],
   'min9': [
-    {raga:'shivranjani',   name:'Shivranjani',    tip:'Pentatónico cercano al blues — fusión'},
-    {raga:'kafi',          name:'Kafi',           tip:'9ª natural en Kafi dórico'},
-    {raga:'bageshri',      name:'Bageshri',       tip:'Salta al 3er grado — carácter'},
+    {raga:'kafi',          name:'Kafi',           tip:'Dórico indio — 9ª y ♭7 naturales'},
+    {raga:'bageshri',      name:'Bageshri',       tip:'9ª con ♭6 — melancólico'},
+    {raga:'shivranjani',   name:'Shivranjani',    tip:'Pentatónico con 6ª mayor en lugar de ♭7 — fusión'},
   ],
   'm7b5': [
-    {raga:'bhairavi',      name:'Bhairavi',       tip:'♭5 cae en Bhairavi naturalmente'},
-    {raga:'marwa',         name:'Marwa',          tip:'Sin 5ª — encaja perfectamente'},
-    {raga:'darbari',       name:'Darbari',        tip:'Máxima tensión sobre m7b5'},
+    {raga:'bhairavi',      name:'Bhairavi',       tip:'Tiene 5ª justa: evítala, el acorde lleva ♭5'},
+    {raga:'darbari',       name:'Darbari',        tip:'Tiene 5ª justa: apóyate en ♭3, ♭6 y ♭7'},
+    {raga:'marwa',         name:'Marwa',          tip:'Solo color: su ♯4 es la ♭5 del acorde, pero no tiene ♭3 ni ♭7'},
   ],
 };
 
@@ -21711,7 +21766,12 @@ function _qToChordId(quality){
     '6sus2':'6sus2','6sus4':'6sus4','5add9':'5add9',
     'basic':'maj',
   };
-  return _map[quality] || quality;
+  const id=_map[quality] || quality;
+  // An id the Explorer doesn't have (minMaj7, minMaj9…) → the Explorer chord with the same notes
+  if(typeof ALL_CHORDS!=='undefined' && !ALL_CHORDS.some(c=>c.id===id) && typeof _cExplorerChordId==='function'){
+    const alt=_cExplorerChordId(quality); if(alt) return alt;
+  }
+  return id;
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -29223,6 +29283,14 @@ function _cSpellChordTone(ch, midi){
   return L + (acc === 2 ? '𝄪' : acc === 1 ? '♯' : acc === -1 ? '♭' : acc === -2 ? '𝄫' : '');
 }
 
+// Text for exports: app version, Spanish mode names and ♭/♯ in chord and key names
+const _C_APP_VERSION = (String(document.title).match(/v\d+/) || ['v211'])[0];
+const _C_MODE_ES = {major:'mayor',minor:'menor',dorian:'dórico',phrygian:'frigio',lydian:'lidio',mixolydian:'mixolidio',
+  locrian:'locrio',harmonic_minor:'menor armónica',melodic_minor:'menor melódica',phrygian_dominant:'frigio dominante',
+  bhairav:'bhairav',bhairavi:'bhairavi'};
+function _cModeEs(m){ return _C_MODE_ES[m] || String(m||'').replace(/_/g,' '); }
+function _cAcc(t){ return String(t).replace(/([A-G])b/g,'$1♭').replace(/([A-G])#/g,'$1♯'); }
+
 // ── wrapper de voicings: ISVL en junturas ─────────────────────────────────
 function cApplyVoicings(chords, genre){
   const v=_cApplyVoicingsCoreV209(chords, genre);
@@ -34551,17 +34619,20 @@ function compRenderLV(){
     const chordId=_qToChordId(ch.quality);
     const genCh=ALL_CHORDS.find(c=>c.id===chordId)||ALL_CHORDS.find(c=>c.id==='maj');
     const rootStr=NOTE_SHARP[((ch.root%12)+12)%12];
-    return{root:rootStr,chordId:genCh.id,chord:genCh,display:ch.display,beats:ch.beats||_getCompTs()};
+    const bassPc=(ch.bass!=null&&typeof ch.bass==='number')?((ch.bass%12)+12)%12:null;
+    const bass=(bassPc!=null&&bassPc!==((ch.root%12)+12)%12)?NOTE_SHARP[bassPc]:null;
+    return{root:rootStr,chordId:genCh.id,chord:genCh,display:ch.display,beats:ch.beats||_getCompTs(),bass};
   });
 
   // Reuse Generator LV render — temporarily store chords for lvOpenInExplorer
   panel._compChords=chords;
 
-  let html=`<div class="lv-section card" style="margin-top:0;padding:12px;">
+  let html=`<div class="lv-section card comp-lv-card">
     <div class="lv-header">
       <span class="lv-title">Lead Voicings</span>
-      <span class="lv-subtitle">VOICE LEADING ÓPTIMO POR ZONA</span>
-    </div>`;
+      <span class="lv-subtitle">Conducción de voces por zona del mástil</span>
+    </div>
+    <p class="comp-lv-help">Cada zona elige las digitaciones que menos mueven las voces, prefiriendo formas de método y fáciles. «st» = semitonos que se mueven en total. Toca dos veces un acorde para abrirlo en el Explorador.</p>`;
 
   const zoneResults=LV_ZONES.map(([lo,hi,label,color,allowInv,isOptimal],zi)=>{
     let chain=[],totalCost=999,invCount=0;
@@ -34578,36 +34649,31 @@ function compRenderLV(){
   const ordered=[...regular,optimal,optInv].filter(Boolean);
   const bestCost=Math.min(...ordered.map(z=>z.totalCost));
 
-  ordered.forEach(({label,color,allowInv,chain,totalCost,invCount,zi})=>{
+  ordered.forEach(({label,allowInv,chain,totalCost,invCount,zi})=>{
     const isBest=totalCost===bestCost;
-    const costLabel=totalCost===0?'0st total':`${totalCost}st total`;
-    const invLabel=allowInv&&invCount>0?`<span style="font-family:'JetBrains Mono',monospace;font-size:7px;color:var(--rose);margin-left:4px;">${invCount} inv</span>`:'';
-    const bestBadge=isBest?`<span style="font-family:'JetBrains Mono',monospace;font-size:7px;font-weight:700;color:var(--teal);background:rgba(34,211,168,.15);border:1px solid rgba(34,211,168,.4);padding:1px 5px;border-radius:3px;margin-left:4px;">★ best</span>`:'';
     html+=`<div class="lv-zone" id="clv-zone-${zi}">
       <div class="lv-zone-header">
-        <span class="lv-zone-label" style="color:${color};">${label}</span>
-        ${invLabel}${bestBadge}
-        <span class="lv-zone-cost">${costLabel}</span>
-        <button class="lv-zone-play" id="clv-play-${zi}" onclick="compLVPlayZone(${zi})" title="Reproducir">▶ Reproducir</button>
+        <span class="lv-zone-label">${label}</span>
+        ${allowInv&&invCount>0?`<span class="comp-lv-badge inv">${invCount} inv</span>`:''}
+        ${isBest?`<span class="comp-lv-badge best">★ mejor</span>`:''}
+        <span class="lv-zone-cost">${totalCost} st</span>
+        <button type="button" class="lv-zone-play" id="clv-play-${zi}" data-cfn="compLVPlayZone" data-cargs="[${zi}]" title="Reproducir">▶ Reproducir</button>
       </div>
       <div class="lv-chain" id="clv-chain-${zi}">`;
     chain.forEach((step,ci)=>{
       const ch=chords[ci];
       const frets=step.voicing?step.voicing.filter(x=>!x.mute&&x.fret>0).map(x=>x.fret):[];
       const minF=frets.length?Math.min(...frets):0;
-      const pos=minF>0?`T${minF}`:'Open';
-      const invBadge=step.isInversion?`<div style="font-family:'JetBrains Mono',monospace;font-size:6px;font-weight:700;color:var(--violet);background:rgba(155,110,243,.18);border:1px solid rgba(155,110,243,.4);border-radius:3px;padding:0px 4px;margin-top:1px;">/${step.bassNote}</div>`:'';
-      html+=`<div class="lv-chord-slot" id="clv-slot-${zi}-${ci}" onclick="compLVSlotTap(${zi},${ci})" title="Tap 2× → Explorer">
-        <svg width="58" height="64" id="clv-svg-${zi}-${ci}" style="border:1.5px solid ${step.isInversion?'rgba(155,110,243,.55)':color+'44'};border-radius:5px;background:var(--ink3);display:block;"></svg>
-        <div class="lv-chord-name" style="${step.isInversion?'color:var(--violet);':''}">${ch.display}</div>
+      const pos=minF>0?`T${minF}`:'Abierta';
+      html+=`<div class="lv-chord-slot${step.isInversion?' inv':''}" id="clv-slot-${zi}-${ci}" data-cfn="compLVSlotTap" data-cargs="[${zi},${ci}]" title="Doble toque: abrir en el Explorador">
+        <svg class="comp-lv-svg" width="58" height="64" id="clv-svg-${zi}-${ci}"></svg>
+        <div class="lv-chord-name">${ch.display}</div>
         <div class="lv-chord-pos">${pos}</div>
-        ${invBadge}
-        <div style="font-family:'JetBrains Mono',monospace;font-size:6px;color:var(--fg3);opacity:.4;margin-top:1px;">2× exp</div>
+        ${step.isInversion?`<div class="comp-lv-badge inv">/${step.bassNote}</div>`:''}
       </div>`;
       if(ci<chain.length-1){
-        const stepCost=chain[ci+1].cost;
-        const costCol=stepCost===0?'var(--teal)':stepCost<=2?'var(--sky)':stepCost<=4?'var(--gold)':'var(--coral)';
-        html+=`<div class="lv-arrow"><span class="lv-arrow-sym">→</span><span class="lv-arrow-cost" style="color:${costCol};">${stepCost}st</span></div>`;
+        const c=chain[ci+1].cost, cls=c<=2?'c0':c<=5?'c1':c<=9?'c2':'c3';
+        html+=`<div class="lv-arrow"><span class="lv-arrow-sym">→</span><span class="lv-arrow-cost ${cls}">${c} st</span></div>`;
       }
     });
     html+=`</div></div>`;
@@ -34771,7 +34837,9 @@ window.compToggleSectionLV=function(secId,globalOffset,secLen){
     const chordId=_qToChordId(ch.quality);
     const genCh=ALL_CHORDS.find(c=>c.id===chordId)||ALL_CHORDS.find(c=>c.id==='maj');
     const rootStr=NOTE_SHARP[((ch.root%12)+12)%12];
-    return{root:rootStr,chordId:genCh.id,chord:genCh,display:ch.display,beats:ch.beats||_getCompTs()};
+    const bassPc=(ch.bass!=null&&typeof ch.bass==='number')?((ch.bass%12)+12)%12:null;
+    const bass=(bassPc!=null&&bassPc!==((ch.root%12)+12)%12)?NOTE_SHARP[bassPc]:null;
+    return{root:rootStr,chordId:genCh.id,chord:genCh,display:ch.display,beats:ch.beats||_getCompTs(),bass};
   });
 
   // Build zones
@@ -38155,7 +38223,7 @@ window.compExportMIDI = function(){
 
   const bytes = new Uint8Array([...header, ...track]);
   const blob  = new Blob([bytes], { type: 'audio/midi' });
-  const fname = `${prog.key}_${prog.mode}_${prog.genre}_v209.mid`;
+  const fname = `${prog.key}_${prog.mode}_${prog.genre}_${_C_APP_VERSION}.mid`;
   _compDownload(blob, fname);
   if(typeof showToast === 'function') showToast('MIDI exportado con voicings reales');
 };
@@ -38183,13 +38251,13 @@ window.compCopyText = function(){
   const ts    = (tsEl && tsEl.value) || '4';
   const tsMap = {'2':'2/4','3':'3/4','4':'4/4','5':'5/4','6':'6/8','7':'7/8','10':'10/8','12':'12/8','16':'16/4'};
   const genre = (C_GENRES[prog.genre] && C_GENRES[prog.genre].label) || prog.genre;
-  const mode  = String(prog.mode||'').replace(/_/g,' ');
+  const mode  = _cModeEs(prog.mode);
 
   const secs = prog.formPlan.sections.filter(s => s.chords && s.chords.length);
   const wid  = secs.reduce((a,s)=>Math.max(a, String(s.label||s.id||'').length), 0);
 
   const lines = [];
-  lines.push(prog.key + ' ' + mode + ' \u2014 ' + genre);
+  lines.push(_cAcc(prog.key) + ' ' + mode + ' \u2014 ' + genre);
   lines.push(bpm + ' BPM \u00b7 ' + (tsMap[ts]||ts+'/4') + ' \u00b7 ' + prog.totalBars + ' compases');
   lines.push('');
 
@@ -38197,10 +38265,10 @@ window.compCopyText = function(){
   for(const sec of secs){
     const label = String(sec.label || sec.id || '');
     // Marcar el cambio de tonalidad solo cuando ocurre
-    const secKey = sec.key + ' ' + String(sec.mode||'').replace(/_/g,' ');
+    const secKey = _cAcc(sec.key) + ' ' + _cModeEs(sec.mode);
     if(prevKey !== null && secKey !== prevKey) lines.push('   [' + secKey + ']');
     prevKey = secKey;
-    const names = sec.chords.map(c => c.display).join('  ');
+    const names = sec.chords.map(c => _cAcc(c.display)).join('  ');
     lines.push(label.padEnd(wid+2) + names);
   }
 
@@ -38245,8 +38313,8 @@ window.compExportChordPro = function(){
   const lines = [];
 
   // ── Metadata ──
-  lines.push(`{title: ${prog.key} ${prog.mode.replace(/_/g,' ')} — ${genre}}`);
-  lines.push(`{subtitle: Generado con Fretboard Pro v179}`);
+  lines.push(`{title: ${_cAcc(prog.key)} ${_cModeEs(prog.mode)} — ${genre}}`);
+  lines.push(`{subtitle: Generado con Fretboard Pro ${_C_APP_VERSION}}`);
   lines.push(`{artist: }`);
   lines.push(`{key: ${prog.key}}`);
   lines.push(`{tempo: ${bpm}}`);
@@ -38372,7 +38440,7 @@ window.compExportChordPro = function(){
 
   const text = lines.join('\n');
   const blob = new Blob([text], { type: 'text/plain' });
-  _compDownload(blob, `${prog.key}_${prog.mode}_${prog.genre}_v179.chopro`);
+  _compDownload(blob, `${prog.key}_${prog.mode}_${prog.genre}_${_C_APP_VERSION}.chopro`);
   if(typeof showToast === 'function') showToast('ChordPro + guía de estudio exportados');
 };
 
@@ -38943,7 +39011,7 @@ window.compExportPDF = function(){
   const titleInp = document.getElementById('pdf-title-inp');
   if(titleInp && !titleInp.value){
     const genLabel = (typeof C_GENRES!=='undefined'&&C_GENRES[prog.genre]) ? C_GENRES[prog.genre].label : prog.genre;
-    titleInp.value = `${prog.key} ${prog.mode.replace(/_/g,' ')} — ${genLabel}`;
+    titleInp.value = `${_cAcc(prog.key)} ${_cModeEs(prog.mode)} — ${genLabel}`;
   }
   const overlay = document.getElementById('pdf-modal-overlay');
   overlay.style.display = 'flex';
@@ -40952,17 +41020,15 @@ window.compRPEBuild = function() {
       var hp  = !!(COMP_RPE.planBySectionId[s.id] && COMP_RPE.planBySectionId[s.id].length);
       if (isA && COMP_RPE.plan && COMP_RPE.plan.length) hp = true;
       var cls = 'rpe-sec-pill' + (isA ? ' rpe-sec-active' : '') + (hp ? ' rpe-sec-has-plan' : '');
-      ph += '<button class="' + cls + '" onclick="compRPESelectSection(\'' + s.id + '\')">' + s.label + '</button>';
+      ph += '<button type="button" class="' + cls + '" data-cfn="compRPESelectSection" data-cargs=\'' + JSON.stringify([s.id]) + '\'>' + s.label + '</button>';
     });
     secPills.innerHTML = ph;
     if (copyRow) {
       if (COMP_RPE.plan && COMP_RPE.plan.length) {
-        var cb = 'font-family:\'JetBrains Mono\',monospace;font-size:8px;padding:3px 9px;border-radius:6px;border:1.5px solid var(--ink5);background:var(--ink3);color:var(--fg3);cursor:pointer;';
-        var rb = cb.replace('var(--fg3)','var(--rose)').replace('var(--ink5)','rgba(240,77,136,.35)');
         copyRow.innerHTML =
-          '<button onclick="compRPECopyToAll()" style="' + cb + '">⎘ A todas</button>'
-          + '<button onclick="compRPECopyToSimilar()" style="' + cb + '">⎘ A similares</button>'
-          + '<button onclick="compRPEResetSection()" style="' + rb + '">↺ Esta secc.</button>';
+          '<button type="button" class="rpe-copy-btn" data-cfn="compRPECopyToAll">⎘ A todas</button>'
+          + '<button type="button" class="rpe-copy-btn" data-cfn="compRPECopyToSimilar">⎘ A similares</button>'
+          + '<button type="button" class="rpe-copy-btn reset" data-cfn="compRPEResetSection">↺ Esta sección</button>';
       } else { copyRow.innerHTML = ''; }
     }
     if (secLabel) {
@@ -40981,44 +41047,24 @@ window.compRPEBuild = function() {
   // ── Render: tabla compás × partición ─────────────────────────
   // Una fila por compás. Sin dropdown — todo visible directamente.
   // Compás N: [etiqueta]  [4]  [2+2]  [3+1]  [1+3]  [+ unir]
-  var monoFont = 'font-family:\'JetBrains Mono\',monospace;';
-  var html = '<div style="display:flex;flex-direction:column;gap:5px;padding:4px 2px;">';
+  // One row per bar: [label] [4] [2+2] [3+1] [1+3] [+ unir] — classes + delegated data-cfn
+  var html = '<div class="rpe-rows">';
   for (var b = 0; b < bars; b++) {
     var sp = COMP_RPE.plan[b];
     if (sp === null) continue;
     var span   = _rpeMergeSpanAt(b);
     var merged = span > 1;
     var barLbl = merged ? 'C' + (b+1) + '\u2013' + (b+span) : 'C' + (b+1);
-
-    html += '<div style="display:flex;align-items:center;gap:4px;flex-wrap:nowrap;">';
-    // Etiqueta del compás
-    html += '<span style="' + monoFont + 'font-size:9px;color:var(--fg3);min-width:28px;flex-shrink:0;">' + barLbl + '</span>';
-
+    html += '<div class="rpe-row"><span class="rpe-bar-lbl">' + barLbl + '</span>';
     if (merged) {
-      // Compás unido: solo botón separar
-      html += '<button onclick="compRPEUnmerge(' + b + ')" style="'
-        + monoFont + 'font-size:9px;padding:3px 8px;'
-        + 'background:rgba(155,110,243,.15);border:1.5px solid var(--violet);'
-        + 'border-radius:6px;color:var(--violet);cursor:pointer;font-weight:700;">&#x2715; Separar</button>';
+      html += '<button type="button" class="rpe-btn rpe-unmerge" data-cfn="compRPEUnmerge" data-cargs="[' + b + ']">&#x2715; Separar</button>';
     } else {
-      // Botones de partición
       splits.forEach(function(s, si) {
         var active = JSON.stringify(s) === JSON.stringify(sp);
-        html += '<button onclick="compRPESetBar(' + b + ',' + si + ')" style="'
-          + monoFont + 'font-size:10px;padding:3px 8px;'
-          + 'font-weight:' + (active ? '700' : '400') + ';'
-          + 'background:' + (active ? 'rgba(74,180,247,.2)' : 'var(--ink3)') + ';'
-          + 'border:1.5px solid ' + (active ? 'var(--sky)' : 'var(--ink5)') + ';'
-          + 'border-radius:6px;color:' + (active ? 'var(--sky)' : 'var(--fg)') + ';cursor:pointer;">'
-          + fmt(s) + '</button>';
+        html += '<button type="button" class="rpe-btn' + (active ? ' on' : '') + '" aria-pressed="' + active + '" data-cfn="compRPESetBar" data-cargs="[' + b + ',' + si + ']">' + fmt(s) + '</button>';
       });
-      // Botón unir con siguiente
-      if ((b + span) < bars) {
-        html += '<button onclick="compRPEMerge(' + b + ')" style="'
-          + monoFont + 'font-size:9px;padding:3px 7px;margin-left:2px;'
-          + 'background:var(--ink3);border:1.5px solid var(--ink5);border-radius:6px;'
-          + 'color:var(--fg3);cursor:pointer;">+ unir</button>';
-      }
+      if ((b + span) < bars)
+        html += '<button type="button" class="rpe-btn rpe-merge" data-cfn="compRPEMerge" data-cargs="[' + b + ']">+ unir</button>';
     }
     html += '</div>';
   }
