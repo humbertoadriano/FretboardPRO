@@ -5307,10 +5307,10 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
         <summary>Cómo funciona</summary>
         <ol>
           <li>Elige el archivo de audio de la canción que tengas en este dispositivo (MP3, M4A, WAV…).</li>
-          <li>Toca <b>Sacar acordes</b>. El análisis corre aquí mismo, sin subir nada a internet: tarda alrededor de un minuto por canción en computadora y algo más en teléfono. La primera vez descarga los modelos (3.7 MB).</li>
+          <li>Toca <b>Sacar acordes</b>. El análisis corre aquí mismo, sin subir nada a internet: tarda alrededor de un minuto por canción en computadora y algo más en teléfono. La primera vez descarga los modelos (5.6 MB).</li>
           <li>La canción queda en <b>Tus canciones</b>: la próxima vez se abre al instante.</li>
         </ol>
-        <p>Medido en GuitarSet (180 grabaciones de guitarra real que los modelos nunca oyeron): reconoce el <b>96 %</b> de los acordes (mayor o menor). Cada acorde trae su confianza: <b>seguro</b> acierta 97 % de las veces, <b>probable</b> 83 % y <b>dudoso</b> 53 %. Con banda completa puede bajar: en un corpus académico de jazz y pop (12 grabaciones), la versión anterior marcaba 92, 76 y 41 %. Si pegas la cifra de la canción, el acierto sube (85 % en ese corpus). Mantén pulsado un compás para corregir un acorde.</p>
+        <p>Medido con grabaciones que los modelos nunca oyeron. Con guitarra sola (GuitarSet, 180 grabaciones) reconoce el <b>96 %</b> de los acordes (mayor o menor); con banda completa (RWC, 100 canciones pop de estudio) el <b>87 %</b>. Cada acorde trae su confianza: <b>seguro</b> acierta 97 % con guitarra y 95 % con banda, <b>probable</b> 83 y 78 %, <b>dudoso</b> 53 y 54 %. Distingue acordes que cambian una sola nota (Bm, BmMaj7, Bm7, Bm6; C, Caug, C6, C7) y nombra los clichés de bajo (Am, Am/G#, Am/G, Am/F#), aunque ahí acierta menos: alrededor de 7 de cada 10. Si pegas la cifra de la canción, el acierto sube. Mantén pulsado un compás para corregir un acorde.</p>
       </details>
     </div>
 
@@ -50406,7 +50406,7 @@ window.fmDeleteSection = fmDeleteSection;
 (function (G) {
   'use strict';
   const CL = G.CL = G.CL || {};
-  const VERSION = '0.7.0-web';
+  const VERSION = '0.8.0-web';
 
   // ---------------------------------------------------------------- theory (mirrors analyzer.py)
   const PC_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -50558,12 +50558,16 @@ window.fmDeleteSection = fmDeleteSection;
   const QBIAS = new Float64Array(170);
   for (let i = 0; i < 168; i++) { const q = BTC_QUALS[i % 14]; if (q === 'dim' || q === 'dim7' || q === 'hdim7') QBIAS[i] = 1.5; if (q === 'maj6' || q === 'min6') QBIAS[i] = 1.5; }
   const VIT = { change_down: 1.2, change_mid: 1.6, change_off: 2.2, kp: 0.6 };
+  // same: change cost to another quality of the same root, as a fraction (Bm -> BmM7 -> Bm7 -> Bm6); qx: extra log-bias
+  // per quality; cliche: bass-strength ratio for line-cliché naming; full/bLo/bHi: parameters blended in for a full band
+  // (share of CQT energy below C#2 from bLo to bHi). 0.8 values: 2-fold cross-validation on RWC Popular Music (full band),
+  // checked on GuitarSet comp and a synthetic one-note-change set.
   // v0.7 assembly parameters. wcnn: CNN weight in the geometric fusion; temp: fusion temperature; qdim/q6: log-bias for
   // diminished / sixth chords (kept from the JAAH+MARL calibration); grid: decoding step (s); cd/cm/co: change cost on
   // downbeat / beat 3 / other beats; cs: change cost between beats; kp: key-prior strength; nPen/nGate: no-chord penalty
   // where the audio is loud; relabel: each segment takes its best mean class. Tuned by 2-fold cross-validation on
   // GuitarSet comp (players 00-02 / 03-05, both folds chose the same values within one grid step).
-  CL.P0 = {"wcnn": 0.4, "temp": 1, "qdim": 1.5, "q6": 1.5, "grid": 0.1, "cd": 1.2, "cm": 1.8, "co": 7, "cs": 9, "kp": 0.6, "nPen": 6, "nGate": 4, "relabel": 1, "m4": 1};
+  CL.P0 = {"wcnn": 0.4, "temp": 1, "qdim": 1.5, "q6": 1.5, "grid": 0.1, "cd": 1.2, "cm": 1.8, "co": 7, "cs": 9, "kp": 0.6, "nPen": 6, "nGate": 4, "relabel": 1, "m4": 1, "same": 0.15, "qx": {"minmaj7": 2, "aug": 2}, "cliche": 1, "bLo": 0.1, "bHi": 0.19, "full": {"wcnn": 0.85, "qdim": 0.5, "q6": 0.75}};
   function keyPrior(tonic, mode, kp) {
     const sc = new Set((mode === 'major' ? MAJOR_SCALE : MINOR_UNION).map(s => (tonic + s) % 12)), pri = new Float64Array(170);
     for (let i = 0; i < 168; i++) { const [r, q] = idx2chord(i); let out = 0; for (const p of pcs(r, q)) if (!sc.has(p)) out++; pri[i] = -0.6 * out * kp; }
@@ -50571,16 +50575,27 @@ window.fmDeleteSection = fmDeleteSection;
     return pri;
   }
   CL.keyPrior = keyPrior;
+  CL.bandShare = function (mag, nFr) {
+    let lo = 0, all = 0;
+    for (let f = 0; f < nFr; f++) for (let k = 0; k < 144; k++) { const v = mag[f * 144 + k]; all += v; if (k < 26) lo += v; }
+    return all > 0 ? lo / all : 0;
+  };
   CL.viterbi = function (bp, K, pos, meter, prior, v) {
     v = v || VIT;
-    const B = bp.length / K, D = new Float64Array(K), D2 = new Float64Array(K), back = new Int32Array(B * K), em = new Float64Array(K);
+    const B = bp.length / K, D = new Float64Array(K), D2 = new Float64Array(K), RB = new Int32Array(12), back = new Int32Array(B * K), em = new Float64Array(K);
     const emis = t => { for (let k = 0; k < K; k++) em[k] = Math.log(bp[t * K + k] + 1e-8) + prior[k]; };
     emis(0); D.set(em);
     for (let t = 1; t < B; t++) {
       const p = pos[t], c = p === 1 ? v.change_down : p === 0 ? (v.change_sub != null ? v.change_sub : v.change_off) : (meter === 4 && p === 3 ? v.change_mid : v.change_off);
       let bpv = 0; for (let k = 1; k < K; k++) if (D[k] > D[bpv]) bpv = k;
       const chg = D[bpv] - c; emis(t);
-      for (let k = 0; k < K; k++) { const st = D[k]; if (st >= chg) { D2[k] = st + em[k]; back[t * K + k] = k; } else { D2[k] = chg + em[k]; back[t * K + k] = bpv; } }
+      // same root, other quality (Bm -> BmM7 -> Bm7 -> Bm6, C -> Csus4): a fraction v.same of the change cost
+      if (v.same != null && v.same < 1) for (let r = 0; r < 12; r++) { let b = r * 14; for (let k = r * 14 + 1; k < r * 14 + 14; k++) if (D[k] > D[b]) b = k; RB[r] = b; }
+      for (let k = 0; k < K; k++) {
+        const st = D[k]; let best = chg, from = bpv;
+        if (v.same != null && v.same < 1 && k < 168) { const b = RB[Math.floor(k / 14)]; if (b !== k && D[b] - c * v.same > best) { best = D[b] - c * v.same; from = b; } }
+        if (st >= best) { D2[k] = st + em[k]; back[t * K + k] = k; } else { D2[k] = best + em[k]; back[t * K + k] = from; }
+      }
       D.set(D2);
     }
     const path = new Int32Array(B); let e = 0; for (let k = 1; k < K; k++) if (D[k] > D[e]) e = k; path[B - 1] = e;
@@ -50698,6 +50713,32 @@ window.fmDeleteSection = fmDeleteSection;
     }
     return segs;
   }
+  // line cliché naming: Bm, Bm/A#, Bm/A, Bm/G# instead of Bm, A#aug, D6/A, G#m7b5 (same notes). Only for a chain of >= 2
+  // chords right after a major/minor triad whose bass walks down by steps from that triad's root, each chord being the
+  // triad with the root replaced by the bass note or with the bass note added. ratio: bass note vs the triad root strength.
+  function clicheNames(segs, mag, nFr, fps, flats, ratio) {
+    const bassOf = s => { const v = bassChroma(mag, nFr, fps, [s.start], s.end)[0]; let b = 0; for (let k = 1; k < 12; k++) if (v[k] > v[b]) b = k; return [b, v]; };
+    for (let i = 0; i + 2 < segs.length; i++) {
+      const n = segs[i]; if (n.root == null || (n.quality !== 'maj' && n.quality !== 'min')) continue;
+      const T = pcs(n.root, n.quality), chain = []; let prev = n.root;
+      for (let j = i + 1; j < segs.length; j++) {
+        const s = segs[j]; if (s.root == null) break;
+        const S = pcs(s.root, s.quality), extra = [...S].filter(p => !T.has(p)), miss = [...T].filter(p => !S.has(p));
+        if (extra.length !== 1) break;
+        const x = extra[0], step = ((prev - x) % 12 + 12) % 12;
+        if (step !== 1 && step !== 2) break;
+        if (!(miss.length === 1 && miss[0] === n.root) && !(miss.length === 0 && s.root !== n.root)) break;
+        const [b, v] = bassOf(s); if (b !== x || v[x] < ratio * v[n.root]) break;
+        chain.push([s, x]); prev = x;
+      }
+      if (chain.length < 2) continue;
+      for (const [s, x] of chain) {
+        const sl = '/' + spell(x, flats);
+        Object.assign(s, { root: n.root, quality: n.quality, bass: x, label: label(n.root, n.quality, flats) + sl, seventh: label(n.root, n.quality, flats, 'seventh') + sl, triad: label(n.root, n.quality, flats, 'triad'), cliche: true });
+      }
+      i += chain.length;
+    }
+  }
   function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return (typeof btoa !== 'undefined' ? btoa(s) : Buffer.from(s, 'binary').toString('base64')); }
   function exportPost(bp, B) {
     const q = new Uint8Array(B * 48), nc = new Uint8Array(B);
@@ -50744,7 +50785,7 @@ window.fmDeleteSection = fmDeleteSection;
   }
   function fuseRows(bpB, pcB, P, loud) {
     const K = 170, n = bpB.length / K, f = new Float32Array(n * K), lg = new Float64Array(K), QB = new Float64Array(K);
-    for (let i = 0; i < 168; i++) { const q = BTC_QUALS[i % 14]; if (q === 'dim' || q === 'dim7' || q === 'hdim7') QB[i] = P.qdim; if (q === 'maj6' || q === 'min6') QB[i] = P.q6; }
+    for (let i = 0; i < 168; i++) { const q = BTC_QUALS[i % 14]; if (q === 'dim' || q === 'dim7' || q === 'hdim7') QB[i] = P.qdim; if (q === 'maj6' || q === 'min6') QB[i] = P.q6; if (P.qx && P.qx[q] != null) QB[i] += P.qx[q]; }
     for (let t = 0; t < n; t++) {
       let mx = -Infinity;
       for (let k = 0; k < K; k++) {
@@ -50780,11 +50821,15 @@ window.fmDeleteSection = fmDeleteSection;
   CL.assemble = function (r, inp) {
     const { probs, mag, nFr, tuning, dur } = r, fps = 108 / 10, K = 170;
     const P = Object.assign({}, CL.P0, inp.P || {});
+    // full band vs solo instrument: share of CQT energy below C#2 (bass guitar / kick; a guitar's low E is 82 Hz).
+    // GuitarSet solo guitar <= 0.09, RWC pop band >= 0.19. Numeric parameters in P.full are blended in by that share.
+    const band = CL.bandShare(mag, nFr), gate = P.full ? Math.min(1, Math.max(0, (band - P.bLo) / (P.bHi - P.bLo))) : 0;
+    if (gate > 0) for (const k in P.full) P[k] = P[k] + gate * (P.full[k] - P[k]);
     const met = CL.chooseMeter(r.cands, probs, fps, dur, P.m4);
     if (met.beats.length < 2) throw new Error('No encontré el pulso de la canción.');
     const key = CL.keyFromProbs(probs, 170), flats = useFlats(key.tonic, key.mode);
     const B = met.beats.length, cnnF = r.cnn ? CL.cnn170(r.cnn, r.cnnT) : null;
-    const prior = keyPrior(key.tonic, key.mode, P.kp), vit = { change_down: P.cd, change_mid: P.cm, change_off: P.co, change_sub: P.cs };
+    const prior = keyPrior(key.tonic, key.mode, P.kp), vit = { change_down: P.cd, change_mid: P.cm, change_off: P.co, change_sub: P.cs, same: P.same };
     // beat level: chart alignment export, confidence features
     const bcB = bassChroma(mag, nFr, fps, met.beats, dur);
     const bp = fuseRows(beatPool(probs, K, fps, met.beats, dur), cnnF && beatPool(cnnF, K, CL.CNN_FPS, met.beats, dur), P, rowLoud(mag, nFr, fps, met.beats, dur));
@@ -50841,6 +50886,7 @@ window.fmDeleteSection = fmDeleteSection;
       for (let i = 1; i < segs.length; i++) segs[i - 1].beats = Math.max(1, segs[i].beat - segs[i - 1].beat);
       if (segs.length) segs[segs.length - 1].beats = Math.max(1, B - segs[segs.length - 1].beat);
     }
+    if (P.cliche) clicheNames(segs, mag, nFr, fps, flats, P.cliche);
     const ib = []; for (let i = 1; i < met.beats.length; i++) ib.push(met.beats[i] - met.beats[i - 1]); ib.sort((a, b) => a - b);
     const ibi = ib[Math.floor(ib.length / 2)];
     const R = (x, n) => Math.round(x * 10 ** n) / 10 ** n;
