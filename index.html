@@ -3584,25 +3584,99 @@ header{
 /* «Ver todas»: se ve como los demás (36 px) pero la zona táctil llega a 44 px */
 #panel-explorer .vnav-all-btn{position:relative;white-space:nowrap;}
 #comp-gen-btn.busy{opacity:.75;cursor:progress;}
+/* Mapa Tonal: filas con clases */
+.tm-empty{font-size:13px;color:var(--fg3);font-style:italic;margin-bottom:6px;}
+.tm-row{background:var(--ink2);border:1px solid var(--fg3);border-radius:7px;padding:7px 8px;margin-bottom:6px;}
+.tm-line{display:flex;gap:5px;flex-wrap:wrap;align-items:center;}
+.tm-line + .tm-line{margin-top:5px;}
+.tm-line.tm-drift{gap:6px;padding-top:5px;border-top:1px solid var(--ink4);}
+.tm-lbl,.tm-hint{font-family:'Inter',sans-serif;font-size:12px;color:var(--fg3);}
+.tm-num{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--teal);min-width:14px;}
+.tm-sel{font-family:'JetBrains Mono',monospace;font-size:12px;background:var(--ink3);border:1px solid var(--ink5);color:var(--fg);border-radius:5px;padding:3px 6px;}
+.tm-slider.w70{width:70px;} .tm-slider.w60{width:60px;}
+.tm-dist{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--fg3);white-space:nowrap;}
+.tm-dist.d-near{color:rgba(220,80,80,.8);} .tm-dist.d-mid{color:rgba(255,180,0,.8);} .tm-dist.d-far{color:rgba(34,211,168,.8);}
+.tm-compat{font-family:'Inter',sans-serif;font-size:12px;border-radius:4px;padding:2px 6px;white-space:normal;max-width:180px;display:inline-block;line-height:1.3;}
+.tm-compat.bad{color:var(--rose);background:rgba(208,61,120,.18);border:1px solid rgba(208,61,120,.6);}
+.tm-compat.warn{color:var(--gold);background:rgba(212,152,42,.15);border:1px solid rgba(212,152,42,.55);}
+.tm-compat.ok{color:var(--teal);background:rgba(29,184,144,.12);border:1px solid rgba(29,184,144,.5);}
+.tm-del{margin-left:auto;background:none;border:none;color:var(--coral);cursor:pointer;font-size:14px;min-width:44px;min-height:44px;padding:0 4px;}
+.tm-row.t-pivot,.tm-row.t-pivot .tm-modtype{border-color:rgba(34,211,168,.8);}
+.tm-row.t-drift,.tm-row.t-drift .tm-modtype{border-color:rgba(220,80,80,.8);}
+.tm-row.t-dominant_chain,.tm-row.t-dominant_chain .tm-modtype{border-color:rgba(255,180,0,.8);}
+.tm-row.t-chromatic,.tm-row.t-chromatic .tm-modtype{border-color:rgba(155,110,243,.8);}
+.tm-row.t-direct,.tm-row.t-direct .tm-modtype{border-color:rgba(120,120,120,.7);}
+.tm-row.t-bhairav_cadence,.tm-row.t-bhairav_cadence .tm-modtype{border-color:rgba(255,140,60,.8);}
+/* Mapa Tonal: vista previa con clases */
+.tm-strip{display:flex;align-items:center;gap:0;overflow-x:auto;padding:4px 0;}
+.tm-sec{background:var(--ink2);border:1px solid var(--ink4);border-radius:6px;padding:4px 8px;text-align:center;min-width:48px;}
+.tm-sec.mod{background:rgba(34,211,168,.12);border-color:rgba(34,211,168,.35);}
+.tm-sec.io{background:rgba(255,180,0,.06);border:1px dashed rgba(255,180,0,.5);}
+.tm-sec.io.mod{background:rgba(255,180,0,.14);}
+.tm-io-badge{font-family:'Inter',sans-serif;font-size:12px;color:rgba(255,180,0,.85);letter-spacing:1px;text-transform:uppercase;margin-bottom:1px;}
+.tm-sec-lbl{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--fg3);}
+.tm-sec-key{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;color:var(--fg);}
+.tm-sec.mod .tm-sec-key{color:var(--teal);}
+.tm-sec.io:not(.mod) .tm-sec-key{color:rgba(255,180,0,.95);}
+.tm-sec-mode{font-family:'Inter',sans-serif;font-size:12px;color:var(--fg3);}
+.tm-arrow{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:36px;color:var(--ink5);}
+.tm-arrow-dist,.tm-arrow-type{font-size:12px;white-space:nowrap;}
+.tm-arrow-type{opacity:.8;font-family:'Inter',sans-serif;}
+.tm-arrow-sym{font-size:14px;}
+.tm-arrow.t-pivot{color:rgba(34,211,168,.7);}
+.tm-arrow.t-drift{color:rgba(220,80,80,.7);}
+.tm-arrow.t-dominant_chain{color:rgba(255,180,0,.7);}
+.tm-arrow.t-chromatic{color:rgba(155,110,243,.7);}
+.tm-arrow.t-direct{color:rgba(120,120,120,.5);}
+.tm-arrow.t-bhairav_cadence{color:rgba(255,140,60,.8);}
+.tm-warn{margin-top:8px;padding:6px 8px;background:rgba(255,180,0,.06);border:1px solid rgba(255,180,0,.3);border-radius:6px;font-family:'Inter',sans-serif;font-size:12px;color:var(--fg2);line-height:1.5;}
+.tm-warn-title{color:rgba(255,180,0,.95);font-weight:700;letter-spacing:1px;text-transform:uppercase;font-size:12px;margin-bottom:4px;}
+.tm-warn-item{margin:2px 0;}
+.tm-warn-item.error{color:var(--coral);}
+.tm-warn-item.warn{color:var(--gold);}
+/* Tarjetas y secciones del Compositor: clases en lugar de estilos en línea */
+.comp-mini-fb{display:block;margin:4px auto 0;}
+.soprano-line-wrap{display:block;width:100%;}
+.comp-chord.anticipated{border-left-style:solid;border-left-color:var(--violet);}
+.comp-rhythm-badges{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;margin:2px 0;}
+.comp-sec-head-left{display:flex;align-items:center;gap:6px;}
+.comp-mod-badge{color:#64b4ff;font-size:12px;background:rgba(100,180,255,.12);border:1px solid rgba(100,180,255,.3);border-radius:3px;padding:1px 4px;}
+.comp-sec-cfg{width:100%;border-top:1px solid var(--ink4);margin:4px 0;padding-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+.comp-cfg-badge{font-family:'Inter',sans-serif;font-size:12px;color:var(--teal);background:rgba(34,211,168,.10);border:1px solid rgba(34,211,168,.35);border-radius:4px;padding:2px 7px;cursor:default;}
+.comp-cfg-sel{font-family:'JetBrains Mono',monospace;font-size:12px;background:var(--ink3);border:1px solid var(--ink5);color:var(--fg2);border-radius:4px;padding:2px 4px;cursor:pointer;}
+.comp-cfg-apply{font-family:'Inter',sans-serif;font-size:13px;padding:2px 10px;background:rgba(34,211,168,.12);border:1px solid var(--teal);border-radius:4px;color:var(--teal);cursor:pointer;}
+.comp-sop-wrap{width:100%;overflow-x:auto;margin-bottom:2px;}
+.comp-cta-txt{font-family:'Inter',sans-serif;font-size:12px;color:var(--fg3);letter-spacing:.5px;}
+#comp-sections .comp-mod-info{font-family:'Inter',sans-serif;}
+/* Tamaños mínimos en CSS (evita que la capa de diseño los parchee en línea) */
+#comp-sections .comp-sec-meta,#comp-sections .ico-sr,#comp-sections .sec-menu-btn,#comp-sections .comp-chord-roman,
+#comp-sections .comp-chord-tag,#comp-sections .soprano-note,#comp-sections .comp-beat-btn,#comp-sections .comp-beat-count,
+#comp-sections label{font-size:12px;}
+#comp-sections .sec-menu-item,#comp-sections .rhythm-badge,#comp-sections .comp-chord-roman.word{font-size:12px;font-family:'Inter',sans-serif;}
+/* Cabecera de sección: los tres botones en una fila; el título cede espacio */
+#panel-composer .comp-sec-actions{flex-wrap:nowrap;flex-shrink:0;gap:4px;}
+#panel-composer .comp-sec-header > div:first-child{min-width:0;flex:1 1 auto;}
 /* Lead Voicings del Compositor: clases en lugar de estilos en línea */
+.comp-sec-lv{margin-top:6px;}
+.comp-lv-wait{font-size:13px;color:var(--fg3);padding:8px;}
 .comp-lv-card{margin-top:0;padding:12px;}
 .comp-lv-help{font-size:13px;color:var(--fg2);line-height:1.5;margin:4px 0 10px;}
-#comp-lv-panel .lv-zone-label{color:var(--fg);}
+.comp-lv-scope .lv-zone-label{color:var(--fg);}
 .comp-lv-badge{font-family:'Inter',sans-serif;font-size:12px;font-weight:700;padding:1px 6px;border-radius:4px;margin-left:4px;}
 .comp-lv-badge.best{color:var(--teal);background:rgba(34,211,168,.15);border:1px solid rgba(34,211,168,.4);}
 .comp-lv-badge.inv{color:var(--violet);background:rgba(155,110,243,.18);border:1px solid rgba(155,110,243,.4);}
-#comp-lv-panel .comp-lv-svg{display:block;width:116px;height:128px;border:1.5px solid var(--ink5);border-radius:6px;background:var(--ink3);}
-#comp-lv-panel .lv-chord-slot.inv .comp-lv-svg{border-color:rgba(155,110,243,.55);}
-#comp-lv-panel .lv-chord-slot.inv .lv-chord-name{color:var(--violet);}
-#comp-lv-panel .lv-chord-name,#comp-lv-panel .lv-chord-pos,#comp-lv-panel .lv-arrow-cost{font-size:13px;}
-#comp-lv-panel .lv-arrow-cost.c0{color:var(--teal);}
-#comp-lv-panel .lv-arrow-cost.c1{color:var(--sky);}
-#comp-lv-panel .lv-arrow-cost.c2{color:var(--gold);}
-#comp-lv-panel .lv-arrow-cost.c3{color:var(--coral);}
-#comp-lv-panel .lv-zone-play{min-height:44px;}
-#comp-lv-panel .lv-zone-play.ico-btn{width:44px!important;height:44px!important;min-height:44px!important;}
-#comp-lv-panel .lv-arrow-sym,#comp-lv-panel .lv-zone-cost{font-size:13px;}
-#comp-lv-panel .lv-subtitle{font-family:'Inter',sans-serif;font-size:13px;}
+.comp-lv-scope .comp-lv-svg{display:block;width:116px;height:128px;border:1.5px solid var(--ink5);border-radius:6px;background:var(--ink3);}
+.comp-lv-scope .lv-chord-slot.inv .comp-lv-svg{border-color:rgba(155,110,243,.55);}
+.comp-lv-scope .lv-chord-slot.inv .lv-chord-name{color:var(--violet);}
+.comp-lv-scope .lv-chord-name,.comp-lv-scope .lv-chord-pos,.comp-lv-scope .lv-arrow-cost{font-size:13px;}
+.comp-lv-scope .lv-arrow-cost.c0{color:var(--teal);}
+.comp-lv-scope .lv-arrow-cost.c1{color:var(--sky);}
+.comp-lv-scope .lv-arrow-cost.c2{color:var(--gold);}
+.comp-lv-scope .lv-arrow-cost.c3{color:var(--coral);}
+.comp-lv-scope .lv-zone-play{min-height:44px;}
+.comp-lv-scope .lv-zone-play.ico-btn{width:44px!important;height:44px!important;min-height:44px!important;}
+.comp-lv-scope .lv-arrow-sym,.comp-lv-scope .lv-zone-cost{font-size:13px;}
+.comp-lv-scope .lv-subtitle{font-family:'Inter',sans-serif;font-size:13px;}
 .rpe-rows{display:flex;flex-direction:column;gap:6px;padding:4px 2px;}
 .rpe-row{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;}
 .rpe-row::-webkit-scrollbar{display:none;}
@@ -5704,10 +5778,6 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
   <div id="lv-panel" style="display:none;"></div>
 
   <div id="canvas-grid-wrap" style="position:relative;margin-bottom:6px;"></div>
-
-
-
-  </div>
 
   <!-- ── ANÁLISIS ── -->
   <div class="lab-analysis-strip" id="lab-analysis-strip" style="display:none;">
@@ -31336,49 +31406,33 @@ function _renderTonalPreview(){
     'dominant_chain':'rgba(255,180,0,.7)','chromatic':'rgba(155,110,243,.7)','direct':'rgba(120,120,120,.5)',
     'bhairav_cadence':'rgba(255,140,60,.8)'};
 
-  let html='<div style="display:flex;align-items:center;gap:0;overflow-x:auto;padding:4px 0;">';
+  // Classes instead of inline styles: variants by state (.mod modulated, .io intro/outro)
+  // and by modulation type on the arrows (.t-pivot, .t-drift…).
+  let html='<div class="tm-strip">';
   sections.forEach(function(s,si){
     const sKey=sectionKeys[s.id];
     const mapRow=_tonalMapRows.find(function(r){return r.sectionId===s.id;});
-    // v92b: isModulated = this section's center differs from root (to highlight the whole shifted region)
     const sKeyRoot=sKey.split(' ')[0]; const sModeStr=sKey.split(' ').slice(1).join(' ');
     const isModulated=(sKeyRoot!==key)||(sModeStr!==mode.replace(/_/g,' '));
-    // v99: estilo distintivo para intro/outro
     const isIO = s._isIntro || s._isOutro;
-    let bg, border, badge='';
-    if(isIO){
-      bg = isModulated ? 'rgba(255,180,0,.14)' : 'rgba(255,180,0,.06)';
-      border = '1px dashed rgba(255,180,0,.5)';
-      badge = '<div style="font-family:monospace;font-size:6px;color:rgba(255,180,0,.85);'
-        +'letter-spacing:1px;text-transform:uppercase;margin-bottom:1px;">'
-        +(s._isIntro?'◀ intro':'outro ▶')+'</div>';
-    } else {
-      bg = isModulated?'rgba(34,211,168,.12)':'var(--ink2)';
-      border = isModulated?'1px solid rgba(34,211,168,.35)':'1px solid var(--ink4)';
-    }
-
-    // Arrow between sections
     if(si>0){
       const prevSKey=sectionKeys[sections[si-1].id]||key;
-      const curSKey=sKey;
-      const keyChanged=prevSKey!==curSKey; // actual tonal shift at this arrow
-      const arrowColor=keyChanged&&mapRow?modTypeColor[mapRow.modType]||'rgba(120,120,120,.5)':'var(--ink5)';
+      const keyChanged=prevSKey!==sKey;
+      const tcls=keyChanged&&mapRow?('t-'+(modTypeColor[mapRow.modType]?mapRow.modType:'direct')):'t-none';
       const arrowLabel=keyChanged&&mapRow?_TM_MOD_TYPES.find(function(t){return t.v===mapRow.modType;})||{}:{};
-      // Tonal distance: between actual adjacent centers
-      const dist=keyChanged?_tmDist(prevSKey.split(' ')[0],curSKey.split(' ')[0]):null;
+      const dist=keyChanged?_tmDist(prevSKey.split(' ')[0],sKey.split(' ')[0]):null;
       const distStr=dist!==null?_tmDistLabel(dist):'';
-      html+='<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:36px;">'
-        +'<span style="font-size:8px;color:'+arrowColor+';white-space:nowrap;">'+distStr+'</span>'
-        +'<span style="font-size:14px;color:'+arrowColor+';">⇒</span>'
-        +'<span style="font-size:7px;color:'+arrowColor+';white-space:nowrap;opacity:.8;">'+(arrowLabel.l||'').split(' ')[0]+'</span>'
+      html+='<div class="tm-arrow '+tcls+'">'
+        +'<span class="tm-arrow-dist">'+distStr+'</span>'
+        +'<span class="tm-arrow-sym">⇒</span>'
+        +'<span class="tm-arrow-type">'+(arrowLabel.l||'').split(' ')[0]+'</span>'
         +'</div>';
     }
-
-    html+='<div style="background:'+bg+';border:'+border+';border-radius:6px;padding:4px 8px;text-align:center;min-width:48px;">'
-      +badge
-      +'<div style="font-family:monospace;font-size:8px;color:var(--fg3);">'+s.label+'</div>'
-      +'<div style="font-family:monospace;font-size:10px;font-weight:700;color:'+(isModulated?'var(--teal)':(isIO?'rgba(255,180,0,.95)':'var(--fg)'))+';">'+sKeyRoot+'</div>'
-      +'<div style="font-size:7px;color:var(--fg3);">'+sModeStr+'</div>'
+    html+='<div class="tm-sec'+(isModulated?' mod':'')+(isIO?' io':'')+'">'
+      +(isIO?'<div class="tm-io-badge">'+(s._isIntro?'◀ intro':'outro ▶')+'</div>':'')
+      +'<div class="tm-sec-lbl">'+s.label+'</div>'
+      +'<div class="tm-sec-key">'+sKeyRoot+'</div>'
+      +'<div class="tm-sec-mode">'+_cModeEs(sModeStr.replace(/ /g,'_'))+'</div>'
       +'</div>';
   });
   html+='</div>';
@@ -31386,17 +31440,10 @@ function _renderTonalPreview(){
   // v98: validación de saltos prohibidos / driftLen excesivo
   const warnings = _tmValidate(sections, sectionKeys, key, mode);
   if(warnings.length){
-    html += '<div style="margin-top:8px;padding:6px 8px;background:rgba(255,180,0,.06);' +
-      'border:1px solid rgba(255,180,0,.3);border-radius:6px;font-family:\'JetBrains Mono\',monospace;' +
-      'font-size:8px;color:var(--fg2);line-height:1.5;">' +
-      '<div style="color:rgba(255,180,0,.95);font-weight:700;letter-spacing:1px;text-transform:uppercase;font-size:7px;margin-bottom:4px;">' +
-      '⚠ ' + warnings.length + ' advertencia' + (warnings.length>1?'s':'') + ' musical' + (warnings.length>1?'es':'') + '</div>' +
+    html += '<div class="tm-warn"><div class="tm-warn-title">⚠ ' + warnings.length + ' advertencia' + (warnings.length>1?'s':'') + ' musical' + (warnings.length>1?'es':'') + '</div>' +
       warnings.map(function(w){
-        var icon = w.severity === 'error' ? '✕' : '⚠';
-        var col  = w.severity === 'error' ? 'var(--coral)' : 'var(--gold)';
-        return '<div style="margin:2px 0;color:' + col + ';">' + icon + ' ' + w.msg + '</div>';
-      }).join('') +
-      '</div>';
+        return '<div class="tm-warn-item '+(w.severity==='error'?'error':'warn')+'">' + (w.severity==='error'?'✕':'⚠') + ' ' + w.msg + '</div>';
+      }).join('') + '</div>';
   }
 
   el.innerHTML=html;
@@ -31867,58 +31914,61 @@ function _renderTonalMapRows(){
     return '<option value="'+s.id+'">'+prefix+s.label+'</option>';
   }).join('');
   const keyOpts=_TM_KEYS.map(function(k){return '<option value="'+k+'">'+k+'</option>';}).join('');
-  const modeOpts=_TM_MODES.map(function(m){return '<option value="'+m+'">'+m.replace(/_/g,' ')+'</option>';}).join('');
+  const modeOpts=_TM_MODES.map(function(m){return '<option value="'+m+'">'+_cModeEs(m)+'</option>';}).join('');
   const modOpts=_TM_MOD_TYPES.map(function(t){return '<option value="'+t.v+'">'+t.l+'</option>';}).join('');
 
   if(!_tonalMapRows.length){
-    container.innerHTML='<div style="font-size:10px;color:var(--fg3);font-style:italic;margin-bottom:6px;">Sin modulaciones. Usa un preset o agrega una manualmente.</div>';
+    container.innerHTML='<div class="tm-empty">Sin modulaciones. Usa un preset o agrega una manualmente.</div>';
     _renderTonalPreview();
     return;
   }
 
-  var st='font-family:monospace;font-size:9px;background:var(--ink3);border:1px solid var(--ink5);color:var(--fg);border-radius:5px;padding:3px 6px;';
-
+  // Classes instead of inline styles: .t-<modType> colours the row and its type selector,
+  // .d-near/.d-mid/.d-far the tonal distance, .bad/.warn/.ok the compatibility note.
   container.innerHTML=_tonalMapRows.map(function(row,i){
     function sel(opts,val){return opts.replace('value="'+val+'"','value="'+val+'" selected');}
-    // Use data-idx attributes + delegated handler to avoid all quote escaping issues
     const dist=_tmDist(key,row.key);
     const recDrift=_tmRecommendedDrift(dist);
     const distStr=dist!==null?_tmDistLabel(dist)+' ('+dist+' st)':'';
-    const distColor=dist===null?'var(--fg3)':dist<=2?'rgba(220,80,80,.8)':dist<=5?'rgba(255,180,0,.8)':'rgba(34,211,168,.8)';
-    const typeInfo=_TM_MOD_TYPES.find(function(t){return t.v===row.modType;})||{color:'var(--fg3)'};
+    const dcls=dist===null?'':dist<=2?'d-near':dist<=5?'d-mid':'d-far';
+    const tcls='t-'+(_TM_MOD_TYPES.some(function(t){return t.v===row.modType;})?row.modType:'none');
     const isDrift=row.modType==='drift';
-
-    // All interactive elements use data-tmrow=i + data-tmfield + data-tmdiv for delegated handling
     const di='data-tmrow="'+i+'"';
+    const ip=Math.round((row.intensity!=null?row.intensity:0.6)*100);
     const driftControls=isDrift
-      ?'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:5px;padding-top:5px;border-top:1px solid var(--ink4);">'
-        +'<label style="font-size:9px;color:var(--fg3);">Pasos:</label>'
-        +'<input type="range" min="2" max="12" value="'+(row.driftLen||recDrift)+'" step="1" '+di+' data-tmfield="driftLen" data-tmdiv="1" class="tm-slider" style="width:70px;">'
-        +'<span class="tm-val" style="font-family:monospace;font-size:9px;color:var(--teal);min-width:14px;">'+(row.driftLen||recDrift)+'</span>'
-        +'<span style="font-size:8px;color:var(--fg3);">(sugerido: '+recDrift+')</span>'
-        +'<label style="font-size:9px;color:var(--fg3);margin-left:4px;">Intensidad:</label>'
-        +'<input type="range" min="0" max="100" value="'+Math.round((row.intensity!=null?row.intensity:0.6)*100)+'" step="10" '+di+' data-tmfield="intensity" data-tmdiv="100" class="tm-slider" style="width:70px;">'
-        +'<span class="tm-val" style="font-family:monospace;font-size:9px;color:var(--teal);min-width:30px;">'+Math.round((row.intensity!=null?row.intensity:0.6)*100)+'%</span>'
-        +'<span style="font-size:8px;color:var(--fg3);">baja=suave · alta=cromático</span>'
+      ?'<div class="tm-line tm-drift">'
+        +'<label class="tm-lbl">Pasos:</label>'
+        +'<input type="range" min="2" max="12" value="'+(row.driftLen||recDrift)+'" step="1" '+di+' data-tmfield="driftLen" data-tmdiv="1" class="tm-slider w70" aria-label="Pasos de la transición">'
+        +'<span class="tm-val tm-num">'+(row.driftLen||recDrift)+'</span>'
+        +'<span class="tm-hint">(sugerido: '+recDrift+')</span>'
+        +'<label class="tm-lbl">Intensidad:</label>'
+        +'<input type="range" min="0" max="100" value="'+ip+'" step="10" '+di+' data-tmfield="intensity" data-tmdiv="100" class="tm-slider w70" aria-label="Intensidad">'
+        +'<span class="tm-val tm-num">'+ip+'%</span>'
+        +'<span class="tm-hint">baja = suave · alta = cromático</span>'
         +'</div>'
       :'';
-
-    return '<div style="background:var(--ink2);border:1px solid '+typeInfo.color+';border-radius:7px;padding:7px 8px;margin-bottom:6px;" '+di+'>'
-      +'<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">'
-        +'<span style="font-size:9px;color:var(--fg3);">En sección</span>'
-        +'<select '+di+' data-tmfield="sectionId" class="tm-sel" style="'+st+'">'+sel(secOpts,row.sectionId)+'</select>'
-        +'<span style="font-size:9px;color:var(--fg3);">→ tonalidad</span>'
-        +'<select '+di+' data-tmfield="key" class="tm-sel" style="'+st+'">'+sel(keyOpts,row.key)+'</select>'
-        +'<select '+di+' data-tmfield="mode" class="tm-sel" style="'+st+'">'+sel(modeOpts,row.mode)+'</select>'
-        +'<span style="font-family:monospace;font-size:8px;color:'+distColor+';white-space:nowrap;">'+distStr+'</span>'
+    const compat=_tmCompatibility(row.modType,dist);
+    const compatHtml=(compat&&compat.msg)
+      ?'<span class="tm-compat '+(compat.level==='bad'?'bad':compat.level==='warn'?'warn':'ok')+'">'+(compat.level==='bad'?'\u2717':compat.level==='warn'?'\u26a0':'\u2713')+' '+compat.msg+'</span>'
+      :'';
+    const ep=Math.round((row.extensionDensity||0.5)*100);
+    return '<div class="tm-row '+tcls+'" '+di+'>'
+      +'<div class="tm-line">'
+        +'<span class="tm-lbl">En sección</span>'
+        +'<select '+di+' data-tmfield="sectionId" class="tm-sel" aria-label="Sección">'+sel(secOpts,row.sectionId)+'</select>'
+        +'<span class="tm-lbl">→ tonalidad</span>'
+        +'<select '+di+' data-tmfield="key" class="tm-sel" aria-label="Tonalidad">'+sel(keyOpts,row.key)+'</select>'
+        +'<select '+di+' data-tmfield="mode" class="tm-sel" aria-label="Modo">'+sel(modeOpts,row.mode)+'</select>'
+        +'<span class="tm-dist '+dcls+'">'+distStr+'</span>'
       +'</div>'
-      +'<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:5px;">'
-        +'<span style="font-size:9px;color:var(--fg3);">Tipo</span>'
-        +'<select '+di+' data-tmfield="modType" class="tm-sel tm-modtype" style="'+st+';border-color:'+typeInfo.color+';">'+sel(modOpts,row.modType)+'</select>'        +(function(){          var compat=_tmCompatibility(row.modType,dist);          if(!compat||!compat.msg) return '';          var bg=compat.level==='bad'?'rgba(208,61,120,.18)':compat.level==='warn'?'rgba(212,152,42,.15)':'rgba(29,184,144,.12)';          var bc=compat.level==='bad'?'rgba(208,61,120,.6)':compat.level==='warn'?'rgba(212,152,42,.55)':'rgba(29,184,144,.5)';          var col=compat.level==='bad'?'var(--rose)':compat.level==='warn'?'var(--gold)':'var(--teal)';          var icon=compat.level==='bad'?'\u2717':compat.level==='warn'?'\u26a0':'\u2713';          return '<span style="font-family:monospace;font-size:8px;color:'+col+';background:'+bg+';border:1px solid '+bc+';border-radius:4px;padding:2px 6px;white-space:normal;max-width:180px;display:inline-block;line-height:1.3;">'+icon+' '+compat.msg+'</span>';        })()
-        +'<label style="font-size:9px;color:var(--fg3);">Ext:</label>'
-        +'<input type="range" min="0" max="100" value="'+Math.round((row.extensionDensity||0.5)*100)+'" step="10" '+di+' data-tmfield="extensionDensity" data-tmdiv="100" class="tm-slider" style="width:60px;">'
-        +'<span class="tm-val" style="font-size:8px;color:var(--fg3);">'+Math.round((row.extensionDensity||0.5)*100)+'% ext</span>'
-        +'<button '+di+' data-tmfield="__del__" class="tm-del" style="margin-left:auto;background:none;border:none;color:var(--coral);cursor:pointer;font-size:12px;padding:0 4px;">✕</button>'
+      +'<div class="tm-line">'
+        +'<span class="tm-lbl">Tipo</span>'
+        +'<select '+di+' data-tmfield="modType" class="tm-sel tm-modtype" aria-label="Tipo de modulación">'+sel(modOpts,row.modType)+'</select>'
+        +compatHtml
+        +'<label class="tm-lbl">Ext:</label>'
+        +'<input type="range" min="0" max="100" value="'+ep+'" step="10" '+di+' data-tmfield="extensionDensity" data-tmdiv="100" class="tm-slider w60" aria-label="Densidad de extensiones">'
+        +'<span class="tm-val tm-hint">'+ep+'% ext</span>'
+        +'<button type="button" '+di+' data-tmfield="__del__" class="tm-del" aria-label="Quitar modulación">✕</button>'
       +'</div>'
       +driftControls
       +'</div>';
@@ -32287,8 +32337,7 @@ function cRenderSopranoLine(voicingResults){
       fill="var(--coral)" opacity="0.9">${s.note}</text>`;
   });
 
-  return `<svg class="soprano-line-wrap" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"
-    style="display:block;width:100%;height:${H}px;">${svg}</svg>`;
+  return `<svg class="soprano-line-wrap" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${svg}</svg>`;
 }
 
 function cRenderMiniFretboard(voicingArr){
@@ -32347,7 +32396,7 @@ function cRenderMiniFretboard(voicingArr){
       g+=`<text x="${sx}" y="${fy+3}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="6" font-weight="700" fill="var(--ink)">${v.note}</text>`;
     }
   });
-  return`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block;margin:4px auto 0;">${g}</svg>`;
+  return`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="comp-mini-fb">${g}</svg>`;
 }
 
 // Soprano-aware wrapper: same as cRenderMiniFretboard but highlights the soprano note
@@ -32413,7 +32462,7 @@ function cRenderMiniFretboardWithSoprano(voicingArr){
       if(isSoprano) g+=`<circle cx="${sx}" cy="${fy}" r="${r+2}" fill="none" stroke="var(--coral)" stroke-width="1.5" opacity="0.6"/>`;
     }
   });
-  return`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block;margin:4px auto 0;">${g}</svg>`;
+  return`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="comp-mini-fb">${g}</svg>`;
 }
 
 // ── TAG LABELS ──
@@ -33284,23 +33333,19 @@ function compUpdateSummary(){
 // When no plan, shows editable selectors.
 // Extracted from compRenderSections to avoid nested backtick issue.
 function _compSecCfgHTML(sec) {
-  const mono = "font-family:'JetBrains Mono',monospace;font-size:9px;";
   if (sec.rhythmPlanSlots > 0) {
-    const badgeStyle = mono + "color:var(--teal);background:rgba(34,211,168,.10);border:1px solid rgba(34,211,168,.35);border-radius:4px;padding:2px 7px;cursor:default;";
-    return '<span title="Acordes controlados por Editar compás a compás" style="' + badgeStyle + '" id="sec-chords-badge-' + sec.id + '">' + sec.chords.length + ' acordes</span>' +
-           '<span title="Compases controlados por Editar compás a compás" style="' + badgeStyle + '">' + sec.bars + ' comp. · RPE</span>';
+    return '<span class="comp-cfg-badge" title="Acordes controlados por Compás a compás" id="sec-chords-badge-' + sec.id + '">' + sec.chords.length + ' acordes</span>' +
+           '<span class="comp-cfg-badge" title="Compases controlados por Compás a compás">' + sec.bars + ' comp. · compás a compás</span>';
   }
-  const selStyle = mono + "background:var(--ink3);border:1px solid var(--ink5);color:var(--fg2);border-radius:4px;padding:2px 4px;cursor:pointer;";
   const chordOpts = [1,2,3,4,5,6,7,8,9,10,11,12,16].map(function(n){
     return '<option value="' + n + '"' + (n === sec.chords.length ? ' selected' : '') + '>' + n + ' acordes</option>';
   }).join('');
   const barOpts = [2,4,6,8,12,16].map(function(n){
     return '<option value="' + n + '"' + (n === sec.bars ? ' selected' : '') + '>' + n + ' comp.</option>';
   }).join('');
-  const btnStyle = mono + "padding:2px 7px;background:rgba(34,211,168,.12);border:1px solid var(--teal);border-radius:4px;color:var(--teal);cursor:pointer;";
-  return '<select id="sec-chords-sel-' + sec.id + '" title="Acordes" style="' + selStyle + '">' + chordOpts + '</select>' +
-         '<select id="sec-bars-sel-' + sec.id + '" title="Compases" style="' + selStyle + '">' + barOpts + '</select>' +
-         '<button class="comp-sec-btn sec-apply-cfg" style="' + btnStyle + '" title="Aplicar cambios de estructura">Apply</button>';
+  return '<select class="comp-cfg-sel" id="sec-chords-sel-' + sec.id + '" title="Acordes" aria-label="Acordes de la sección">' + chordOpts + '</select>' +
+         '<select class="comp-cfg-sel" id="sec-bars-sel-' + sec.id + '" title="Compases" aria-label="Compases de la sección">' + barOpts + '</select>' +
+         '<button type="button" class="comp-sec-btn sec-apply-cfg comp-cfg-apply" title="Aplicar cambios de estructura">Aplicar</button>';
 }
 
 function compRenderSections(){
@@ -33323,11 +33368,11 @@ function compRenderSections(){
     hdr.className='comp-sec-header comp-sec-hdr'; // v94: comp-sec-hdr alias for comparador
     const isCollapsed=COMP_STATE._collapsedSections.has(sec.id);
     hdr.innerHTML=`
-      <div style="display:flex;align-items:center;gap:6px;">
+      <div class="comp-sec-head-left">
         <button class="comp-sec-btn sec-collapse${isCollapsed?' is-collapsed':''}" data-colid="${sec.id}" title="Colapsar/Expandir sección">▾</button>
         <div>
           <div class="comp-sec-title">${sec.isModulated?'⇌ ':''}${sec.label}</div>
-          <div class="comp-sec-meta">${sec.bars} compases · ${sec.key} ${sec.mode.replace(/_/g,' ')}${sec.isModulated?` <span style="color:#64b4ff;font-size:7px;background:rgba(100,180,255,.12);border:1px solid rgba(100,180,255,.3);border-radius:3px;padding:1px 4px;" title="${sec.modulationFromPrev?sec.modulationFromPrev.relation+' · '+sec.modulationFromPrev.modType:'modulado'}">⇌ ${sec.modulationFromPrev?sec.modulationFromPrev.modType:'mod'}</span>`:''}</div>
+          <div class="comp-sec-meta">${sec.bars} compases · ${sec.key} ${sec.mode.replace(/_/g,' ')}${sec.isModulated?` <span class="comp-mod-badge" title="${sec.modulationFromPrev?sec.modulationFromPrev.relation+' · '+sec.modulationFromPrev.modType:'modulado'}">⇌ ${sec.modulationFromPrev?sec.modulationFromPrev.modType:'mod'}</span>`:''}</div>
         </div>
       </div>
       <div class="comp-sec-actions">
@@ -33356,7 +33401,7 @@ function compRenderSections(){
       '<button class="sec-menu-item" data-sec-reharm="'+sec.id+'">♻ Reharm</button>'+
       (_isModoLibre ? '<button class="sec-menu-item" data-sec-prog="'+sec.id+'">♩ Progressions</button>' : '')+
       '<button class="sec-menu-item" data-sec-canvas="'+sec.id+'">🧪 Lab</button>'+
-      (_cfgHTML ? '<div style="width:100%;border-top:1px solid var(--ink4);margin:4px 0;padding-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">'+_cfgHTML+'</div>' : '');
+      (_cfgHTML ? '<div class="comp-sec-cfg">'+_cfgHTML+'</div>' : '');
     // Wire apply-cfg from inside menu panel
     const _applyCfgBtn2 = menuPanel.querySelector('.sec-apply-cfg');
     if(_applyCfgBtn2) _applyCfgBtn2.addEventListener('click',e=>{e.stopPropagation();compApplySectionConfig(sec.id);});
@@ -33444,7 +33489,7 @@ function compRenderSections(){
       const isPlaying=COMP_STATE.playingIdx===idx;
       cell.className='comp-chord '+fnCls+(isSelected?' selected':'')+(isLocked?' locked':'')+(isPlaying?' playing':'');
       // M15 v179: indicador visual de anticipación — borde izquierdo violeta
-      if (ch.anticipated) cell.style.borderLeft = '3px solid var(--violet)';
+      if (ch.anticipated) cell.classList.add('anticipated');
       cell.dataset.idx=idx;
       const fretboard=v?cRenderMiniFretboardWithSoprano(v.voicing):'';
       // Soprano note label
@@ -33476,10 +33521,10 @@ function compRenderSections(){
       } catch(e) { analysisBadge = ''; }
       cell.innerHTML=`
         <div class="comp-chord-name">${ch.display}</div>
-        <div class="comp-chord-roman">${ch.roman}</div>
+        <div class="comp-chord-roman${/[A-Za-zÁÉÍÓÚáéíóúÑñ]{3,}/.test(ch.roman||'')?' word':''}">${ch.roman}</div>
         <div class="comp-chord-tag ${tagCls}">${tagLbl}</div>
         ${analysisBadge}
-        ${rBadges?`<div style="display:flex;gap:2px;flex-wrap:wrap;justify-content:center;margin:2px 0;">${rBadges}</div>`:''}
+        ${rBadges?`<div class="comp-rhythm-badges">${rBadges}</div>`:''}
         ${fretboard}
         ${sopranoLabel}
         <div class="comp-chord-beats">
@@ -33513,7 +33558,7 @@ function compRenderSections(){
     const sopranoLineSVG = cRenderSopranoLine(secVoicings);
     if(sopranoLineSVG){
       const sopranoWrap = document.createElement('div');
-      sopranoWrap.style.cssText='width:100%;overflow-x:auto;margin-bottom:2px;';
+      sopranoWrap.className='comp-sop-wrap';
       sopranoWrap.title='Línea de voz soprano — conecta la nota más aguda de cada acorde. Verde: tono común · Teal: grado · Dorado: tercera · Coral: salto';
       sopranoWrap.innerHTML = sopranoLineSVG;
       body.appendChild(sopranoWrap); // append BEFORE grid
@@ -33522,7 +33567,7 @@ function compRenderSections(){
 
     // "Send to Explorer" CTA for the section
     const cta=document.createElement('div');cta.style.marginTop='8px';
-    cta.innerHTML=`<span style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--fg3);letter-spacing:.5px;">Toca cualquier acorde para explorarlo →</span>`;
+    cta.innerHTML=`<span class="comp-cta-txt">Toca cualquier acorde para explorarlo →</span>`;
     body.appendChild(cta);
 
     // Inline LV panel for this section (hidden by default)
@@ -34627,7 +34672,7 @@ function compRenderLV(){
   // Reuse Generator LV render — temporarily store chords for lvOpenInExplorer
   panel._compChords=chords;
 
-  let html=`<div class="lv-section card comp-lv-card">
+  let html=`<div class="lv-section card comp-lv-card comp-lv-scope">
     <div class="lv-header">
       <span class="lv-title">Lead Voicings</span>
       <span class="lv-subtitle">Conducción de voces por zona del mástil</span>
@@ -34826,7 +34871,7 @@ window.compToggleSectionLV=function(secId,globalOffset,secLen){
 
   if(btn)btn.classList.add('active');
   panel.style.display='';
-  panel.innerHTML='<div style="font-family:\'JetBrains Mono\',monospace;font-size:9px;color:var(--fg3);padding:8px;">Calculando voice leading…</div>';
+  panel.innerHTML='<div class="comp-lv-wait">Calculando conducción de voces…</div>';
 
   // Build chord list for this section
   const prog=COMP_STATE.progression;if(!prog)return;
@@ -34858,38 +34903,33 @@ window.compToggleSectionLV=function(secId,globalOffset,secLen){
   const ordered=[...regular,optimal,optInv].filter(Boolean);
   const bestCost=Math.min(...ordered.map(z=>z.totalCost));
 
-  let html='<div class="lv-section" style="margin-top:6px;">';
-  ordered.forEach(({label,color,allowInv,chain,totalCost,invCount,zi})=>{
+  let html='<div class="lv-section comp-lv-scope comp-sec-lv">';
+  ordered.forEach(({label,allowInv,chain,totalCost,invCount,zi})=>{
     const isBest=totalCost===bestCost;
-    const costLabel=totalCost===0?'0st total':`${totalCost}st total`;
-    const invLabel=allowInv&&invCount>0?`<span style="font-family:'JetBrains Mono',monospace;font-size:7px;color:var(--rose);margin-left:4px;">${invCount} inv</span>`:'';
-    const bestBadge=isBest?`<span style="font-family:'JetBrains Mono',monospace;font-size:7px;font-weight:700;color:var(--teal);background:rgba(34,211,168,.15);border:1px solid rgba(34,211,168,.4);padding:1px 5px;border-radius:3px;margin-left:4px;">★ best</span>`:'';
     const zoneKey=`slv-${secId}-${zi}`;
     html+=`<div class="lv-zone" id="${zoneKey}">
       <div class="lv-zone-header">
-        <span class="lv-zone-label" style="color:${color};">${label}</span>
-        ${invLabel}${bestBadge}
-        <span class="lv-zone-cost">${costLabel}</span>
-        <button class="lv-zone-play" id="${zoneKey}-play" onclick="compSecLVPlayZone('${secId}',${zi})" title="Reproducir">▶ Play</button>
+        <span class="lv-zone-label">${label}</span>
+        ${allowInv&&invCount>0?`<span class="comp-lv-badge inv">${invCount} inv</span>`:''}
+        ${isBest?`<span class="comp-lv-badge best">★ mejor</span>`:''}
+        <span class="lv-zone-cost">${totalCost} st</span>
+        <button type="button" class="lv-zone-play" id="${zoneKey}-play" data-cfn="compSecLVPlayZone" data-cargs='${JSON.stringify([secId,zi])}' title="Reproducir">▶ Reproducir</button>
       </div>
       <div class="lv-chain" id="${zoneKey}-chain">`;
     chain.forEach((step,ci)=>{
       const ch=chords[ci];
       const frets=step.voicing?step.voicing.filter(x=>!x.mute&&x.fret>0).map(x=>x.fret):[];
       const minF=frets.length?Math.min(...frets):0;
-      const pos=minF>0?`T${minF}`:'Open';
-      const invBadge=step.isInversion?`<div style="font-family:'JetBrains Mono',monospace;font-size:6px;font-weight:700;color:var(--violet);background:rgba(155,110,243,.18);border:1px solid rgba(155,110,243,.4);border-radius:3px;padding:0 4px;margin-top:1px;">/${step.bassNote}</div>`:'';
-      html+=`<div class="lv-chord-slot" id="${zoneKey}-slot-${ci}" onclick="compSecLVSlotTap('${secId}',${zi},${ci},${globalOffset})" title="Tap 2× → Explorer">
-        <svg width="58" height="64" id="${zoneKey}-svg-${ci}" style="border:1.5px solid ${step.isInversion?'rgba(155,110,243,.55)':color+'44'};border-radius:5px;background:var(--ink3);display:block;"></svg>
-        <div class="lv-chord-name" style="${step.isInversion?'color:var(--violet);':''}">${ch.display}</div>
+      const pos=minF>0?`T${minF}`:'Abierta';
+      html+=`<div class="lv-chord-slot${step.isInversion?' inv':''}" id="${zoneKey}-slot-${ci}" data-cfn="compSecLVSlotTap" data-cargs='${JSON.stringify([secId,zi,ci,globalOffset])}' title="Doble toque: abrir en el Explorador">
+        <svg class="comp-lv-svg" width="58" height="64" id="${zoneKey}-svg-${ci}"></svg>
+        <div class="lv-chord-name">${ch.display}</div>
         <div class="lv-chord-pos">${pos}</div>
-        ${invBadge}
-        <div style="font-family:'JetBrains Mono',monospace;font-size:6px;color:var(--fg3);opacity:.4;margin-top:1px;">2× exp</div>
+        ${step.isInversion?`<div class="comp-lv-badge inv">/${step.bassNote}</div>`:''}
       </div>`;
       if(ci<chain.length-1){
-        const sc=chain[ci+1].cost;
-        const cc=sc===0?'var(--teal)':sc<=2?'var(--sky)':sc<=4?'var(--gold)':'var(--coral)';
-        html+=`<div class="lv-arrow"><span class="lv-arrow-sym">→</span><span class="lv-arrow-cost" style="color:${cc};">${sc}st</span></div>`;
+        const c=chain[ci+1].cost, cls=c<=2?'c0':c<=5?'c1':c<=9?'c2':'c3';
+        html+=`<div class="lv-arrow"><span class="lv-arrow-sym">→</span><span class="lv-arrow-cost ${cls}">${c} st</span></div>`;
       }
     });
     html+=`</div></div>`;
