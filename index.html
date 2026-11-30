@@ -4056,8 +4056,6 @@ header{
 @media (max-width:640px){
   .comp-drawer{z-index:700!important;} /* abierto, cubre la barra inferior; cerrado, queda fuera de pantalla */
 }
-/* El menú «Más» solo existe en móvil */
-@media (min-width:1024px){ #nav-more-pop{display:none!important;} }
 
 /* ══ Compositor · disposición ══ */
 /* Generar: en su fila, después de los campos básicos */
@@ -4430,15 +4428,18 @@ button[data-cfn="compCompareConfirmPreview"]{background:var(--gold)!important;bo
 .fn-chip-deg{font-family:'Inter',sans-serif!important;font-size:12px!important;color:var(--fg2)!important;}
 .motion-insight{font-family:'Inter',sans-serif!important;font-size:14px!important;line-height:1.5!important;color:var(--fg2)!important;border-left:1px solid var(--ink5)!important;}
 
-/* Tableta (641–1023): pestañas principales + «Más», igual que en móvil, para que no se oculte ninguna */
-@media (min-width:641px) and (max-width:1023px){
+/* Tableta y computadora (≥ 641): el mismo menú que en el teléfono, con los mismos nombres y orden:
+   Explorar · Identificar · Componer · Tocar · Más (Melodía con acordes, Laboratorio, Progresiones, Rearmonizar) */
+@media (min-width:641px){
+  .nav-tab .full{display:none!important;}
+  .nav-tab .short{display:inline!important;}
   .nav-tab[onclick*="'chordmelody'"],.nav-tab[onclick*="'generator'"],.nav-tab[onclick*="'progressions'"],.nav-tab[onclick*="'reharmonize'"]{display:none!important;}
   #nav-more-btn{display:inline-flex!important;align-items:center;gap:6px;padding:7px 13px;border:0;background:none;color:var(--fg3);
     font-family:'Inter',sans-serif;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;}
   #nav-more-btn .nav-ico{display:none;}
   #nav-more-btn::after{content:'';width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:-4px 0 0 2px;}
   #nav-more-btn.active{color:var(--fg);}
-  #nav-more-pop{position:fixed;top:58px;right:12px;bottom:auto;z-index:610;flex-direction:column;min-width:240px;padding:6px;border-radius:14px;
+  #nav-more-pop{position:fixed;top:var(--more-y,58px);left:var(--more-x,auto);right:auto;bottom:auto;z-index:610;flex-direction:column;min-width:240px;padding:6px;border-radius:14px;
     background:var(--ink2);border:1px solid var(--ink4);box-shadow:0 8px 24px rgba(0,0,0,.55);}
   #nav-more-pop:not(.open){display:none!important;}
   #nav-more-pop.open{display:flex!important;}
@@ -53413,7 +53414,14 @@ const AU = (() => {
     pop.innerHTML = MORE.map(function(x){ return '<button type="button" role="menuitem" data-mode="' + x[0] + '">' + x[1] + '</button>'; }).join('');
     document.body.appendChild(pop);
     function close(){ pop.classList.remove('open'); more.setAttribute('aria-expanded', 'false'); }
-    more.addEventListener('click', function(e){ e.stopPropagation(); var o = pop.classList.toggle('open'); more.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+    more.addEventListener('click', function(e){
+      e.stopPropagation();
+      // en tableta y computadora el menú se abre justo debajo de «Más» (en el teléfono, sobre la barra inferior)
+      var r = more.getBoundingClientRect();
+      pop.style.setProperty('--more-x', Math.max(8, Math.min(r.left, window.innerWidth - 248)) + 'px');
+      pop.style.setProperty('--more-y', (r.bottom + 6) + 'px');
+      var o = pop.classList.toggle('open'); more.setAttribute('aria-expanded', o ? 'true' : 'false');
+    });
     pop.addEventListener('click', function(e){ var b = e.target.closest('button[data-mode]'); if (!b) return; close(); window.setMode(b.getAttribute('data-mode')); });
     document.addEventListener('click', function(e){ if (!pop.contains(e.target) && e.target !== more) close(); });
     function syncMore(){
