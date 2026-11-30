@@ -53039,6 +53039,30 @@ const AU = (() => {
     const score = expl - 0.09 * weak.length - 0.08 * Math.max(0, pcs.length - 3) + (bassOk ? 0.04 : 0);
     return { o, pcs, expl, weak, extra, bassOk, score };
   }
+  // Acorde «más completo»: tus notas + una nota ajena que suena fuerte. Se ofrece solo si explica claramente mejor que tu propuesta
+  // y mejor que todas las demás opciones (si no, solo confundiría).
+  function completeChord(mine, prof, ubass) {
+    if (!mine.length) return null;
+    const base = mine.reduce((x, y) => y.score > x.score ? y : x);
+    let found = null;
+    for (const m of mine) for (let add = 0; add < 12; add++) {
+      if (m.pcs.includes(add) || prof.rel[add] < 0.45) continue;
+      const set = m.pcs.concat(add); if (set.length > 4) continue;
+      const opts = [];
+      for (const r of set) for (const q in TH.QUAL) {
+        const ps = TH.QUAL[q].iv.map(i => TH.mod(r + i));
+        if (ps.length === set.length && ps.every(p => set.includes(p))) opts.push({ root: r, quality: q });
+      }
+      if (!opts.length) continue;
+      // nombre preferido: con raíz en el bajo que escribiste (Eb°/F# → F♯m6); si no, con tu misma raíz
+      const pref = x => (ubass != null && x.root === ubass ? 2 : 0) + (x.root === m.o.root ? 1 : 0);
+      opts.sort((x, y) => pref(y) - pref(x));
+      const o = { root: opts[0].root, quality: opts[0].quality, bass: ubass != null && ubass !== opts[0].root ? ubass : null, lbl: 'Más completo' };
+      const f = chordFit(o, prof); f.add = add; f.from = m;
+      if (f.score > base.score + 0.03 && (!found || f.score > found.score)) found = f;
+    }
+    return found;
+  }
   function proposeChord() {
     const txt = $('propIn').value.trim(), out = $('propOut'), c = S.song.chords[S.fixCi];
     if (!txt) { out.textContent = 'Escribe el acorde que escuchas, por ejemplo Eb°/F#, F#m7(b5) o D7/F#.'; return; }
@@ -53054,6 +53078,11 @@ const AU = (() => {
     const nm = o => TH.name(o, sh, fl, 'full'), note = p => TH.note(TH.mod(p + sh), fl);
     const seen = new Set(), cands = [];
     for (const o of S.fixOpts) { const k = o.root + '|' + o.quality + '|' + o.bass; if (!seen.has(k)) { seen.add(k); cands.push(chordFit(o, prof)); } }
+    // ¿Tu acorde se queda corto? Si suena fuerte una nota más, busca el acorde que reúne tus notas y esa (Eb°/F# + C♯ = F♯m6)
+    const mine0 = cands.filter(x => x.o.lbl === 'Tu propuesta'), full = completeChord(mine0, prof, pc.bass == null ? null : TH.mod(pc.bass - sh));
+    if (full && full.score > Math.max(...cands.map(x => x.score)) && !cands.some(x => x.o.root === full.o.root && x.o.quality === full.o.quality && (x.o.bass == null ? null : x.o.bass) === (full.o.bass == null ? null : full.o.bass))) {
+      S.fixOpts = S.fixOpts.concat(full.o); renderOpts(); cands.push(full);
+    }
     cands.sort((x, y) => y.score - x.score);
     const top = []; for (let p = 0; p < 12; p++) top.push(p); top.sort((x, y) => prof.rel[y] - prof.rel[x]);
     const heard = top.filter(p => prof.rel[p] >= 0.4).slice(0, 6).map(p => note(p) + (prof.rel[p] < 0.6 ? ' (débil)' : '')).join(' · ');
@@ -53062,9 +53091,12 @@ const AU = (() => {
     const sameSet = (x, y) => x.pcs.length === y.pcs.length && x.pcs.every(p => y.pcs.includes(p));
     // tu acorde tiene las mismas notas que otra opción (E6 = C♯m7): es el mismo acorde con otro nombre
     let tA = null, tB = null;
+    const fullC = full && cands.find(x => x.o.lbl === 'Más completo');
     for (const m of mine) { const o2 = cands.find(x => x !== m && x.o.lbl !== 'Tu propuesta' && sameSet(m, x)); if (o2) { tA = m; tB = o2; break; } }
     const close = mine.length && best.o.lbl !== 'Tu propuesta' && best.score - Math.max(...mine.map(m => m.score)) < 0.03;
-    if (tA) {
+    if (fullC && best === fullC) {
+      verdict = `<b>Vas bien: tu ${nm(fullC.from.o)} está dentro de ${nm(fullC.o)}.</b> Además de sus notas suena ${note(fullC.add)}; ${nm(fullC.o)} (${fullC.pcs.map(note).join(' ')}) las reúne todas y es el que mejor explica lo que suena.`;
+    } else if (tA) {
       const a = tA, o2 = tB;
       verdict = `<b>${nm(a.o)} y ${nm(o2.o)} tienen las mismas notas</b> (${a.pcs.map(note).join(' ')}): son el mismo acorde con otro nombre. Lo que los distingue es la nota del bajo, y aquí se oye más <b>${note(prof.bass)}</b>` +
         (prof.bass === (a.o.bass != null ? a.o.bass : a.o.root) ? `, que es la de tu ${nm(a.o)}.` : prof.bass === (o2.o.bass != null ? o2.o.bass : o2.o.root) ? `, que es la de ${nm(o2.o)}.` : '.');
