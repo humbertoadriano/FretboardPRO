@@ -12622,23 +12622,25 @@ function _acWatch(ac) {
   if (!ac || ac.__watched) return; ac.__watched = true;
   try { ac.addEventListener('statechange', function(){ if (ac === _AC && ac.state === 'interrupted') window._audioStale = true; }); } catch (e) {}
 }
-// Comprueba que el reloj del audio avanza: en iOS puede decir «running» y estar detenido (mudo)
+// Comprueba que el reloj del audio avanza: en iOS puede decir «running» y estar detenido (mudo).
+// Se mira tras 1.5 s: un contexto recién creado o con audífonos Bluetooth tarda a veces casi un segundo en
+// arrancar el reloj, y con 0.45 s se daba por roto un audio sano (aviso de más y reconstrucción en cada toque).
 function _acVerify(ac) {
   var t0 = ac.currentTime;
   setTimeout(function(){
-    if (ac !== _AC || document.visibilityState !== 'visible' || ac.state === 'closed') return;
+    if (ac !== _AC || document.visibilityState !== 'visible' || ac.state === 'closed' || ac.state === 'suspended') return;
     if (ac.currentTime - t0 < 0.05) { window._audioStale = true; _audioReady = false; _audioHint(); }
-  }, 450);
+  }, 1500);
 }
 
 function _ensureAudio() {
   _audioSessionPlayback();
   return new Promise(function(resolveRaw) {
-    // resume() puede no responder nunca mientras iOS mantiene interrumpido el audio: tras 700 ms se da por fallido,
+    // resume() puede no responder nunca mientras iOS mantiene interrumpido el audio: tras 1.5 s se da por fallido,
     // se marca para rehacer el contexto y el siguiente toque crea uno nuevo (antes se quedaba esperando sin sonido)
     var settled = false;
     function resolve(v) { if (settled) return; settled = true; clearTimeout(guard); resolveRaw(v); }
-    var guard = setTimeout(function(){ if (!settled) { window._audioStale = true; _audioReady = false; _audioHint(); resolve(false); } }, 700);
+    var guard = setTimeout(function(){ if (!settled) { window._audioStale = true; _audioReady = false; _audioHint(); resolve(false); } }, 1500);
     var _tl = function(){
       return typeof WAF_ENGINE !== 'undefined' ? WAF_ENGINE.getToneLabel() : 'Guitar';
     };
@@ -52565,12 +52567,13 @@ const AU = (() => {
     const c = ensureCtx(), p = c.resume(); // resume() se pide dentro del toque; no se espera antes de construir
     if (!sh) build(lastPos); sh.connect(gain); playing = true; lastWall = performance.now(); shown = Math.min(shown, lastPos);
     // si el reloj del audio no avanza (iOS interrumpido), se detiene, se marca para rehacerlo y se avisa: otro toque lo arregla
+    // (se mira tras 1.5 s: el reloj de un contexto nuevo o con Bluetooth puede tardar casi 1 s en arrancar)
     const t0 = c.currentTime;
     setTimeout(() => {
       if (c !== ctx || !playing || document.visibilityState !== 'visible' || c.currentTime - t0 >= 0.05) return;
-      const at = time(); stale = true; pause(); lastPos = at; shown = at; onEnd(); if (typeof _audioHint === 'function') _audioHint();
-    }, 500);
-    await Promise.race([p.catch(() => {}), new Promise(r => setTimeout(r, 700))]);
+      const at = Math.max(0, time() - 1.5 * rate); stale = true; pause(); lastPos = at; shown = at; onEnd(); if (typeof _audioHint === 'function') _audioHint();
+    }, 1500);
+    await Promise.race([p.catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
   }
   function pause() { if (sh && playing) sh.disconnect(); playing = false; }
   function seek(t) {
