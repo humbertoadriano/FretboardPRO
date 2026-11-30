@@ -4056,8 +4056,6 @@ header{
 @media (max-width:640px){
   .comp-drawer{z-index:700!important;} /* abierto, cubre la barra inferior; cerrado, queda fuera de pantalla */
 }
-/* El menú «Más» solo existe en móvil */
-@media (min-width:1024px){ #nav-more-pop{display:none!important;} }
 
 /* ══ Compositor · disposición ══ */
 /* Generar: en su fila, después de los campos básicos */
@@ -4430,15 +4428,18 @@ button[data-cfn="compCompareConfirmPreview"]{background:var(--gold)!important;bo
 .fn-chip-deg{font-family:'Inter',sans-serif!important;font-size:12px!important;color:var(--fg2)!important;}
 .motion-insight{font-family:'Inter',sans-serif!important;font-size:14px!important;line-height:1.5!important;color:var(--fg2)!important;border-left:1px solid var(--ink5)!important;}
 
-/* Tableta (641–1023): pestañas principales + «Más», igual que en móvil, para que no se oculte ninguna */
-@media (min-width:641px) and (max-width:1023px){
+/* Tableta y computadora (≥ 641): el mismo menú que en el teléfono, con los mismos nombres y orden:
+   Explorar · Identificar · Componer · Tocar · Más (Melodía con acordes, Laboratorio, Progresiones, Rearmonizar) */
+@media (min-width:641px){
+  .nav-tab .full{display:none!important;}
+  .nav-tab .short{display:inline!important;}
   .nav-tab[onclick*="'chordmelody'"],.nav-tab[onclick*="'generator'"],.nav-tab[onclick*="'progressions'"],.nav-tab[onclick*="'reharmonize'"]{display:none!important;}
   #nav-more-btn{display:inline-flex!important;align-items:center;gap:6px;padding:7px 13px;border:0;background:none;color:var(--fg3);
     font-family:'Inter',sans-serif;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;}
   #nav-more-btn .nav-ico{display:none;}
   #nav-more-btn::after{content:'';width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:-4px 0 0 2px;}
   #nav-more-btn.active{color:var(--fg);}
-  #nav-more-pop{position:fixed;top:58px;right:12px;bottom:auto;z-index:610;flex-direction:column;min-width:240px;padding:6px;border-radius:14px;
+  #nav-more-pop{position:fixed;top:var(--more-y,58px);left:var(--more-x,auto);right:auto;bottom:auto;z-index:610;flex-direction:column;min-width:240px;padding:6px;border-radius:14px;
     background:var(--ink2);border:1px solid var(--ink4);box-shadow:0 8px 24px rgba(0,0,0,.55);}
   #nav-more-pop:not(.open){display:none!important;}
   #nav-more-pop.open{display:flex!important;}
@@ -4661,13 +4662,14 @@ button[data-cfn="compCompareConfirmPreview"]{background:var(--gold)!important;bo
 #toc-stageBar{display:none}
 body.toc-stage header,body.toc-stage #guitar-bar,body.toc-stage #comp-drawer,body.toc-stage #toc-head,body.toc-stage #toc-loadView,
 body.toc-stage #toc-playView > :not(#toc-bigView):not(#toc-stageBar){display:none!important}
-body.toc-stage #toc-stageBar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;margin-bottom:12px}
+body.toc-stage #toc-stageBar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;margin-bottom:12px}
 body.toc-stage #toc-stageBar .toc-stitle{font:700 15px 'Inter',sans-serif;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.toc-stage #toc-stageBar .toc-sbtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:1px solid var(--ink5);background:var(--ink3);
   color:var(--fg);border-radius:22px;font:600 14px 'Inter',sans-serif;cursor:pointer}
 body.toc-stage #toc-stageNote{grid-column:1/-1;min-height:40px;border:1px dashed var(--gold);background:transparent;color:var(--gold);border-radius:var(--r2);
   font:600 13px 'Inter',sans-serif;cursor:pointer}
 body.toc-stage #toc-stageNote[hidden]{display:none}
+body.toc-stage #toc-stageBar #toc-stageStep[aria-pressed="true"]{border-color:var(--fg3);color:var(--fg);background:var(--ink5);font-weight:600}
 body.toc-stage #panel-tocar{padding-top:max(12px,env(safe-area-inset-top,0px))}
 body.toc-stage #panel-tocar .toc-big{font-size:clamp(76px,24vw,180px)}
 body.toc-stage #panel-tocar .toc-nextname{font-size:clamp(28px,8vw,56px)}
@@ -4691,6 +4693,18 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
 #panel-tocar #toc-nowTier{display:block;width:max-content;box-sizing:border-box;height:28px;line-height:18px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
 #panel-tocar #toc-nowTier.toc-hidden{display:block!important;visibility:hidden}
 #panel-tocar #toc-nowChord{white-space:nowrap;overflow:hidden;display:flex;align-items:flex-end}
+/* Cambiar tono o capo (o que cambie el acorde al reproducir) no mueve la pantalla: lo que depende de ellos
+   tiene alto fijo. iOS no compensa el desplazamiento como Chrome, así que cualquier cambio de alto movía los botones. */
+#panel-tocar #toc-capoCap{line-height:18px;height:36px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+#panel-tocar #toc-nowDiagram:empty + #toc-capoCap{display:-webkit-box;visibility:hidden}
+#panel-tocar #toc-nextChord{line-height:1.25;height:1.25em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#panel-tocar #toc-capoNote{line-height:16px;margin:12px 0 0}
+#panel-tocar #toc-capoNote:empty{display:none}
+#panel-tocar #toc-songMeta{line-height:16px;height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#panel-tocar .toc-strip .toc-sn{line-height:1.25;height:1.25em}
+#panel-tocar .toc-step output{line-height:20px;height:20px;white-space:nowrap}
+#panel-tocar .toc-step output:has(small){height:36px}
+#panel-tocar .toc-step output small{line-height:16px;height:16px;overflow:hidden;text-overflow:ellipsis}
 
 </style>
 </head>
@@ -5355,7 +5369,6 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
         <div><div class="toc-lbl">Sigue</div><div class="toc-nextname" id="toc-nextChord">—</div></div>
         <div class="toc-dots" id="toc-dots" aria-label="Tiempos hasta el cambio"></div>
       </div>
-      <div class="toc-capo" id="toc-capoNote"></div>
     </div>
 
     <div id="toc-generalView" class="toc-hidden">
@@ -5379,9 +5392,12 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
           <div class="toc-step"><button class="toc-btn" data-tact="capo" data-v="-1" aria-label="Bajar capo">−</button><output id="toc-capoOut">Sin capo</output><button class="toc-btn" data-tact="capo" data-v="1" aria-label="Subir capo">+</button></div></div>
         <div class="toc-row"><span class="ctrl-lbl">Velocidad</span>
           <div class="toc-pills" id="toc-rateSeg"><button class="toc-btn" data-tact="rate" data-v="0.6">60%</button><button class="toc-btn" data-tact="rate" data-v="0.75">75%</button><button class="toc-btn" data-tact="rate" data-v="0.9">90%</button><button class="toc-btn" data-tact="rate" data-v="1" aria-pressed="true">100%</button></div></div>
+        <div class="toc-row"><span class="ctrl-lbl">Avance</span>
+          <div class="toc-pills" id="toc-stepSeg"><button class="toc-btn" data-tact="step" data-v="0" aria-pressed="true">Continuo</button><button class="toc-btn" data-tact="step" data-v="1" aria-pressed="false">Acorde a acorde</button></div></div>
         <div class="toc-row"><span class="ctrl-lbl">Acordes</span>
           <div class="toc-pills" id="toc-lvlSeg"><button class="toc-btn" data-tact="lvl" data-v="triad">Triadas</button><button class="toc-btn" data-tact="lvl" data-v="seventh">Séptimas</button><button class="toc-btn" data-tact="lvl" data-v="full" aria-pressed="true">Completo</button></div></div>
       </div>
+      <div class="toc-capo" id="toc-capoNote"></div>
     </div>
 
     <div class="card toc-stack">
@@ -52471,7 +52487,8 @@ const AU = (() => {
 // ===== Interfaz =====
 (() => {
   const $ = id => document.getElementById('toc-' + id);
-  const S = { abbr: false, chartOn: false, song: null, audioFile: null, tr: 0, capo: 0, capoTouched: false, level: 'full', rate: 1, fixes: {}, cur: -1, curBar: -1, raf: 0 };
+  const S = { abbr: false, chartOn: false, song: null, audioFile: null, tr: 0, capo: 0, capoTouched: false, level: 'full', rate: 1, fixes: {}, cur: -1, curBar: -1, raf: 0, step: false, stepIdx: -1, stepNext: -1, stepStopT: 0, stepArm: true, wasPlaying: false };
+  try { S.step = localStorage.getItem('toc:step') === '1'; } catch (e) {}
   const storeKey = () => 'tocar:' + S.song.meta.title + ':' + Math.round(S.song.meta.duration);
   const fixKey = () => storeKey() + (S.chartOn ? ':fix-cifra' : ':fix');
   const chordOf = (c) => S.fixes[c.beat] ? Object.assign({}, c, S.fixes[c.beat]) : c;
@@ -52661,6 +52678,7 @@ const AU = (() => {
     $('capoNote').textContent = S.capo ? `Con capo ${S.capo}: los nombres son los acordes que suenan (${kn(sh)}); las formas se tocan como en ${kn(sh - S.capo)}.` : '';
     document.querySelectorAll('#toc-rateSeg .toc-btn').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === S.rate)));
     document.querySelectorAll('#toc-lvlSeg .toc-btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.level)));
+    syncStep();
     $('songMeta').textContent = `${kn(sh)} · ${S.song.tempo.meter}/4 · ${Math.round(S.song.tempo.bpm * S.rate)} bpm`;
     renderBars(); S.cur = -2; tick(true);
   }
@@ -52709,8 +52727,38 @@ const AU = (() => {
     const bass = ch.bass != null ? `<span class="bass">/${TH.note(ch.bass + shift, fl)}</span>` : '';
     return `<span class="root">${r}</span>${rest}${bass}`;
   }
+  // «Acorde a acorde»: la reproducción se detiene al final de cada acorde (queda a la vista el que acaba de sonar)
+  // y «Reproducir» sigue con el siguiente. Se arma al empezar a sonar o tras un salto (barra, −5, compás).
+  function syncStep() {
+    document.querySelectorAll('#toc-stepSeg .toc-btn').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === '1') === S.step)));
+    const sb = document.getElementById('toc-stageStep'); if (sb) sb.setAttribute('aria-pressed', String(S.step));
+  }
+  function setStep(on) {
+    S.step = !!on; S.stepArm = true;
+    try { localStorage.setItem('toc:step', S.step ? '1' : '0'); } catch (e) {}
+    syncStep(); toast(S.step ? 'Acorde a acorde: se detiene al final de cada acorde' : 'Reproducción continua');
+  }
+  function stepCheck(t) {
+    const ch = S.song.chords, playing = AU.playing;
+    if (playing && !S.wasPlaying) S.stepArm = true; // empezó a sonar (los saltos con −5 o un compás arman en su botón)
+    S.wasPlaying = playing;
+    if (!S.step || !playing) return;
+    if (S.stepArm) {
+      S.stepIdx = TH.idxAt(ch, t + 0.1, c => c.start);
+      // al reanudar tras una parada, el reloj arranca unas décimas antes (latencia): va al acorde siguiente
+      if (S.stepNext >= 0 && Math.abs(t - S.stepStopT) < 0.5) S.stepIdx = Math.max(S.stepIdx, S.stepNext);
+      S.stepNext = -1; S.stepArm = false; return;
+    }
+    const nx = ch[S.stepIdx + 1];
+    if (nx && t >= nx.start) {
+      S.stepStopT = Math.max(0, nx.start - 0.05); S.stepNext = S.stepIdx + 1;
+      AU.pause(); AU.seek(S.stepStopT); S.wasPlaying = false; S.stepArm = true;
+      const b = $('playBtn'); b.textContent = '▶'; b.setAttribute('aria-label', 'Reproducir');
+    }
+  }
   function tick(force) {
     if (!S.song) return; // entre canciones (analizando otra) el bucle sigue vivo sin canción
+    stepCheck(AU.time());
     const t = AU.time(), ch = S.song.chords, beats = S.song.beats;
     const i = TH.idxAt(ch, t, c => c.start), bi = TH.idxAt(beats, t);
     const bar = S.bars ? TH.idxAt(S.bars, bi, b => b.start) : -1;
@@ -52849,13 +52897,14 @@ const AU = (() => {
     if (act === 'back2lib') return backToLib();
     if (act === 'download') return downloadSong();
     if (act === 'play') { if (AU.playing) { AU.pause(); b.textContent = '▶'; b.setAttribute('aria-label', 'Reproducir'); } else { await AU.play(); b.textContent = '❚❚'; b.setAttribute('aria-label', 'Pausa'); } return; }
-    if (act === 'back') { AU.seek(AU.time() - 5); return; }
+    if (act === 'back') { AU.seek(AU.time() - 5); S.stepArm = true; S.stepNext = -1; return; }
     if (act === 'tr') { S.tr = Math.max(-6, Math.min(6, S.tr + +v)); AU.setSemis(S.tr); if (!S.capoTouched) S.capo = TH.bestCapo(S.song.chords.map(chordOf), S.tr); renderControls(); return; }
     if (act === 'capo') { S.capo = Math.max(0, Math.min(9, S.capo + +v)); S.capoTouched = true; renderControls(); return; }
     if (act === 'rate') { S.rate = +v; AU.setRate(S.rate); renderControls(); return; }
     if (act === 'lvl') { S.level = v; renderControls(); return; }
+    if (act === 'step') return setStep(v === '1');
     if (act === 'view') return setView(v);
-    if (act === 'seek') { if (longFired) { longFired = false; return; } const c = S.song.chords[+b.dataset.ci]; const bar = b.closest('.toc-bar'); const bb = S.bars[+bar.dataset.bar]; AU.seek(b.dataset.cont === '1' ? S.song.beats[bb.start] : c.start); S.cur = -2; return; }
+    if (act === 'seek') { if (longFired) { longFired = false; return; } const c = S.song.chords[+b.dataset.ci]; const bar = b.closest('.toc-bar'); const bb = S.bars[+bar.dataset.bar]; AU.seek(b.dataset.cont === '1' ? S.song.beats[bb.start] : c.start); S.cur = -2; S.stepArm = true; S.stepNext = -1; return; }
     if (act === 'pick') return pick(+b.dataset.k);
     if (act === 'hear') { const o = S.fixOpts[+b.dataset.k], sh = S.capo ? shapeShift() : S.tr; return AU.preview(o.root + S.tr, TH.levelQ(o.quality, 'full')); }
     if (act === 'chart') return openChart();
@@ -52869,9 +52918,9 @@ const AU = (() => {
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
   const seek = $('seek');
   seek.addEventListener('input', () => { S.dragging = true; $('time').textContent = fmt(seek.value / 1000 * (AU.duration || S.song.meta.duration)); });
-  seek.addEventListener('change', () => { S.dragging = false; AU.seek(seek.value / 1000 * AU.duration); S.cur = -2; });
+  seek.addEventListener('change', () => { S.dragging = false; AU.seek(seek.value / 1000 * AU.duration); S.cur = -2; S.stepArm = true; S.stepNext = -1; });
   AU.onEnd = () => { $('playBtn').textContent = '▶'; };
-  window.__TOCAR = { get started() { return !!S.started; }, pauseIfPlaying() { if (AU.playing) { AU.pause(); $('playBtn').textContent = '▶'; } }, setView,  S, AU, start, openFix, tick, applyChart,
+  window.__TOCAR = { get started() { return !!S.started; }, pauseIfPlaying() { if (AU.playing) { AU.pause(); $('playBtn').textContent = '▶'; } }, setView, setStep,  S, AU, start, openFix, tick, applyChart,
     TH, chordOf, flatsFor, shapeShift, storeKey, store, renderBars, closeSheet, redraw() { S.cur = -2; tick(true); } }; // ganchos de prueba
 })();
 
@@ -53365,7 +53414,14 @@ const AU = (() => {
     pop.innerHTML = MORE.map(function(x){ return '<button type="button" role="menuitem" data-mode="' + x[0] + '">' + x[1] + '</button>'; }).join('');
     document.body.appendChild(pop);
     function close(){ pop.classList.remove('open'); more.setAttribute('aria-expanded', 'false'); }
-    more.addEventListener('click', function(e){ e.stopPropagation(); var o = pop.classList.toggle('open'); more.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+    more.addEventListener('click', function(e){
+      e.stopPropagation();
+      // en tableta y computadora el menú se abre justo debajo de «Más» (en el teléfono, sobre la barra inferior)
+      var r = more.getBoundingClientRect();
+      pop.style.setProperty('--more-x', Math.max(8, Math.min(r.left, window.innerWidth - 248)) + 'px');
+      pop.style.setProperty('--more-y', (r.bottom + 6) + 'px');
+      var o = pop.classList.toggle('open'); more.setAttribute('aria-expanded', o ? 'true' : 'false');
+    });
     pop.addEventListener('click', function(e){ var b = e.target.closest('button[data-mode]'); if (!b) return; close(); window.setMode(b.getAttribute('data-mode')); });
     document.addEventListener('click', function(e){ if (!pop.contains(e.target) && e.target !== more) close(); });
     function syncMore(){
@@ -53881,8 +53937,7 @@ const AU = (() => {
     // Leyenda bajo el diagrama: traste del capo, forma que se toca y acorde que suena
     var cap = document.getElementById('toc-capoCap');
     if (!cap){ cap = document.createElement('div'); cap.id = 'toc-capoCap'; svg.parentNode.insertBefore(cap, svg.nextSibling); }
-    cap.textContent = capo ? ('Capo en el traste ' + capo + ' · se toca con la forma de ' + d.shapeChord) : '';
-    cap.hidden = !capo;
+    cap.textContent = capo ? ('Capo en el traste ' + capo + ' · se toca con la forma de ' + d.shapeChord) : 'Sin capo';
   };
 
   // Etiquetas de estado en español sentence-case y cifras con ♭/♯ ya vienen de Tocar; aquí solo tipografía mínima
@@ -54573,11 +54628,12 @@ const AU = (() => {
   function stageBar(){
     var b = $('toc-stageBar'); if (b) return b;
     b = document.createElement('div'); b.id = 'toc-stageBar';
-    b.innerHTML = '<div class="toc-stitle" id="toc-stageTitle"></div><button type="button" class="toc-sbtn" id="toc-stageExit" aria-label="Salir del modo tocar">' +
+    b.innerHTML = '<div class="toc-stitle" id="toc-stageTitle"></div><button type="button" class="toc-sbtn" id="toc-stageStep" aria-pressed="false">Acorde a acorde</button><button type="button" class="toc-sbtn" id="toc-stageExit" aria-label="Salir del modo tocar">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Salir</span></button>' +
       '<button type="button" id="toc-stageNote" hidden>La pantalla puede apagarse · toca para mantenerla encendida</button>';
     var pv = $('toc-playView'); pv.insertBefore(b, pv.firstChild);
     $('toc-stageExit').addEventListener('click', exitStage);
+    $('toc-stageStep').addEventListener('click', function(){ var t = T(); if (t && t.setStep) t.setStep(!t.S.step); });
     $('toc-stageNote').addEventListener('click', function(){ lastActive = Date.now(); wake(true); });
     return b;
   }
@@ -54586,6 +54642,7 @@ const AU = (() => {
     stageBar(); stageOn = true; lastActive = Date.now();
     prevView = t.S.view || 'big'; if (prevView !== 'big') t.setView('big');
     $('toc-stageTitle').textContent = $('toc-songTitle') ? $('toc-songTitle').textContent : '';
+    $('toc-stageStep').setAttribute('aria-pressed', String(!!t.S.step));
     document.body.classList.add('toc-stage');
     wake(true);
     var el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen;
