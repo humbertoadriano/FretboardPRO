@@ -3456,6 +3456,39 @@ header{
 #panel-tocar .toc-cell.toc-fixed{text-decoration:underline solid var(--teal);text-underline-offset:4px}
 #panel-tocar .toc-cell.toc-cur{background:rgba(240,180,41,.16);color:var(--gold);box-shadow:inset 0 -3px 0 var(--gold)}
 #panel-tocar .toc-legend{font-size:11px;color:var(--fg3);margin:4px 0 10px}
+/* secciones */
+#panel-tocar .toc-sechead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+#panel-tocar .toc-secs{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;-webkit-overflow-scrolling:touch}
+#panel-tocar .toc-sec{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:88px;min-height:56px;padding:8px 12px;background:var(--ink2);border:1px solid var(--ink4);border-radius:var(--r2);color:var(--fg);font-family:'Inter',sans-serif;cursor:pointer;text-align:left}
+#panel-tocar .toc-sec b{font-size:16px;font-weight:700}
+#panel-tocar .toc-sec small{font-size:12px;color:var(--fg3)}
+#panel-tocar .toc-sec.toc-now{border-color:var(--fg3)}
+#panel-tocar .toc-sec[aria-pressed="true"]{background:rgba(240,180,41,.16);border-color:var(--gold)}
+#panel-tocar .toc-sec[aria-pressed="true"] b{color:var(--gold)}
+#panel-tocar .toc-secrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+#panel-tocar .toc-secrow .toc-btn{min-height:44px}
+#panel-tocar .toc-sechint,.toc-sheet .toc-sechint{font-size:13px;color:var(--fg2);margin:8px 0 0;line-height:1.45}
+#panel-tocar .toc-bar[data-sec]{border-left:3px solid var(--fg3)}
+#panel-tocar .toc-bar[data-sec]::after{content:attr(data-sec);position:absolute;top:2px;right:6px;font-family:'Inter',sans-serif;font-size:12px;font-weight:600;color:var(--fg2);pointer-events:none;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toc-sheet .toc-secnames{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;margin:12px 0}
+.toc-sheet .toc-secnames b{font-family:'Inter',sans-serif;font-size:16px}
+.toc-sheet .toc-secnames input{min-height:44px;background:var(--ink3);border:1px solid var(--ink5);border-radius:10px;color:var(--fg);font-family:'Inter',sans-serif;font-size:15px;padding:0 12px}
+.toc-sheet .toc-seclist{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.toc-sheet .toc-secitem{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px;background:var(--ink3);border:1px solid var(--ink5);border-radius:10px}
+.toc-sheet .toc-secitem .toc-secname{flex:1 1 120px;font-family:'Inter',sans-serif;font-size:14px;color:var(--fg)}
+.toc-sheet .toc-secitem .toc-secname small{display:block;font-size:12px;color:var(--fg3)}
+.toc-sheet .toc-secitem select{min-height:44px;background:var(--ink2);border:1px solid var(--ink5);border-radius:10px;color:var(--fg);font-size:15px;padding:0 8px}
+.toc-sheet .toc-secitem .toc-btn{min-height:44px;min-width:44px}
+.toc-sheet .toc-secacts{display:flex;gap:8px;flex-wrap:wrap}
+.toc-sheet .toc-secplay{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 8px;position:sticky;top:-16px;z-index:2;background:var(--ink2);padding:8px 0}
+.toc-sheet .toc-secnlbl{margin-top:4px}
+.toc-sheet .toc-secitem select{width:64px;flex:none}
+.toc-sheet .toc-secplay .toc-btn{min-height:44px;min-width:44px}
+.toc-sheet .toc-secplay .toc-time{font-family:'JetBrains Mono',monospace;font-size:14px;color:var(--fg2);min-width:44px}
+.toc-sheet .toc-secitem.toc-now{border-color:var(--gold);background:rgba(240,180,41,.10)}
+.toc-sheet .toc-secitem.toc-now .toc-secname{color:var(--gold)}
+.toc-sheet .toc-secitem.toc-sel{box-shadow:inset 3px 0 0 var(--gold)}
+.toc-sheet .toc-secacts .toc-btn{min-height:44px}
 
 /* controles */
 #panel-tocar .toc-row{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
@@ -5497,6 +5530,16 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
         <div><div class="toc-lbl">Ahora</div><div class="toc-sn toc-gold" id="toc-stripNow">—</div></div>
         <div><div class="toc-lbl">Sigue</div><div class="toc-sn" id="toc-stripNext">—</div></div>
       </div>
+    </div>
+
+    <div class="card toc-secCard" id="toc-secCard" hidden>
+      <div class="toc-sechead"><div class="toc-lbl">Secciones</div><button class="toc-btn" data-tact="secedit" aria-label="Editar las secciones">Editar</button></div>
+      <div class="toc-secs" id="toc-secs" role="group" aria-label="Secciones de la canción"></div>
+      <div class="toc-secrow">
+        <button class="toc-btn" data-tact="secloop" id="toc-secLoop" aria-pressed="false">Repetir la sección</button>
+        <button class="toc-btn" data-tact="secall" id="toc-secAll" hidden>Toda la canción</button>
+      </div>
+      <p class="toc-sechint" id="toc-secHint">Toca una sección para escucharla sola. Las secciones con la misma letra suenan igual.</p>
     </div>
 
     <div class="card" id="toc-barsCard">
@@ -49861,6 +49904,26 @@ window.fmDeleteSection = fmDeleteSection;
     <button class="toc-btn" data-tact="close">Cerrar</button>
   </div>
 </section>
+<section class="toc-sheet toc-hidden" id="toc-secSheet" role="dialog" aria-modal="true" aria-labelledby="toc-secTitle">
+  <div class="toc-in">
+    <h3 id="toc-secTitle">Editar secciones</h3>
+    <p class="toc-sechint">El nombre se aplica a todas las secciones con la misma letra. Mueve un inicio de compás en compás, une una sección con la anterior o divide la que está sonando.</p>
+    <div class="toc-secplay">
+      <button class="toc-btn toc-primary" data-tact="secplay" id="toc-secPlay" aria-label="Reproducir">▶</button>
+      <span class="toc-time" id="toc-secTime">0:00</span>
+      <button class="toc-btn" data-tact="secloop" id="toc-secLoop2" aria-pressed="false">Repetir la sección</button>
+      <button class="toc-btn" data-tact="secall" id="toc-secAll2" hidden>Toda la canción</button>
+    </div>
+    <div class="toc-seclist" id="toc-secList"></div>
+    <div class="toc-lbl toc-secnlbl">Nombres de las letras</div>
+    <div class="toc-secnames" id="toc-secNames"></div>
+    <div class="toc-secacts">
+      <button class="toc-btn" data-tact="secsplit">Dividir donde va la reproducción</button>
+      <button class="toc-btn" data-tact="secreset">Volver a las detectadas</button>
+      <button class="toc-btn toc-primary" data-tact="secdone">Listo</button>
+    </div>
+  </div>
+</section>
 <section class="toc-sheet toc-hidden" id="toc-chartSheet" role="dialog" aria-modal="true" aria-labelledby="toc-chartTitle">
   <div class="toc-in">
     <h3 id="toc-chartTitle">Pegar cifra</h3>
@@ -50393,7 +50456,7 @@ window.fmDeleteSection = fmDeleteSection;
 (function (G) {
   'use strict';
   const CL = G.CL = G.CL || {};
-  const VERSION = '1.0.0-web';
+  const VERSION = '1.1.0-web';
 
   // ---------------------------------------------------------------- theory (mirrors analyzer.py)
   const PC_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -50931,6 +50994,137 @@ window.fmDeleteSection = fmDeleteSection;
 
 
 
+  // ── Secciones (v1.1) ──────────────────────────────────────────────────────────────────────────────────────────
+  // Per-beat sound features kept in the song (so sections can be recomputed and edited without the audio):
+  // 13 cepstral coefficients of the log-CQT (timbre, like MFCC) + 12 chroma, quantized to bytes with per-feature range.
+  function beatTex(mag, nFr, fps, beats, dur) {
+    const B = beats.length, NF = 25, raw = new Float64Array(B * NF), lc = new Float64Array(144);
+    const dct = []; for (let c = 0; c < 13; c++) { const r = new Float64Array(144); for (let k = 0; k < 144; k++) r[k] = Math.cos(Math.PI * c * (k + 0.5) / 144); dct.push(r); }
+    for (let b = 0; b < B; b++) {
+      const t0 = beats[b], t1 = b + 1 < B ? beats[b + 1] : dur, f0 = Math.floor(t0 * fps), f1 = Math.max(f0 + 1, Math.floor(t1 * fps));
+      lc.fill(0); let n = 0;
+      for (let f = f0; f < Math.min(f1, nFr); f++) { n++; for (let k = 0; k < 144; k++) lc[k] += mag[f * 144 + k]; }
+      const ch = new Float64Array(12); let cz = 0;
+      for (let k = 0; k < 144; k++) { const v = n ? lc[k] / n : 0; lc[k] = Math.log(1e-3 + v); ch[((k + 1) >> 1) % 12] += v; }
+      for (let c = 0; c < 13; c++) { let z = 0; for (let k = 0; k < 144; k++) z += dct[c][k] * lc[k]; raw[b * NF + c] = z / 144; }
+      for (let j = 0; j < 12; j++) cz = Math.max(cz, ch[j]); for (let j = 0; j < 12; j++) raw[b * NF + 13 + j] = cz ? ch[j] / cz : 0;
+    }
+    const lo = [], hi = [], q = new Uint8Array(B * NF);
+    for (let j = 0; j < NF; j++) {
+      let a = Infinity, z = -Infinity; for (let b = 0; b < B; b++) { const v = raw[b * NF + j]; if (v < a) a = v; if (v > z) z = v; }
+      if (!(z > a)) z = a + 1; lo.push(+a.toFixed(4)); hi.push(+z.toFixed(4));
+      for (let b = 0; b < B; b++) q[b * NF + j] = Math.round((raw[b * NF + j] - a) / (z - a) * 255);
+    }
+    return { fmt: 'cep13+chroma12', n: NF, lo, hi, q: b64(q) };
+  }
+  function unb64(s) {
+    if (typeof atob !== 'undefined') { const bin = atob(s), o = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) o[i] = bin.charCodeAt(i); return o; }
+    return new Uint8Array(Buffer.from(s, 'base64'));
+  }
+  // symmetric eigen-decomposition (cyclic Jacobi): returns eigenvalues ascending and eigenvectors as columns
+  function jacobiEig(A, n) {
+    const a = Float64Array.from(A), V = new Float64Array(n * n); for (let i = 0; i < n; i++) V[i * n + i] = 1;
+    for (let sweep = 0; sweep < 60; sweep++) {
+      let off = 0; for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) off += a[p * n + q] ** 2;
+      if (off < 1e-14) break;
+      for (let p = 0; p < n - 1; p++) for (let q = p + 1; q < n; q++) {
+        const apq = a[p * n + q]; if (Math.abs(apq) < 1e-15) continue;
+        const th = (a[q * n + q] - a[p * n + p]) / (2 * apq), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+        for (let k = 0; k < n; k++) { const akp = a[k * n + p], akq = a[k * n + q]; a[k * n + p] = c * akp - s * akq; a[k * n + q] = s * akp + c * akq; }
+        for (let k = 0; k < n; k++) { const apk = a[p * n + k], aqk = a[q * n + k]; a[p * n + k] = c * apk - s * aqk; a[q * n + k] = s * apk + c * aqk; }
+        for (let k = 0; k < n; k++) { const vkp = V[k * n + p], vkq = V[k * n + q]; V[k * n + p] = c * vkp - s * vkq; V[k * n + q] = s * vkp + c * vkq; }
+      }
+    }
+    const idx = Array.from({ length: n }, (_, i) => i).sort((x, y) => a[x * n + x] - a[y * n + y]);
+    return { val: idx.map(i => a[i * n + i]), vec: idx.map(i => { const v = new Float64Array(n); for (let k = 0; k < n; k++) v[k] = V[k * n + i]; return v; }) };
+  }
+  // Song sections from the song alone (McFee & Ellis 2014, «Analyzing song structure with spectral clustering»):
+  // bar-level recurrence of the harmony (what comes back later) + continuity of the timbre between neighbouring bars,
+  // balanced into one graph; its first Laplacian eigenvectors, clustered, give a section type per bar. Changes of type
+  // are boundaries; segments of the same type share a letter (A, B, C…).
+  // medido en 26 canciones de RWC-P con la estructura anotada de SALAMI: límites F 0.59 (±3 s), agrupación por pares F 0.65
+  CL.SECT = { m: 6, k: 4, med: 3, mu: 0, minBars: 2, delay: 0 };
+  CL.sections = function (song, opt) {
+    const O = Object.assign({}, CL.SECT, opt || {});
+    const pos = song.beatPos, beats = song.beats, B = beats.length; if (B < 16) return [];
+    const m = (song.tempo && song.tempo.meter) || 4;
+    // per-beat harmony (chroma) and timbre
+    let C = null, Tm = null, NT = 0;
+    if (song.tex && song.tex.q && song.tex.n === 25) {
+      const q = unb64(song.tex.q), lo = song.tex.lo, hi = song.tex.hi; C = new Float64Array(B * 12); NT = 13; Tm = new Float64Array(B * NT);
+      for (let b = 0; b < B; b++) { for (let j = 0; j < 13; j++) Tm[b * 13 + j] = lo[j] + q[b * 25 + j] / 255 * (hi[j] - lo[j]); for (let j = 0; j < 12; j++) C[b * 12 + j] = lo[13 + j] + q[b * 25 + 13 + j] / 255 * (hi[13 + j] - lo[13 + j]); }
+    } else if (song.post) { // older songs: chroma from the chord posteriors (12 roots × 4 families folded), no timbre
+      const q = unb64(song.post.p48), sc = song.post.scale || 255; C = new Float64Array(B * 12);
+      for (let b = 0; b < B; b++) for (let r = 0; r < 12; r++) for (let f = 0; f < 4; f++) C[b * 12 + r] += q[b * 48 + r * 4 + f] / sc;
+    } else return [];
+    // bars (downbeat to downbeat); a short leading partial bar joins the first one
+    const bars = []; for (let b = 0; b < B; b++) if (pos[b] === 1 || b === 0) bars.push(b);
+    if (bars.length > 1 && bars[1] - bars[0] < m / 2) bars.splice(1, 1);
+    const n = bars.length; if (n < 8) return [];
+    const bEnd = i => i + 1 < n ? bars[i + 1] : B;
+    // bar features: chroma per beat in order (m beats) + time delay of the next O.delay bars; timbre mean per bar
+    const DC = m * 12, X = new Float64Array(n * DC), Y = Tm ? new Float64Array(n * NT) : null;
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < m; k++) { const b = Math.min(bars[i] + k, bEnd(i) - 1); for (let j = 0; j < 12; j++) X[i * DC + k * 12 + j] = Math.sqrt(Math.max(0, C[b * 12 + j])); }
+      let z = 0; for (let x = 0; x < DC; x++) z += X[i * DC + x] ** 2; z = Math.sqrt(z) || 1; for (let x = 0; x < DC; x++) X[i * DC + x] /= z;
+      if (Y) { const nb = bEnd(i) - bars[i]; for (let b = bars[i]; b < bEnd(i); b++) for (let j = 1; j < NT; j++) Y[i * NT + j] += Tm[b * NT + j] / nb; }
+    }
+    const simX = (i, j) => { let c = 0, nn = 0; for (let d = 0; d <= O.delay; d++) { if (i + d >= n || j + d >= n) break; let s = 0; for (let x = 0; x < DC; x++) s += X[(i + d) * DC + x] * X[(j + d) * DC + x]; c += s; nn++; } return nn ? c / nn : 0; };
+    // recurrence: mutual k nearest neighbours (no self/adjacent), then a median filter along the diagonals
+    const K = O.k || Math.max(2, Math.round(1 + 2 * Math.log2(n))), S = new Float64Array(n * n), R = new Float64Array(n * n);
+    for (let i = 0; i < n; i++) for (let j = i; j < n; j++) S[i * n + j] = S[j * n + i] = simX(i, j);
+    const nn = new Uint8Array(n * n);
+    for (let i = 0; i < n; i++) { const row = []; for (let j = 0; j < n; j++) if (Math.abs(i - j) > 1) row.push([S[i * n + j], j]); row.sort((a, b) => b[0] - a[0]); for (let t = 0; t < Math.min(K, row.length); t++) nn[i * n + row[t][1]] = 1; }
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) R[i * n + j] = nn[i * n + j] && nn[j * n + i] ? S[i * n + j] : 0;
+    const Rf = new Float64Array(n * n), h = O.med >> 1;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const w = []; for (let d = -h; d <= h; d++) { const a = i + d, b = j + d; w.push(a >= 0 && b >= 0 && a < n && b < n ? R[a * n + b] : 0); } w.sort((x, y) => x - y); Rf[i * n + j] = w[h]; }
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const v = Math.max(Rf[i * n + j], Rf[j * n + i]); Rf[i * n + j] = Rf[j * n + i] = v; }
+    // local continuity: neighbouring bars, by timbre (or by harmony for older songs)
+    const P = new Float64Array(n * n), dd = [];
+    const dist = (i, j) => { if (Y) { let d = 0; for (let x = 1; x < NT; x++) d += (Y[i * NT + x] - Y[j * NT + x]) ** 2; return d; } return 2 - 2 * S[i * n + j]; };
+    for (let i = 0; i + 1 < n; i++) dd.push(dist(i, i + 1));
+    const sig = dd.slice().sort((a, b) => a - b)[dd.length >> 1] || 1;
+    for (let i = 0; i + 1 < n; i++) P[i * n + i + 1] = P[(i + 1) * n + i] = Math.exp(-dd[i] / sig);
+    // balance both graphs (McFee: mu so that both contribute equally to the degree)
+    let dR = 0, dP = 0, dRP = 0; const degR = new Float64Array(n), degP = new Float64Array(n);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { degR[i] += Rf[i * n + j]; degP[i] += P[i * n + j]; }
+    for (let i = 0; i < n; i++) { dR += degR[i] * degR[i]; dP += degP[i] * degP[i]; dRP += degR[i] * degP[i]; }
+    const mu = O.mu || (dP + dRP) / Math.max(1e-9, dR + dP + 2 * dRP);
+    const A = new Float64Array(n * n), deg = new Float64Array(n);
+    for (let x = 0; x < n * n; x++) A[x] = mu * Rf[x] + (1 - mu) * P[x];
+    for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) deg[i] += A[i * n + j]; deg[i] = Math.max(deg[i], 1e-9); }
+    const Lm = new Float64Array(n * n); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) Lm[i * n + j] = (i === j ? 1 : 0) - A[i * n + j] / Math.sqrt(deg[i] * deg[j]);
+    const eg = jacobiEig(Lm, n), M = Math.min(O.m, n - 1);
+    // rows of the first M eigenvectors (scaled by the degree, unit length), k-means with farthest-first start
+    const Z = Array.from({ length: n }, (_, i) => { const v = []; for (let k = 0; k < M; k++) v.push(eg.vec[k][i] / Math.sqrt(deg[i])); const z = Math.hypot(...v) || 1; return v.map(x => x / z); });
+    const d2 = (a, b) => { let s = 0; for (let k = 0; k < a.length; k++) s += (a[k] - b[k]) ** 2; return s; };
+    const cen = [Z[0].slice()];
+    while (cen.length < M) { let bi = 0, bd = -1; for (let i = 0; i < n; i++) { const d = Math.min(...cen.map(c => d2(Z[i], c))); if (d > bd) { bd = d; bi = i; } } cen.push(Z[bi].slice()); }
+    let lab = new Int32Array(n);
+    for (let it = 0; it < 50; it++) {
+      let ch = 0; for (let i = 0; i < n; i++) { let bk = 0, bd = Infinity; for (let k = 0; k < M; k++) { const d = d2(Z[i], cen[k]); if (d < bd) { bd = d; bk = k; } } if (lab[i] !== bk) { lab[i] = bk; ch++; } }
+      for (let k = 0; k < M; k++) { const c = new Array(M).fill(0); let cnt = 0; for (let i = 0; i < n; i++) if (lab[i] === k) { cnt++; for (let x = 0; x < M; x++) c[x] += Z[i][x]; } if (cnt) cen[k] = c.map(x => x / cnt); }
+      if (!ch && it) break;
+    }
+    // segments = runs of the same type; runs shorter than minBars join the neighbour they resemble most
+    let segs = []; for (let i = 0; i < n;) { let j = i; while (j + 1 < n && lab[j + 1] === lab[i]) j++; segs.push({ a: i, b: j + 1, g: lab[i] }); i = j + 1; }
+    let changed = true;
+    while (changed && segs.length > 1) {
+      changed = false;
+      for (let s = 0; s < segs.length; s++) {
+        if (segs[s].b - segs[s].a >= O.minBars) continue;
+        const L = segs[s - 1], Rr = segs[s + 1]; let into = L && Rr ? (L.b - L.a >= Rr.b - Rr.a ? s - 1 : s + 1) : (L ? s - 1 : s + 1);
+        const t = segs[into]; t.a = Math.min(t.a, segs[s].a); t.b = Math.max(t.b, segs[s].b); segs.splice(s, 1); changed = true; break;
+      }
+      for (let s = 1; s < segs.length; s++) if (segs[s].g === segs[s - 1].g) { segs[s - 1].b = segs[s].b; segs.splice(s, 1); changed = true; break; }
+    }
+    if (O.debug) return { lab: Array.from(lab), barT: bars.map(b => beats[b]) };
+    // letters in order of first appearance
+    const map = {}, LET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'; let nx = 0;
+    return segs.map(s => { if (map[s.g] == null) map[s.g] = nx++; const g = map[s.g];
+      return { beat: bars[s.a], beats: bEnd(s.b - 1) - bars[s.a], bars: s.b - s.a, start: beats[bars[s.a]], end: s.b < n ? beats[bars[s.b]] : song.meta.duration, group: g, label: LET[g % 26] }; });
+  };
+
   /* Final assembly (cheap, main thread). r: {probs, mag, nFr, tuning, dur, cands:[{m,beats,pos}], nModels}; inp: {conf, title, artist, fileName, keepRows, debug, P} */
   CL.assemble = function (r, inp) {
     const { probs, mag, nFr, tuning, dur } = r, fps = 108 / 10, K = 170;
@@ -51026,9 +51220,10 @@ window.fmDeleteSection = fmDeleteSection;
       tuning: { semitones: R(tuning, 3), a4: R(440 * Math.pow(2, tuning / 12), 1) },
       key: { tonic: key.tonic, mode: key.mode, label: spell(key.tonic, flats) + (key.mode === 'major' ? '' : 'm'), strength: R(key.strength, 3), flats },
       beats: met.beats.map(b => R(b, 3)), beatPos: met.pos.slice(), chords: segs, confidence: confInfo,
-      post: exportPost(bp, met.beats.length), sections: [], lyrics: null,
+      post: exportPost(bp, met.beats.length), tex: beatTex(mag, nFr, fps, met.beats, dur), sections: [], lyrics: null,
       repeats: reps, // [beat, lag, beats]: beats b..b+len-1 repeat at b+lag (correcting one copy corrects the others)
     };
+    try { song.sections = CL.sections(song); } catch (e) { song.sections = []; }
     if (inp.debug) song._debug = { d, bp, path, pathG };
     return song;
   };
@@ -52632,8 +52827,115 @@ const AU = (() => {
     $('songTitle').textContent = m.title + (m.artist ? ' · ' + m.artist : '');
     renderFoot();
     let v = 'big'; try { v = localStorage.getItem('toc:view') || 'big'; } catch (e) {}
-    buildBars(); renderControls(); setView(v); loop();
+    buildBars(); initSections(); renderControls(); setView(v); loop();
   }
+
+  // --- secciones ---
+  // El análisis guarda song.sections (letras = partes que suenan igual). Las canciones analizadas antes las calculan al
+  // abrirse (solo con la armonía). Lo que edites (límites, letras, nombres) se guarda con la canción en este dispositivo.
+  const LET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const secKey = () => storeKey() + ':sec';
+  function secTimes(x) { const b = S.song.beats, e = x.beat + x.beats; return { start: b[x.beat], end: e < b.length ? b[e] : S.song.meta.duration }; }
+  function initSections() {
+    S.secSel = -1; S.secLoop = false; S.secNames = {};
+    let base = (S.song.sections && S.song.sections.length) ? S.song.sections : null;
+    if (!base && window.CL && CL.sections) { try { base = CL.sections(S.song); } catch (e) { base = null; } }
+    S.secAuto = (base || []).map(x => ({ beat: x.beat, beats: x.beats, group: x.group }));
+    S.secs = S.secAuto.map(x => Object.assign({}, x));
+    try { const o = JSON.parse(localStorage.getItem(secKey()) || 'null'); if (o && o.secs && o.secs.length) { S.secs = o.secs; S.secNames = o.names || {}; } else if (o && o.names) S.secNames = o.names; } catch (e) {}
+    renderSections();
+  }
+  function storeSections() { try { localStorage.setItem(secKey(), JSON.stringify({ secs: S.secs, names: S.secNames })); } catch (e) {} }
+  function secName(x) { const n = S.secNames[x.group]; return n ? n : 'Sección ' + LET[x.group % 26]; }
+  function renderSections() {
+    const card = $('secCard'); if (!card) return;
+    card.hidden = !S.secs.length;
+    if (!S.secs.length) { document.querySelectorAll('#toc-bars .toc-bar[data-sec]').forEach(b => b.removeAttribute('data-sec')); return; }
+    const count = {}, nth = S.secs.map(x => (count[x.group] = (count[x.group] || 0) + 1));
+    $('secs').innerHTML = S.secs.map((x, i) => {
+      const t = secTimes(x), bars = S.bars ? S.bars.filter(b => b.start >= x.beat && b.start < x.beat + x.beats).length : 0;
+      const many = count[x.group] > 1 ? ' ' + nth[i] : '';
+      return `<button type="button" class="toc-sec" data-tact="sec" data-i="${i}" aria-pressed="${S.secSel === i}"><b>${LET[x.group % 26]}${many} · ${esc(secName(x))}</b><small>${fmt(t.start)} · ${bars} ${bars === 1 ? 'compás' : 'compases'}</small></button>`;
+    }).join('');
+    $('secLoop').setAttribute('aria-pressed', String(S.secLoop));
+    $('secAll').hidden = S.secSel < 0;
+    // marcas en la vista general: la letra y el nombre en el primer compás de cada sección
+    document.querySelectorAll('#toc-bars .toc-bar[data-sec]').forEach(b => b.removeAttribute('data-sec'));
+    if (S.bars) S.secs.forEach(x => { const bi = S.bars.findIndex(b => b.start >= x.beat); const el = bi >= 0 && document.querySelector(`#toc-bars .toc-bar[data-bar="${bi}"]`); if (el) el.setAttribute('data-sec', LET[x.group % 26] + ' · ' + secName(x)); });
+    S.secNow = -2; secTick(AU.time());
+  }
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function playSection(i) {
+    const x = S.secs[i]; if (!x) return;
+    S.secSel = i; const t = secTimes(x);
+    AU.seek(t.start); S.cur = -2; S.stepArm = true; S.stepNext = -1;
+    if (!AU.playing) AU.play().then(() => { const b = $('playBtn'); b.textContent = '❚❚'; b.setAttribute('aria-label', 'Pausa'); });
+    renderSections();
+  }
+  // en cada cuadro: resalta la sección que suena y, si hay una elegida, se detiene (o vuelve a empezar) al terminarla
+  function secTick(t) {
+    if (!S.secs || !S.secs.length) return;
+    const now = TH.idxAt(S.secs.map(secTimes), t + 0.02, x => x.start);
+    if (now !== S.secNow) { S.secNow = now; document.querySelectorAll('#toc-secs .toc-sec').forEach((b, i) => b.classList.toggle('toc-now', i === now)); document.querySelectorAll('#toc-secList .toc-secitem').forEach((r, i) => r.classList.toggle('toc-now', i === now)); }
+    if (!$('secSheet').classList.contains('toc-hidden')) syncSecSheet(t);
+    if (S.secSel < 0 || !AU.playing) return;
+    const r = secTimes(S.secs[S.secSel]);
+    if (t < r.start - 1 || t > r.end + 1) { S.secSel = -1; renderSections(); return; } // saltó a otro lugar: deja de seguir la sección
+    if (t >= r.end - 0.04) {
+      if (S.secLoop) { AU.seek(r.start); S.cur = -2; S.stepArm = true; }
+      else { AU.pause(); AU.seek(r.start); const b = $('playBtn'); b.textContent = '▶'; b.setAttribute('aria-label', 'Reproducir'); }
+    }
+  }
+  // --- edición ---
+  // la hoja tiene su propio ▶ y muestra el tiempo; la fila que suena se ilumina y la elegida lleva una marca
+  function syncSecSheet(t) {
+    const p = AU.playing, b = $('secPlay'); if (b && b.dataset.p !== String(p)) { b.dataset.p = String(p); b.textContent = p ? '❚❚' : '▶'; b.setAttribute('aria-label', p ? 'Pausa' : 'Reproducir'); }
+    const tt = $('secTime'); if (tt) { const v = fmt(t == null ? AU.time() : t); if (tt.textContent !== v) tt.textContent = v; }
+    const l = $('secLoop2'); if (l) l.setAttribute('aria-pressed', String(S.secLoop));
+    const a = $('secAll2'); if (a) a.hidden = S.secSel < 0;
+    document.querySelectorAll('#toc-secList .toc-secitem').forEach((r, i) => r.classList.toggle('toc-sel', i === S.secSel));
+  }
+  function openSecSheet() { renderSecSheet(); $('scrim').classList.remove('toc-hidden'); $('secSheet').classList.remove('toc-hidden'); syncSecSheet(); }
+  function closeSecSheet() { $('secSheet').classList.add('toc-hidden'); $('scrim').classList.add('toc-hidden'); }
+  function renderSecSheet() {
+    const groups = [...new Set(S.secs.map(x => x.group))].sort((a, b) => a - b);
+    $('secNames').innerHTML = groups.map(g => `<b>${LET[g % 26]}</b><input type="text" data-secname="${g}" value="${esc(S.secNames[g] || '')}" placeholder="Nombre (Estrofa, Coro, Puente…)" maxlength="24" aria-label="Nombre de la sección ${LET[g % 26]}">`).join('');
+    const opts = g => groups.concat([Math.max(-1, ...groups) + 1]).map(k => `<option value="${k}"${k === g ? ' selected' : ''}>${LET[k % 26]}${groups.includes(k) ? '' : ' (nueva)'}</option>`).join('');
+    $('secList').innerHTML = S.secs.map((x, i) => {
+      const t = secTimes(x);
+      return `<div class="toc-secitem${i === S.secNow ? ' toc-now' : ''}${i === S.secSel ? ' toc-sel' : ''}" data-row="${i}"><button class="toc-btn" data-tact="sec" data-i="${i}" aria-label="Escuchar la sección ${i + 1}">▶</button><select data-secgroup="${i}" aria-label="Letra de la sección ${i + 1}">${opts(x.group)}</select>`
+        + `<span class="toc-secname">${esc(secName(x))}<small>${fmt(t.start)} – ${fmt(t.end)}</small></span>`
+        + (i > 0 ? `<button class="toc-btn" data-tact="secmove" data-i="${i}" data-v="-1" aria-label="Empezar un compás antes">◀</button><button class="toc-btn" data-tact="secmove" data-i="${i}" data-v="1" aria-label="Empezar un compás después">▶</button><button class="toc-btn" data-tact="secmerge" data-i="${i}">Unir con la anterior</button>` : '')
+        + `</div>`;
+    }).join('');
+  }
+  function barStarts() { return S.bars.map(b => b.start); }
+  function secMove(i, d) {
+    const a = S.secs[i - 1], x = S.secs[i]; if (!a || !x) return;
+    const bs = barStarts(), k = bs.indexOf(x.beat), nb = bs[k + d]; if (nb == null) return;
+    if (nb <= a.beat || nb >= x.beat + x.beats) return; // cada sección conserva al menos un compás
+    a.beats = nb - a.beat; x.beats = x.beat + x.beats - nb; x.beat = nb;
+    keepInSel(); storeSections(); renderSections(); renderSecSheet();
+  }
+  // si la sección elegida cambió de límites y la reproducción quedó fuera, vuelve a su inicio (para seguir ajustando con el bucle)
+  function keepInSel() { if (S.secSel < 0 || !AU.playing) return; const r = secTimes(S.secs[S.secSel]), t = AU.time(); if (t < r.start || t > r.end - 0.1) { AU.seek(r.start); S.cur = -2; S.stepArm = true; } }
+  function secMerge(i) { const a = S.secs[i - 1], x = S.secs[i]; if (!a || !x) return; a.beats += x.beats; S.secs.splice(i, 1); if (S.secSel >= i) S.secSel--; storeSections(); renderSections(); renderSecSheet(); }
+  function secSplit() {
+    const t = AU.time(), bs = barStarts(), beats = S.song.beats;
+    const bi = TH.idxAt(bs.map(b => ({ s: beats[b] })), t + 0.05, o => o.s), at = bs[Math.max(0, bi)];
+    const i = S.secs.findIndex(x => at > x.beat && at < x.beat + x.beats);
+    if (i < 0) { toast('Pon la reproducción dentro de una sección, en un compás que no sea el primero'); return; }
+    const x = S.secs[i], nx = { beat: at, beats: x.beat + x.beats - at, group: x.group }; x.beats = at - x.beat;
+    S.secs.splice(i + 1, 0, nx); if (S.secSel > i) S.secSel++; storeSections(); renderSections(); renderSecSheet(); toast('Sección dividida en ' + fmt(beats[at]));
+  }
+  document.addEventListener('change', e => {
+    const g = e.target.dataset && e.target.dataset.secgroup; if (g == null) return;
+    S.secs[+g].group = +e.target.value; storeSections(); renderSections(); renderSecSheet();
+  });
+  document.addEventListener('input', e => {
+    const g = e.target.dataset && e.target.dataset.secname; if (g == null) return;
+    const v = e.target.value.trim(); if (v) S.secNames[g] = v; else delete S.secNames[g]; storeSections(); renderSections();
+  });
 
   // --- compases ---
   function buildBars() {
@@ -52654,6 +52956,7 @@ const AU = (() => {
     }).join('');
     $('bars').innerHTML = html;
     renderBars();
+    if (S.secs) renderSections(); // al reconstruir los compases (p. ej., con cifra) se vuelven a marcar las secciones
   }
   function renderBars() {
     const shift = S.tr; // nombres = acordes que suenan (con o sin capo)
@@ -52781,7 +53084,7 @@ const AU = (() => {
   }
   function tick(force) {
     if (!S.song) return; // entre canciones (analizando otra) el bucle sigue vivo sin canción
-    stepCheck(AU.time());
+    stepCheck(AU.time()); secTick(AU.time());
     const t = AU.time(), ch = S.song.chords, beats = S.song.beats;
     const i = TH.idxAt(ch, t, c => c.start), bi = TH.idxAt(beats, t);
     const bar = S.bars ? TH.idxAt(S.bars, bi, b => b.start) : -1;
@@ -53130,6 +53433,16 @@ const AU = (() => {
     if (act === 'lvl') { S.level = v; renderControls(); return; }
     if (act === 'step') return setStep(v === '1');
     if (act === 'view') return setView(v);
+    if (act === 'sec') { playSection(+b.dataset.i); if (!$('secSheet').classList.contains('toc-hidden')) { renderSecSheet(); syncSecSheet(); } return; }
+    if (act === 'secplay') { const pb = $('playBtn'); if (AU.playing) { AU.pause(); pb.textContent = '▶'; pb.setAttribute('aria-label', 'Reproducir'); } else { await AU.play(); pb.textContent = '❚❚'; pb.setAttribute('aria-label', 'Pausa'); } syncSecSheet(); return; }
+    if (act === 'secloop') { S.secLoop = !S.secLoop; renderSections(); syncSecSheet(); toast(S.secLoop ? 'La sección se repite al terminar' : 'La sección se detiene al terminar'); return; }
+    if (act === 'secall') { S.secSel = -1; renderSections(); syncSecSheet(); return; }
+    if (act === 'secedit') return openSecSheet();
+    if (act === 'secdone') return closeSecSheet();
+    if (act === 'secmove') return secMove(+b.dataset.i, +v);
+    if (act === 'secmerge') return secMerge(+b.dataset.i);
+    if (act === 'secsplit') return secSplit();
+    if (act === 'secreset') { S.secs = S.secAuto.map(x => Object.assign({}, x)); S.secSel = -1; storeSections(); renderSections(); renderSecSheet(); toast('Secciones como las detectó el análisis'); return; }
     if (act === 'seek') { if (longFired) { longFired = false; return; } const c = S.song.chords[+b.dataset.ci]; const bar = b.closest('.toc-bar'); const bb = S.bars[+bar.dataset.bar]; AU.seek(b.dataset.cont === '1' ? S.song.beats[bb.start] : c.start); S.cur = -2; S.stepArm = true; S.stepNext = -1; return; }
     if (act === 'pick') return pick(+b.dataset.k);
     if (act === 'propose') return proposeChord();
@@ -53139,16 +53452,16 @@ const AU = (() => {
     if (act === 'abbr') { S.abbr = !S.abbr; b.setAttribute('aria-pressed', String(S.abbr)); return; }
     if (act === 'align') return applyChart($('chartIn').value, false);
     if (act === 'unchart') return removeChart();
-    if (act === 'close') { closeChart(); return closeSheet(); }
+    if (act === 'close') { closeChart(); closeSecSheet(); return closeSheet(); }
     if (act === 'export') return exportSong();
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeSecSheet(); } });
   const seek = $('seek');
   seek.addEventListener('input', () => { S.dragging = true; $('time').textContent = fmt(seek.value / 1000 * (AU.duration || S.song.meta.duration)); });
-  seek.addEventListener('change', () => { S.dragging = false; AU.seek(seek.value / 1000 * AU.duration); S.cur = -2; S.stepArm = true; S.stepNext = -1; });
+  seek.addEventListener('change', () => { S.dragging = false; AU.seek(seek.value / 1000 * AU.duration); S.cur = -2; S.stepArm = true; S.stepNext = -1; S.secSel = -1; renderSections(); });
   AU.onEnd = () => { $('playBtn').textContent = '▶'; };
   window.__TOCAR = { get started() { return !!S.started; }, pauseIfPlaying() { if (AU.playing) { AU.pause(); $('playBtn').textContent = '▶'; } }, setView, setStep, propagateFix, toast,  S, AU, start, openFix, tick, applyChart,
-    TH, chordOf, flatsFor, shapeShift, storeKey, store, renderBars, closeSheet, redraw() { S.cur = -2; tick(true); } }; // ganchos de prueba
+    TH, chordOf, flatsFor, shapeShift, storeKey, store, renderBars, closeSheet, playSection, renderSections, redraw() { S.cur = -2; tick(true); } }; // ganchos de prueba
 })();
 
 })();
