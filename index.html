@@ -3473,13 +3473,21 @@ header{
 .toc-sheet .toc-secnames{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;margin:12px 0}
 .toc-sheet .toc-secnames b{font-family:'Inter',sans-serif;font-size:16px}
 .toc-sheet .toc-secnames input{min-height:44px;background:var(--ink3);border:1px solid var(--ink5);border-radius:10px;color:var(--fg);font-family:'Inter',sans-serif;font-size:15px;padding:0 12px}
-.toc-sheet .toc-seclist{display:flex;flex-direction:column;gap:6px;max-height:42vh;overflow:auto;margin-bottom:12px}
+.toc-sheet .toc-seclist{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
 .toc-sheet .toc-secitem{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px;background:var(--ink3);border:1px solid var(--ink5);border-radius:10px}
 .toc-sheet .toc-secitem .toc-secname{flex:1 1 120px;font-family:'Inter',sans-serif;font-size:14px;color:var(--fg)}
 .toc-sheet .toc-secitem .toc-secname small{display:block;font-size:12px;color:var(--fg3)}
 .toc-sheet .toc-secitem select{min-height:44px;background:var(--ink2);border:1px solid var(--ink5);border-radius:10px;color:var(--fg);font-size:15px;padding:0 8px}
 .toc-sheet .toc-secitem .toc-btn{min-height:44px;min-width:44px}
 .toc-sheet .toc-secacts{display:flex;gap:8px;flex-wrap:wrap}
+.toc-sheet .toc-secplay{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 8px;position:sticky;top:-16px;z-index:2;background:var(--ink2);padding:8px 0}
+.toc-sheet .toc-secnlbl{margin-top:4px}
+.toc-sheet .toc-secitem select{width:64px;flex:none}
+.toc-sheet .toc-secplay .toc-btn{min-height:44px;min-width:44px}
+.toc-sheet .toc-secplay .toc-time{font-family:'JetBrains Mono',monospace;font-size:14px;color:var(--fg2);min-width:44px}
+.toc-sheet .toc-secitem.toc-now{border-color:var(--gold);background:rgba(240,180,41,.10)}
+.toc-sheet .toc-secitem.toc-now .toc-secname{color:var(--gold)}
+.toc-sheet .toc-secitem.toc-sel{box-shadow:inset 3px 0 0 var(--gold)}
 .toc-sheet .toc-secacts .toc-btn{min-height:44px}
 
 /* controles */
@@ -49900,8 +49908,15 @@ window.fmDeleteSection = fmDeleteSection;
   <div class="toc-in">
     <h3 id="toc-secTitle">Editar secciones</h3>
     <p class="toc-sechint">El nombre se aplica a todas las secciones con la misma letra. Mueve un inicio de compás en compás, une una sección con la anterior o divide la que está sonando.</p>
-    <div class="toc-secnames" id="toc-secNames"></div>
+    <div class="toc-secplay">
+      <button class="toc-btn toc-primary" data-tact="secplay" id="toc-secPlay" aria-label="Reproducir">▶</button>
+      <span class="toc-time" id="toc-secTime">0:00</span>
+      <button class="toc-btn" data-tact="secloop" id="toc-secLoop2" aria-pressed="false">Repetir la sección</button>
+      <button class="toc-btn" data-tact="secall" id="toc-secAll2" hidden>Toda la canción</button>
+    </div>
     <div class="toc-seclist" id="toc-secList"></div>
+    <div class="toc-lbl toc-secnlbl">Nombres de las letras</div>
+    <div class="toc-secnames" id="toc-secNames"></div>
     <div class="toc-secacts">
       <button class="toc-btn" data-tact="secsplit">Dividir donde va la reproducción</button>
       <button class="toc-btn" data-tact="secreset">Volver a las detectadas</button>
@@ -52861,7 +52876,8 @@ const AU = (() => {
   function secTick(t) {
     if (!S.secs || !S.secs.length) return;
     const now = TH.idxAt(S.secs.map(secTimes), t + 0.02, x => x.start);
-    if (now !== S.secNow) { S.secNow = now; document.querySelectorAll('#toc-secs .toc-sec').forEach((b, i) => b.classList.toggle('toc-now', i === now)); }
+    if (now !== S.secNow) { S.secNow = now; document.querySelectorAll('#toc-secs .toc-sec').forEach((b, i) => b.classList.toggle('toc-now', i === now)); document.querySelectorAll('#toc-secList .toc-secitem').forEach((r, i) => r.classList.toggle('toc-now', i === now)); }
+    if (!$('secSheet').classList.contains('toc-hidden')) syncSecSheet(t);
     if (S.secSel < 0 || !AU.playing) return;
     const r = secTimes(S.secs[S.secSel]);
     if (t < r.start - 1 || t > r.end + 1) { S.secSel = -1; renderSections(); return; } // saltó a otro lugar: deja de seguir la sección
@@ -52871,7 +52887,15 @@ const AU = (() => {
     }
   }
   // --- edición ---
-  function openSecSheet() { renderSecSheet(); $('scrim').classList.remove('toc-hidden'); $('secSheet').classList.remove('toc-hidden'); }
+  // la hoja tiene su propio ▶ y muestra el tiempo; la fila que suena se ilumina y la elegida lleva una marca
+  function syncSecSheet(t) {
+    const p = AU.playing, b = $('secPlay'); if (b && b.dataset.p !== String(p)) { b.dataset.p = String(p); b.textContent = p ? '❚❚' : '▶'; b.setAttribute('aria-label', p ? 'Pausa' : 'Reproducir'); }
+    const tt = $('secTime'); if (tt) { const v = fmt(t == null ? AU.time() : t); if (tt.textContent !== v) tt.textContent = v; }
+    const l = $('secLoop2'); if (l) l.setAttribute('aria-pressed', String(S.secLoop));
+    const a = $('secAll2'); if (a) a.hidden = S.secSel < 0;
+    document.querySelectorAll('#toc-secList .toc-secitem').forEach((r, i) => r.classList.toggle('toc-sel', i === S.secSel));
+  }
+  function openSecSheet() { renderSecSheet(); $('scrim').classList.remove('toc-hidden'); $('secSheet').classList.remove('toc-hidden'); syncSecSheet(); }
   function closeSecSheet() { $('secSheet').classList.add('toc-hidden'); $('scrim').classList.add('toc-hidden'); }
   function renderSecSheet() {
     const groups = [...new Set(S.secs.map(x => x.group))].sort((a, b) => a - b);
@@ -52879,7 +52903,7 @@ const AU = (() => {
     const opts = g => groups.concat([Math.max(-1, ...groups) + 1]).map(k => `<option value="${k}"${k === g ? ' selected' : ''}>${LET[k % 26]}${groups.includes(k) ? '' : ' (nueva)'}</option>`).join('');
     $('secList').innerHTML = S.secs.map((x, i) => {
       const t = secTimes(x);
-      return `<div class="toc-secitem"><select data-secgroup="${i}" aria-label="Letra de la sección ${i + 1}">${opts(x.group)}</select>`
+      return `<div class="toc-secitem${i === S.secNow ? ' toc-now' : ''}${i === S.secSel ? ' toc-sel' : ''}" data-row="${i}"><button class="toc-btn" data-tact="sec" data-i="${i}" aria-label="Escuchar la sección ${i + 1}">▶</button><select data-secgroup="${i}" aria-label="Letra de la sección ${i + 1}">${opts(x.group)}</select>`
         + `<span class="toc-secname">${esc(secName(x))}<small>${fmt(t.start)} – ${fmt(t.end)}</small></span>`
         + (i > 0 ? `<button class="toc-btn" data-tact="secmove" data-i="${i}" data-v="-1" aria-label="Empezar un compás antes">◀</button><button class="toc-btn" data-tact="secmove" data-i="${i}" data-v="1" aria-label="Empezar un compás después">▶</button><button class="toc-btn" data-tact="secmerge" data-i="${i}">Unir con la anterior</button>` : '')
         + `</div>`;
@@ -52891,16 +52915,18 @@ const AU = (() => {
     const bs = barStarts(), k = bs.indexOf(x.beat), nb = bs[k + d]; if (nb == null) return;
     if (nb <= a.beat || nb >= x.beat + x.beats) return; // cada sección conserva al menos un compás
     a.beats = nb - a.beat; x.beats = x.beat + x.beats - nb; x.beat = nb;
-    S.secSel = -1; storeSections(); renderSections(); renderSecSheet();
+    keepInSel(); storeSections(); renderSections(); renderSecSheet();
   }
-  function secMerge(i) { const a = S.secs[i - 1], x = S.secs[i]; if (!a || !x) return; a.beats += x.beats; S.secs.splice(i, 1); S.secSel = -1; storeSections(); renderSections(); renderSecSheet(); }
+  // si la sección elegida cambió de límites y la reproducción quedó fuera, vuelve a su inicio (para seguir ajustando con el bucle)
+  function keepInSel() { if (S.secSel < 0 || !AU.playing) return; const r = secTimes(S.secs[S.secSel]), t = AU.time(); if (t < r.start || t > r.end - 0.1) { AU.seek(r.start); S.cur = -2; S.stepArm = true; } }
+  function secMerge(i) { const a = S.secs[i - 1], x = S.secs[i]; if (!a || !x) return; a.beats += x.beats; S.secs.splice(i, 1); if (S.secSel >= i) S.secSel--; storeSections(); renderSections(); renderSecSheet(); }
   function secSplit() {
     const t = AU.time(), bs = barStarts(), beats = S.song.beats;
     const bi = TH.idxAt(bs.map(b => ({ s: beats[b] })), t + 0.05, o => o.s), at = bs[Math.max(0, bi)];
     const i = S.secs.findIndex(x => at > x.beat && at < x.beat + x.beats);
     if (i < 0) { toast('Pon la reproducción dentro de una sección, en un compás que no sea el primero'); return; }
     const x = S.secs[i], nx = { beat: at, beats: x.beat + x.beats - at, group: x.group }; x.beats = at - x.beat;
-    S.secs.splice(i + 1, 0, nx); S.secSel = -1; storeSections(); renderSections(); renderSecSheet(); toast('Sección dividida en ' + fmt(beats[at]));
+    S.secs.splice(i + 1, 0, nx); if (S.secSel > i) S.secSel++; storeSections(); renderSections(); renderSecSheet(); toast('Sección dividida en ' + fmt(beats[at]));
   }
   document.addEventListener('change', e => {
     const g = e.target.dataset && e.target.dataset.secgroup; if (g == null) return;
@@ -53407,9 +53433,10 @@ const AU = (() => {
     if (act === 'lvl') { S.level = v; renderControls(); return; }
     if (act === 'step') return setStep(v === '1');
     if (act === 'view') return setView(v);
-    if (act === 'sec') return playSection(+b.dataset.i);
-    if (act === 'secloop') { S.secLoop = !S.secLoop; renderSections(); toast(S.secLoop ? 'La sección se repite al terminar' : 'La sección se detiene al terminar'); return; }
-    if (act === 'secall') { S.secSel = -1; renderSections(); return; }
+    if (act === 'sec') { playSection(+b.dataset.i); if (!$('secSheet').classList.contains('toc-hidden')) { renderSecSheet(); syncSecSheet(); } return; }
+    if (act === 'secplay') { const pb = $('playBtn'); if (AU.playing) { AU.pause(); pb.textContent = '▶'; pb.setAttribute('aria-label', 'Reproducir'); } else { await AU.play(); pb.textContent = '❚❚'; pb.setAttribute('aria-label', 'Pausa'); } syncSecSheet(); return; }
+    if (act === 'secloop') { S.secLoop = !S.secLoop; renderSections(); syncSecSheet(); toast(S.secLoop ? 'La sección se repite al terminar' : 'La sección se detiene al terminar'); return; }
+    if (act === 'secall') { S.secSel = -1; renderSections(); syncSecSheet(); return; }
     if (act === 'secedit') return openSecSheet();
     if (act === 'secdone') return closeSecSheet();
     if (act === 'secmove') return secMove(+b.dataset.i, +v);
