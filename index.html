@@ -46289,6 +46289,7 @@ function _cmBuildArrangement(melody,segs,zoneKey){
 }
 function _cmRun(opts){
   var el=document.getElementById('cm-results');if(!el)return;
+  if(CM.playing&&typeof _cmStopPlayback==='function')_cmStopPlayback();
   if(!CM.melody.length){el.innerHTML='<div class="cm-empty">Escribe o toca una melodía primero.</div>';return;}
   var key=CM.key||'C',mode=CM.mode||'major';
   var forced=[];CM.melody.forEach(function(n,i){if(n.isTarget&&i>0)forced.push(i);});
@@ -46773,13 +46774,13 @@ var _CM_NOTE_MAP={
 };
 
 // Parser: "C4 D4 Eb4 F#4 G4" → [{midi,note,octave}] o null + errores
-function cmParseTextMelody(text){
+function cmParseTextMelody(text,startMidi){
   // Notas con duración: «G» un tiempo, «G-» dos (cada guion suma uno), «G/» medio, «G.» con puntillo;
   // «_» silencio (también con guiones), «-» suelto alarga la nota anterior, «|» barra de compás.
   // Octava: «C4» explícita; sin número, la más cercana a la nota anterior; «'» sube y «,» baja una octava.
   var tokens=text.replace(/\|/g,' | ').trim().split(/\s+/).filter(function(t){return t.length>0;});
   if(!tokens.length)return{notes:[],errors:['Texto vacío']};
-  var notes=[],errors=[],prevMidi=null,bar=false,lead=0;
+  var notes=[],errors=[],prevMidi=startMidi==null?null:startMidi,bar=false,lead=0;
   function durOf(suf){var d=1,sl=(suf.match(/\//g)||[]).length,dash=(suf.match(/-/g)||[]).length;if(sl)d=Math.pow(0.5,sl);d+=dash;if(/\./.test(suf))d*=1.5;return d;}
   tokens.forEach(function(tok){
     if(tok==='|'){bar=true;return;}
@@ -46846,7 +46847,8 @@ function cmTextInputApply(replace){
   var errEl=document.getElementById('cm-text-input-err');
   if(!inp||!errEl)return;
   var text=inp.value;
-  var result=cmParseTextMelody(text);
+  var last=!replace&&CM.melody.length?CM.melody[CM.melody.length-1].midi:null;
+  var result=cmParseTextMelody(text,last); // al agregar, la octava sigue a la última nota
   if(result.errors.length){
     errEl.textContent='⚠ '+result.errors.join(' · ');
     errEl.style.display='';
@@ -47073,19 +47075,13 @@ window.cmModuleInit=function(){
   }
 };
 window.cmClearFretboard=function(){CM.tapHighlight={si:-1,fret:-1};cmInitFB();var he=document.getElementById('cm-hover-note');if(he)he.textContent='';};
-window.cmClearMelody=function(){CM.melody=[];CM.arrangements={low:[],mid:[],high:[]};cmRenderStaff();cmRenderArc();cmRenderArrangements();var t=document.getElementById('cm-transport');if(t)t.style.display='none';var sr=document.getElementById('cm-save-row');if(sr)sr.style.display='none';};
+window.cmClearMelody=function(){_cmStopPlayback();CM.melody=[];CM.arrangements={low:[],mid:[],high:[]};cmRenderStaff();cmRenderArc();cmRenderArrangements();var t=document.getElementById('cm-transport');if(t)t.style.display='none';var sr=document.getElementById('cm-save-row');if(sr)sr.style.display='none';};
 window.cmOnFretSlider=function(v){CM.fbFretStart=parseInt(v)||0;var fd=document.getElementById('cm-fret-disp');if(fd)fd.textContent=CM.fbFretStart===0?'Open':'Fret '+CM.fbFretStart;cmInitFB();};
 window.cmToggleTarget=function(i){if(CM.melody[i])CM.melody[i].isTarget=!CM.melody[i].isTarget;cmRenderStaff();};
 window.cmDeleteNote=function(i){CM.melody.splice(i,1);cmRenderStaff();cmRenderArc();};
 window.cmSetZone=function(zk){
   if(ZONES[zk])CM.activeArrangement=zk;
-  // Stop playback if active — arrangement changed
-  if(CM.playing){
-    CM.playing=false;
-    if(CM.playTimeout)clearTimeout(CM.playTimeout);
-    document.querySelectorAll('.cm-chip.cm-playing').forEach(function(c){c.classList.remove('cm-playing');});
-    var btn=document.getElementById('cm-play-btn');if(btn)btn.textContent='\u25b6';
-  }
+  if(CM.playing)_cmStopPlayback(); // cambió el arreglo: se detiene lo que sonaba
   cmRenderArrangements();
 };
 window.cmPickAlt=function(zk,ri,vi){var arr=CM.arrangements[zk];if(!arr||!arr[ri])return;var r=arr[ri];r.altPvi=vi;r.voicing=r.altVoicings[vi-1]||r.altVoicings[0]||r.voicing;_cmPropagateChord(zk,ri,r.root,r.chordId,r.display,false,'');cmRenderArrangements();};
@@ -47136,6 +47132,7 @@ window.cmSaveArrangement=function(){
 };
 window.cmLoadArr=function(i){
   var s=CM.saved[i];if(!s)return;
+  _cmStopPlayback();
   CM.melody=s.melody.map(function(n){return Object.assign({},n);});
   CM.key=s.key||'C';
   CM.mode=s.mode||'major';
@@ -47165,13 +47162,19 @@ window.cmLoadArr=function(i){
 };
 window.cmDelSaved=function(i){CM.saved.splice(i,1);_cmPersistSaved();cmRenderSaved();};
 window.cmModuleOnKeyChange=function(){var has=CM.arrangements&&CM.arrangements.low&&CM.arrangements.low.length;if(has)window.cmGenerate();};
+// Detiene la reproducción (y lo que ya estaba programado). Se llama también al generar, rearmonizar, cambiar de
+// zona, borrar o cargar: antes la reproducción anterior seguía «activa» y el siguiente ▶ solo la detenía (silencio).
+function _cmStopPlayback(){
+  (CM._timers||[]).forEach(clearTimeout);CM._timers=[];
+  var now=(typeof _AC!=='undefined'&&_AC)?_AC.currentTime:0;(CM._nodes||[]).forEach(function(p){try{p.src.stop(now+0.03);}catch(e){}});CM._nodes=[];
+  document.querySelectorAll('.cm-chip.cm-playing').forEach(function(c){c.classList.remove('cm-playing');});
+  CM.playing=false;var b=document.getElementById('cm-play-btn');if(b)b.textContent='\u25b6';
+}
 window.cmTogglePlay=function(){
   // Cada nota suena con su duración; el acorde se rasguea al empezar su tramo y la melodía va encima, más fuerte.
-  function clearAll(){(CM._timers||[]).forEach(clearTimeout);CM._timers=[];
-    var now=(typeof _AC!=='undefined'&&_AC)?_AC.currentTime:0;(CM._nodes||[]).forEach(function(p){try{p.src.stop(now+0.03);}catch(e){}});CM._nodes=[];
-    document.querySelectorAll('.cm-chip.cm-playing').forEach(function(c){c.classList.remove('cm-playing');});}
+  var clearAll=function(){var was=CM.playing;_cmStopPlayback();CM.playing=was;};
   var btn=document.getElementById('cm-play-btn');
-  if(CM.playing){CM.playing=false;clearAll();if(btn)btn.textContent='\u25b6';return;}
+  if(CM.playing){_cmStopPlayback();return;}
   if(!CM.melody.length)return;
   CM.playing=true;if(btn)btn.textContent='\u23f9';
   var arr=CM.arrangements[CM.activeArrangement]||[],slot={};arr.forEach(function(r){slot[r.noteIdx]=r;});
@@ -47179,7 +47182,7 @@ window.cmTogglePlay=function(){
   var tl=_cmTimeline(CM.melody,CM.meter||4);
   _ensureAudio().then(function(ok){
     if(!CM.playing||ok===false){CM.playing=false;if(btn)btn.textContent='\u25b6';return;}
-    clearAll();var t0=_AC.currentTime+0.12,chips=document.querySelectorAll('#cm-staff .cm-chip');
+    clearAll();if(btn)btn.textContent='\u23f9';var t0=_AC.currentTime+0.12,chips=document.querySelectorAll('#cm-staff .cm-chip');
     CM.melody.forEach(function(n,i){
       var at=t0+tl.on[i]*spb,r=slot[i];
       if(r&&r.voicing){var top=cmSopSi(r.voicing),k=0;
