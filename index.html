@@ -46158,44 +46158,68 @@ function cmHarmonize(midis,key,mode,opts){
 // aguda», y un A3 en la 4.ª cuerda quedaba por encima del G3 de la 3.ª al aire). Nunca se cambia la melodía:
 // si no cabe un acorde, queda la melodía con su bajo, o sola.
 function cmMelodyVoicings(pcs,rpc,chordId,sopSi,sopFret){
+  // Mismas reglas que Explorar y Componer: notas obligatorias completas (la 5.ª justa es omitible en las
+  // cuatríadas), digitación real con 4 dedos (isDigitable), y orden con voicingRankScore (formas de método primero,
+  // sin cuerdas al aire lejos de la mano, sin intervalos turbios en el grave). Además, la melodía exacta arriba.
   var sop=CMT[sopSi]+sopFret,def=_cmChordDef(chordId),f=def?def.f.map(function(x){return x%12;}):[0,4,7];
+  var has7=f.some(function(x){return x===10||x===11;}),omit5=f.length===4&&has7&&f.indexOf(7)>=0&&f.some(function(x){return x===3||x===4;});
+  var req=f.filter(function(x){return !(omit5&&x===7);}).map(function(x){return(rpc+x)%12;});
   var thirds=f.filter(function(x){return x===3||x===4||x===2||x===5;}).map(function(x){return(rpc+x)%12;});
-  var sevenths=f.filter(function(x){return x===10||x===11||(x===9&&chordId==='dim7')||(x===9&&/6/.test(chordId));}).map(function(x){return(rpc+x)%12;});
+  var rootName=CMN[rpc],pool=[],seenK={};
+  function key(v){return v.map(function(x){return x.mute?'x':x.fret;}).join(',');}
+  function push(v,src){var k=key(v);if(seenK[k])return;seenK[k]=1;pool.push({v:v,src:src});}
+  // 1) búsqueda propia: la melodía en su cuerda y traste; debajo, notas del acorde
   var choices=[];
   for(var si=0;si<sopSi;si++){
     var arr=[-1];
     for(var fr=0;fr<=Math.min(17,sopFret+4);fr++){
-      if(fr>0&&sopFret>0&&Math.abs(fr-sopFret)>3)continue;
+      if(fr>0&&sopFret>0&&Math.abs(fr-sopFret)>4)continue;
       if(fr>0&&sopFret===0&&fr>4)continue;
       var m=CMT[si]+fr;if(m>=sop||pcs.indexOf(m%12)<0)continue;arr.push(fr);
     }
     choices.push(arr);
   }
-  var res=[],cur=new Array(sopSi);
-  function evalV(){
-    var notes=[];for(var s=0;s<sopSi;s++)if(cur[s]>=0)notes.push({si:s,fret:cur[s],m:CMT[s]+cur[s]});
-    var all=notes.concat([{si:sopSi,fret:sopFret,m:sop}]);
-    var fretted=all.filter(function(x){return x.fret>0;}).map(function(x){return x.fret;});
-    if(fretted.length){var mn=Math.min.apply(null,fretted),mx=Math.max.apply(null,fretted);
-      if(mx-mn>3)return;
-      var atMin=fretted.filter(function(x){return x===mn;}).length,fingers=fretted.length-(atMin>=2?atMin-1:0);if(fingers>4)return;}
-    var sc={0:-6,1:-2.5,2:0,3:0.6,4:0.2,5:-0.4}[notes.length];
-    if(notes.length){var low=notes[0].si,inner=0;for(var s2=low+1;s2<sopSi;s2++)if(cur[s2]<0)inner++;if(inner>1)return;sc-=0.8*inner;
-      var bass=notes[0].m%12;sc+=bass===rpc?2.5:(thirds.indexOf(bass)>=0?-0.6:-1.6);}
-    for(var u=0;u<all.length;u++)for(var w=u+1;w<all.length;w++)if(all[u].m===all[w].m)return; // la misma nota en dos cuerdas no suma
-    var have={};all.forEach(function(x){have[x.m%12]=1;});
-    sc+=have[rpc]?1.2:0;sc+=thirds.some(function(p){return have[p];})?2:-2;
-    if(sevenths.length)sc+=sevenths.some(function(p){return have[p];})?1.2:-1;
-    notes.forEach(function(x){var d=sop-x.m;if(d%12===1)sc-=2.5;if(x.m%12===sop%12)sc-=0.4;});
-    for(var a=0;a<notes.length;a++)for(var b=a+1;b<notes.length;b++){var dd=Math.abs(notes[a].m-notes[b].m);if(dd===1||dd===2&&notes[a].m<52)sc-=1;}
-    if(fretted.length)sc-=0.25*(Math.max.apply(null,fretted)-Math.min.apply(null,fretted));
-    var v=[];for(var s3=0;s3<6;s3++){if(s3<sopSi)v.push(cur[s3]<0?{mute:true,fret:0}:{mute:false,fret:cur[s3]});else if(s3===sopSi)v.push({mute:false,fret:sopFret});else v.push({mute:true,fret:0});}
+  var cur=new Array(sopSi);
+  (function rec(s){if(s===sopSi){var v=[];for(var s3=0;s3<6;s3++){if(s3<sopSi)v.push(cur[s3]<0?{mute:true,fret:0}:{mute:false,fret:cur[s3]});else if(s3===sopSi)v.push({mute:false,fret:sopFret});else v.push({mute:true,fret:0});}push(v,'own');return;}
+    for(var k=0;k<choices[s].length;k++){cur[s]=choices[s][k];rec(s+1);}})(0);
+  // 2) las digitaciones del Explorador cuya nota más aguda es la de la melodía (otra cuerda, misma altura)
+  try{if(typeof buildAllVoicings==='function')buildAllVoicings(rootName,chordId,'standard',true).forEach(function(v){
+    var top=-1,ts=-1;v.forEach(function(x,si2){if(!x.mute){var mm=CMT[si2]+x.fret;if(mm>top){top=mm;ts=si2;}}});
+    if(top!==sop)return;for(var s4=ts+1;s4<6;s4++)if(!v[s4].mute)return;
+    var tf=v[ts].fret;if(Math.abs(tf-sopFret)>5)return;push(v,'explorer');});}catch(e){}
+  var res=[];
+  pool.forEach(function(o){
+    var v=o.v,notes=[],ts2=-1;
+    v.forEach(function(x,si2){if(!x.mute){var mm=CMT[si2]+x.fret;notes.push({si:si2,fret:x.fret,m:mm});if(mm===sop)ts2=si2;}});
+    notes.sort(function(a,b){return a.m-b.m;});
+    var below=notes.filter(function(x){return x.m<sop;});
+    if(notes.length!==below.length+1)return;                       // nada encima ni repetido a la altura de la melodía
+    for(var u=1;u<notes.length;u++)if(notes[u].m===notes[u-1].m)return; // unísonos
+    var have={};notes.forEach(function(x){have[x.m%12]=1;});
+    if(!req.every(function(p){return have[p];}))return;            // notas obligatorias completas
+    var fretted=notes.filter(function(x){return x.fret>0;}).map(function(x){return x.fret;});
+    var minF=fretted.length?Math.min.apply(null,fretted):0;
+    if(notes.some(function(x){return x.fret===0;})&&minF>=5)return; // cuerda al aire con la mano lejos
+    if(typeof isDigitable==='function'&&!isDigitable(v))return;
+    var sc=0;
+    sc+=notes[0].m%12===rpc?2.5:(thirds.indexOf(notes[0].m%12)>=0?-0.8:-1.8);
+    below.forEach(function(x){var d=sop-x.m;if(d%12===1)sc-=2.5;if(x.m%12===sop%12)sc-=0.4;});
+    sc+=({1:-6,2:-1.5,3:0.4,4:0.6,5:0.2}[below.length]||0);
+    if(typeof voicingRankScore==='function')sc-=0.8*voicingRankScore(v,rootName,chordId,'standard');
+    // digitación incómoda (aperturas grandes): misma búsqueda de dedos que dibuja Explorar; solo si no hay otra
+    if(typeof _searchFingering==='function'){var fg=_searchFingering(v.map(function(x){return x.mute?-1:x.fret;}));if(fg&&fg.cost>=3.6)sc-=3+(fg.cost-3.6)*2;}
+    if(ts2!==sopSi)sc-=0.3*Math.abs(v[ts2].fret-sopFret)+0.6;      // la melodía cambia de cuerda: posible, pero mueve la mano
     res.push({v:v,sc:sc});
-  }
-  (function rec(s){if(s===sopSi){evalV();return;}for(var k=0;k<choices[s].length;k++){cur[s]=choices[s][k];rec(s+1);}})(0);
+  });
   res.sort(function(a,b){return b.sc-a.sc;});
-  var seen={},out=[];
-  res.forEach(function(r){var fp=r.v.map(function(x){return x.mute?'x':x.fret;}).join(',');if(!seen[fp]&&out.length<6){seen[fp]=1;out.push(r.v);}});
+  var out=res.slice(0,6).map(function(r){return r.v;});
+  if(!out.length){ // ninguna forma completa: la melodía con el bajo del acorde, o sola (nunca se cambia la nota)
+    var lone=[];for(var s5=0;s5<6;s5++)lone.push(s5===sopSi?{mute:false,fret:sopFret}:{mute:true,fret:0});
+    for(var s6=0;s6<sopSi-1;s6++)for(var fb=0;fb<=Math.max(4,sopFret+3);fb++){var mb=CMT[s6]+fb;
+      if(mb%12===rpc&&mb<sop&&(fb===0?sopFret<5:Math.abs(fb-sopFret)<=4)){var d2=lone.map(function(x){return Object.assign({},x);});d2[s6]={mute:false,fret:fb};
+        if(typeof isDigitable!=='function'||isDigitable(d2)){out.push(d2);s6=99;break;}}}
+    if(!out.length)out.push(lone);
+  }
   return out;
 }
 function _cmPickVoicing(vv,prev){
@@ -46246,6 +46270,8 @@ function _cmRun(opts){
   var bd=document.getElementById('cm-bpm-disp'),bv=(document.getElementById('cm-bpm')||{}).value||72;if(bd)bd.textContent=bv+' BPM';
 }
 function _cmGenerateImpl(){_cmRun({});}
+// para pruebas desde la consola (como __TOCAR en Tocar)
+window.__CM={state:CM,harmonize:function(){return cmHarmonize.apply(null,arguments);},voicings:function(){return cmMelodyVoicings.apply(null,arguments);},trace:function(){return _cmTraceMelody.apply(null,arguments);}};
 
 // ─── MINI FRETBOARD ────────────────────────────────────────────────────────
 function cmMFB(voicing){
