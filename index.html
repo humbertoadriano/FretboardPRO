@@ -3234,11 +3234,12 @@ header{
 .cm-opt-btn.active{background:var(--fg);border-color:var(--fg);color:var(--ink);font-weight:700;}
 .cm-bar{flex:0 0 auto;align-self:stretch;width:2px;background:var(--ink5);border-radius:1px;margin:4px 2px;}
 .cm-chip-dur{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--fg3);line-height:1;}
-.cm-help{font-size:11px;color:var(--fg3);line-height:1.5;margin:0 0 8px;}
+.cm-help{font-size:12px;color:var(--fg3);line-height:1.5;margin:0 0 8px;}
 .cm-help code{font-family:'JetBrains Mono',monospace;color:var(--fg2);}
 .cm-transport{display:flex;align-items:center;gap:8px;background:var(--ink2);border:1px solid var(--ink4);border-radius:var(--r);padding:10px 14px;margin-bottom:12px;flex-wrap:wrap;}
 .cm-saved-item{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--ink3);border:1px solid var(--ink4);border-radius:8px;margin-bottom:5px;}
 .cm-saved-name{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:var(--fg);flex:1;}
+.cm-saved-item .saved-chords{font-size:12px;}
 .cm-saved-meta{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--fg3);}
 .rpe-toggle-btn{font-family:'JetBrains Mono',monospace;font-size:8px;padding:5px 12px;
   background:var(--ink3);border:1.5px solid rgba(74,180,247,.3);border-radius:6px;
@@ -4321,6 +4322,99 @@ button[data-cfn="compCompareConfirmPreview"]{background:var(--gold)!important;bo
 #cm-saved-list .del-btn,.saved-item .del-btn{border-color:var(--ink5)!important;color:var(--fg2)!important;}
 #cm-saved-list .del-btn:hover,.saved-item .del-btn:hover{background:var(--ink4)!important;color:var(--fg)!important;}
 
+/* Melodía con acordes · ronda 3: sin estilos en línea, objetivos táctiles de 44 px, textos ≥ 12 px */
+[hidden]{display:none!important;}
+#panel-chordmelody .cm-head{margin-bottom:12px;}
+.cm-settings{margin-bottom:10px;}
+.cm-set-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;}
+.cm-set-row:first-child{margin-top:0;}
+.cm-set-opts{display:flex;gap:6px;flex-wrap:wrap;}
+@media (max-width:640px){ .cm-set-row{flex-direction:column;align-items:stretch;gap:8px;} .cm-set-row:first-child .cm-set-opts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));} }
+.cm-mode-btn,.cm-opt-btn,.cm-zone,.cm-rh,#cm-transport .comp-action-btn,#cm-save-confirm-btn{min-height:44px!important;}
+.cm-input{background:var(--ink3);border:1px solid var(--ink5);border-radius:10px;color:var(--fg);font-family:'Inter',sans-serif;font-size:15px;padding:0 12px;min-height:44px;outline:none;box-sizing:border-box;}
+.cm-input:focus{border-color:var(--fg3);}
+.cm-input.cm-ok{border-color:var(--teal)!important;}
+.cm-bpm{width:84px;font-family:'JetBrains Mono',monospace;}
+textarea.cm-input{padding:10px 12px;resize:none;min-height:64px;width:100%;}
+.cm-fb{margin-bottom:8px;}
+.cm-fret-max{font-family:'Inter',sans-serif;font-size:12px;color:var(--fg3);}
+.cm-hover-note{font-family:'Inter',sans-serif;font-size:13px;color:var(--fg2);min-height:20px;margin-bottom:6px;text-align:center;}
+.cm-text-row{display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap;}
+.cm-text-input{flex:1;min-width:180px;font-family:'JetBrains Mono',monospace;}
+.cm-btn{background:transparent;border:1px solid var(--ink5);color:var(--fg);font-family:'Inter',sans-serif;font-size:14px;border-radius:22px;min-height:44px;padding:0 16px;cursor:pointer;white-space:nowrap;}
+.cm-btn:hover{border-color:var(--fg3);}
+.cm-btn-primary{background:var(--coral);border-color:var(--coral);color:#fff;font-weight:700;}
+.cm-icon-btn{min-width:44px;min-height:44px;background:none;border:1px solid var(--ink5);border-radius:22px;color:var(--fg2);font-size:16px;cursor:pointer;}
+.cm-err{font-family:'Inter',sans-serif;font-size:13px;color:var(--rose);margin-bottom:6px;}
+.cm-staff-card{margin-bottom:8px;padding:6px 8px;}
+.cm-chip-del{min-height:44px!important;min-width:44px!important;}
+.cm-clearfb{min-height:44px;}
+.cm-staff-empty{font-family:'Inter',sans-serif;font-size:13px;color:var(--fg3);padding:8px;}
+.cm-chip{justify-content:flex-end;}
+.cm-chip > .cm-chip-chord{order:-1;display:flex;flex-direction:column;align-items:center;gap:1px;font-family:'Inter',sans-serif!important;font-size:14px!important;font-weight:700!important;color:var(--coral)!important;max-width:none!important;line-height:1.1;}
+.cm-staff{align-items:stretch;}
+.cm-chip > .cm-chip-chord-none{visibility:hidden;}
+.cm-chip > .cm-chip-chord small{font-family:'Inter',sans-serif;font-size:12px;font-weight:500;color:var(--fg3);}
+.cm-chip > .cm-chip-dur{font-size:12px!important;font-weight:500!important;color:var(--fg3)!important;}
+.cm-arc-box{background:var(--ink3);border-radius:10px;padding:10px;margin-bottom:12px;overflow-x:auto;}
+.cm-arc-lbl{margin-bottom:4px;}
+.cm-arc-svg{overflow-x:auto;}
+.cm-arc{display:block;max-width:100%;}
+.cm-gen-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center;}
+.cm-transport{display:flex;flex-wrap:wrap;gap:10px;background:var(--ink2);border:1px solid var(--ink4);border-radius:var(--r);padding:12px 14px;margin-bottom:10px;align-items:center;}
+.cm-play-btn{min-width:56px;min-height:44px;padding:0 18px;background:var(--coral);border:none;border-radius:22px;font-size:16px;font-weight:700;color:#fff;cursor:pointer;}
+.cm-save-row{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap;}
+.cm-save-row .cm-input{flex:1;min-width:160px;}
+.cm-results{font-family:'Inter',sans-serif;}
+.cm-msg{font-family:'Inter',sans-serif;font-size:14px;color:var(--fg2);padding:20px 0;text-align:center;}
+.cm-msg-err{color:var(--rose);}
+.cm-res-key{font-family:'Inter',sans-serif;font-size:13px;color:var(--fg2);margin-bottom:6px;}
+.cm-prog{display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:12px;}
+.cm-prog-ch{display:flex;flex-direction:column;font-family:'Inter',sans-serif;font-size:16px;font-weight:700;color:var(--fg);line-height:1.2;}
+.cm-prog-ch small{font-family:'Inter',sans-serif;font-size:12px;font-weight:500;color:var(--fg3);}
+.cm-zones{display:flex;gap:6px;margin-bottom:12px;}
+.cm-zones .cm-zone{flex:1;}
+.cm-card{margin-bottom:10px;}
+.cm-card-head{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin-bottom:10px;}
+.cm-play-ch,#cm-results [data-cmplaychord]{width:44px!important;height:44px!important;min-width:44px;flex:none;border-radius:22px;border:1px solid var(--ink5);background:var(--ink3);color:var(--fg);font-size:14px;cursor:pointer;}
+.cm-card-chord{font-family:'Inter',sans-serif;font-size:20px;font-weight:800;color:var(--fg);}
+.cm-card-fn{font-family:'Inter',sans-serif;font-size:13px;font-weight:600;color:var(--fg2);border:1px solid var(--ink5);border-radius:10px;padding:2px 8px;}
+.cm-card-note{font-family:'Inter',sans-serif;font-size:13px;color:var(--coral);font-weight:600;}
+.cm-card-rest,.cm-card-why{font-family:'Inter',sans-serif;font-size:12px;color:var(--fg3);}
+.cm-card-why{width:100%;}
+.cm-diag-main{margin-bottom:10px;}
+.cm-mfb{display:block;}
+.cm-mfb-none{width:84px;height:96px;background:var(--ink3);border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--fg3);}
+.cm-alts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+.cm-alt{padding:3px;cursor:pointer;min-width:44px;min-height:44px;}
+.cm-rhs{display:flex;gap:6px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--ink4);}
+.cm-rh-lbl{width:100%;}
+.cm-rh{display:flex;flex-direction:column;align-items:center;min-width:56px;cursor:pointer;}
+.cm-rh span:first-child{font-family:'Inter',sans-serif;}
+.cm-saved-sec{margin-top:12px;}
+.cm-saved-lbl{margin-bottom:8px;}
+.cm-saved-list{display:flex;flex-direction:column;gap:6px;}
+.cm-saved-meta{font-family:'Inter',sans-serif;font-size:12px;color:var(--fg3);}
+.cm-modal-ov{position:fixed;inset:0;z-index:2000;background:rgba(8,8,14,.85);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 0;}
+.cm-modal{background:var(--ink2);border:1px solid var(--ink5);border-radius:16px;padding:20px;max-width:480px;width:calc(100% - 32px);margin:auto;box-shadow:0 24px 48px rgba(0,0,0,.6);}
+.cm-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px;}
+.cm-modal-title{font-family:'Inter',sans-serif;font-size:20px;font-weight:800;color:var(--fg);}
+.cm-modal-sub{font-family:'Inter',sans-serif;font-size:13px;color:var(--fg2);margin-top:2px;}
+.cm-modal-body{display:flex;flex-direction:column;gap:12px;}
+.cm-field{display:flex;flex-direction:column;gap:5px;}
+.cm-field > span{font-family:'Inter',sans-serif;font-size:13px;font-weight:600;color:var(--fg2);}
+.cm-field .cm-input{width:100%;}
+.cm-field-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.cm-opts-box{padding:12px;background:var(--ink3);border-radius:10px;border:1px solid var(--ink5);display:flex;flex-direction:column;gap:8px;}
+.cm-opts-lbl{font-family:'Inter',sans-serif;font-size:13px;font-weight:600;color:var(--fg2);}
+.cm-checks{display:flex;flex-direction:column;gap:2px;}
+.cm-check{display:flex;align-items:center;gap:10px;min-height:44px;font-family:'Inter',sans-serif;font-size:14px;color:var(--fg);cursor:pointer;}
+.cm-check input{width:20px;height:20px;accent-color:var(--coral);}
+.cm-modal-foot{display:flex;gap:8px;margin-top:16px;}
+.cm-modal-foot .cm-btn{flex:1;}
+.cm-modal-foot .cm-btn-primary{flex:2;}
+
+#panel-chordmelody .ref-ghost{min-height:44px;}
 /* Escritorio: diapasón horizontal, como en el Explorador y el Identificador */
 @media (min-width:1024px){
   #cm-fb-svg[data-rot]{width:100%!important;height:auto!important;}
@@ -5537,15 +5631,14 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
      PANEL 8: CHORD MELODY
 ══════════════════════════════════════════ -->
 <div id="panel-chordmelody" class="panel">
-  <div class="card" style="margin-bottom:12px;">
+  <div class="card cm-head">
     <h2>Melodía con acordes</h2>
-    <div class="cm-mod-sub">Escribe o toca una melodía, elige las notas que quieres armonizar y obtén tres arreglos con la melodía siempre arriba.</div>
+    <div class="cm-mod-sub">Escribe o toca una melodía y la app la armoniza: elige los acordes y te da tres arreglos para guitarra con la melodía siempre arriba.</div>
   </div>
-  <div class="card card-sm" style="margin-bottom:10px;">
-    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;">
-    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;">
+  <div class="card card-sm cm-settings">
+    <div class="cm-set-row">
       <span class="ctrl-lbl">Tonalidad</span>
-      <div style="display:flex;gap:4px;flex-wrap:wrap;">
+      <div class="cm-set-opts">
         <button type="button" data-cmkey="C" class="cm-key-btn" id="cm-kb-C">C</button>
         <button type="button" data-cmkey="C#" class="cm-key-btn" id="cm-kb-Cs">D♭</button>
         <button type="button" data-cmkey="D" class="cm-key-btn" id="cm-kb-D">D</button>
@@ -5560,10 +5653,9 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
         <button type="button" data-cmkey="B" class="cm-key-btn" id="cm-kb-B">B</button>
       </div>
     </div>
-    </div>
-    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+    <div class="cm-set-row">
       <span class="ctrl-lbl">Modo</span>
-      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+      <div class="cm-set-opts">
         <button type="button" data-cmmode="major" class="cm-mode-btn" id="cm-mb-major">Mayor</button>
         <button type="button" data-cmmode="minor" class="cm-mode-btn" id="cm-mb-minor">Menor</button>
         <button type="button" data-cmmode="dorian" class="cm-mode-btn" id="cm-mb-dorian">Dórico</button>
@@ -5575,23 +5667,21 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
         <button type="button" data-cmmode="lydian_dominant" class="cm-mode-btn" id="cm-mb-lydian_dominant">Lid. Dom.</button>
       </div>
     </div>
-    <div class="row" style="gap:8px;align-items:center;margin-top:8px;">
-      <span class="ctrl-lbl">Tempo</span>
-      <input type="number" id="cm-bpm" aria-label="Tempo en pulsos por minuto" value="72" min="30" max="200"
-        style="width:52px;background:var(--ink3);border:1px solid var(--ink5);color:var(--fg);
-        border-radius:var(--r2);padding:5px 7px;font-family:'JetBrains Mono',monospace;font-size:11px;">
+    <div class="cm-set-row">
+      <label class="ctrl-lbl" for="cm-bpm">Tempo</label>
+      <input type="number" id="cm-bpm" class="cm-input cm-bpm" value="72" min="30" max="200" inputmode="numeric">
     </div>
-    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+    <div class="cm-set-row">
       <span class="ctrl-lbl">Compás</span>
-      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+      <div class="cm-set-opts">
         <button type="button" data-cmmeter="4" class="cm-opt-btn active">4/4</button>
         <button type="button" data-cmmeter="3" class="cm-opt-btn">3/4</button>
         <button type="button" data-cmmeter="2" class="cm-opt-btn">2/4</button>
       </div>
     </div>
-    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+    <div class="cm-set-row">
       <span class="ctrl-lbl">Cambio de acorde</span>
-      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+      <div class="cm-set-opts">
         <button type="button" data-cmhr="bar" class="cm-opt-btn">Cada compás</button>
         <button type="button" data-cmhr="half" class="cm-opt-btn active">Hasta 2 por compás</button>
         <button type="button" data-cmhr="note" class="cm-opt-btn">Libre</button>
@@ -5603,68 +5693,58 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
     <!-- Columna izquierda -->
     <div>
       <div class="cm-step"><span class="cm-step-n">1</span><span>Diapasón<small>Toque: escuchar · doble toque: añadir a la melodía</small></span></div>
-      <div class="fb-outer" style="margin-bottom:8px;">
+      <div class="fb-outer cm-fb">
         <div class="fret-nav">
           <div class="fret-nav-slider">
             <span class="fret-disp" id="cm-fret-disp">Abierta</span>
             <input type="range" class="fret-sl" id="cm-fret-sl" min="0" max="12" value="0"
-                   orient="vertical" data-cmfretslider="1">
-            <span style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--fg3);">12</span>
+                   orient="vertical" data-cmfretslider="1" aria-label="Traste inicial del diapasón">
+            <span class="cm-fret-max">12</span>
           </div>
           <div class="fret-nav-board"><svg id="cm-fb-svg" class="fb" viewBox="0 0 700 180"></svg></div>
         </div>
       </div>
-      <div id="cm-hover-note" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--coral);min-height:16px;margin-bottom:6px;text-align:center;"></div>
+      <div id="cm-hover-note" class="cm-hover-note" aria-live="polite"></div>
       <button data-cmaction="clearfretboard" class="ref-ghost cm-clearfb">Limpiar selección</button>
 
       <div class="cm-step"><span class="cm-step-n">2</span><span>Melodía<small>Toca una nota para que el acorde cambie justo ahí (objetivo); si no marcas ninguna, la app decide dónde cambiar</small></span></div>
 
-      <!-- Entrada de texto alternativa -->
-      <div id="cm-text-input-row" style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
-        <input id="cm-text-input" type="text" placeholder="Notas, p. ej.: C4 C G' G | A A G- | F F E E | D D C-" aria-label="Escribir notas de la melodía"
-          style="flex:1;min-width:160px;padding:6px 10px;background:var(--ink3);border:1px solid var(--ink5);border-radius:var(--r2);font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--fg);outline:none;"
+      <div id="cm-text-input-row" class="cm-text-row">
+        <input id="cm-text-input" class="cm-input cm-text-input" type="text" placeholder="Notas, p. ej.: C4 C G' G | A A G- | F F E E | D D C-" aria-label="Escribir notas de la melodía"
           autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
-        <button id="cm-text-add-btn" type="button"
-          style="padding:6px 12px;background:var(--ink3);border:1px solid var(--ink5);border-radius:var(--r2);font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--teal);cursor:pointer;white-space:nowrap;">Agregar</button>
-        <button id="cm-text-replace-btn" type="button"
-          style="padding:6px 12px;background:var(--ink3);border:1px solid var(--ink5);border-radius:var(--r2);font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--fg3);cursor:pointer;white-space:nowrap;">Reemplazar</button>
+        <button id="cm-text-add-btn" type="button" class="cm-btn">Agregar</button>
+        <button id="cm-text-replace-btn" type="button" class="cm-btn">Reemplazar</button>
       </div>
-      <p class="cm-help">Cada nota dura un tiempo: <code>G-</code> dura dos, <code>G---</code> cuatro, <code>G/</code> medio y <code>G.</code> uno y medio. <code>_</code> es un silencio y <code>|</code> la barra de compás. Sin número de octava, la nota va a la más cercana a la anterior; <code>'</code> la sube una octava y <code>,</code> la baja.</p>
-      <div id="cm-text-input-err" style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--rose);min-height:14px;margin-bottom:4px;display:none;"></div>
+      <p class="cm-help">Cada nota dura un tiempo: <code>G-</code> dura dos, <code>G---</code> cuatro, <code>G/</code> medio y <code>G.</code> uno y medio. <code>_</code> es un silencio y <code>|</code> la barra de compás. Sin número de octava, la nota va a la más cercana a la anterior; <code>'</code> la sube una octava y <code>,</code> la baja. «Agregar» pone las notas al final; «Reemplazar» empieza una melodía nueva.</p>
+      <div id="cm-text-input-err" class="cm-err" role="alert" hidden></div>
 
-      <div class="card card-sm" style="margin-bottom:8px;padding:6px 8px;">
-        <div class="cm-staff" id="cm-staff"><span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--fg3);padding:8px;">Ninguna nota aún</span></div>
+      <div class="card card-sm cm-staff-card">
+        <div class="cm-staff" id="cm-staff"><span class="cm-staff-empty">Ninguna nota aún</span></div>
       </div>
-      <div class="cm-arc-box" id="cm-arc-box" style="display:none;background:var(--ink3);border-radius:10px;padding:10px;margin-bottom:12px;overflow-x:auto;">
-        <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--coral);letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;">Arco melódico</div>
-        <div id="cm-arc-svg" style="overflow-x:auto;"></div>
+      <div class="cm-arc-box" id="cm-arc-box" hidden>
+        <div class="cm-arc-lbl">Contorno de la melodía</div>
+        <div id="cm-arc-svg" class="cm-arc-svg"></div>
       </div>
 
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center;">
+      <div class="cm-gen-row">
         <button id="cm-generate-btn" class="comp-generate">Generar arreglos</button>
         <button data-cmaction="clearmelody" class="ref-ghost">Borrar melodía</button>
-        <span id="cm-active-keymode" style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--teal);background:rgba(34,211,168,.1);border:1px solid rgba(34,211,168,.3);border-radius:4px;padding:2px 8px;">Campo: C major</span>
+        <span id="cm-active-keymode" class="cm-keymode">C mayor</span>
       </div>
 
-      <div class="cm-transport" id="cm-transport" style="display:none;flex-wrap:wrap;gap:6px;background:var(--ink2);border:1px solid var(--ink4);border-radius:var(--r);padding:10px 14px;margin-bottom:10px;">
-        <button id="cm-play-btn" data-cmaction="toggleplay" style="padding:6px 16px;background:var(--coral);border:none;border-radius:var(--r2);font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;color:#fff;cursor:pointer;">▶</button>
-        <span id="cm-bpm-disp" style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--fg3);align-self:center;">72 BPM</span>
-        <div style="flex:1;"></div>
-        <button data-cmaction="autoreharm" class="comp-action-btn" title="Rearmonizar el arreglo automáticamente">Rearmonizar</button>
-        <button data-cmaction="regenreharm" class="comp-action-btn" title="Otra rearmonización">Otra versión</button>
+      <div class="cm-transport" id="cm-transport" hidden>
+        <button id="cm-play-btn" data-cmaction="toggleplay" class="cm-play-btn" aria-label="Reproducir el arreglo">▶</button>
+        <span id="cm-bpm-disp" class="cm-bpm-disp">72 BPM</span>
+        <div class="cm-tsp"></div>
+        <button data-cmaction="autoreharm" class="comp-action-btn" title="Una versión con más color armónico">Rearmonizar</button>
+        <button data-cmaction="regenreharm" class="comp-action-btn" title="Otra rearmonización distinta">Otra versión</button>
         <button data-cmaction="exportpdf" class="comp-action-btn export-pdf">PDF</button>
         <button data-cmaction="exportmidi" class="comp-action-btn">MIDI</button>
       </div>
 
-      <!-- Guardar arreglo — nombre inline, igual que Composer -->
-      <div id="cm-save-row" style="display:none;gap:6px;align-items:center;margin-bottom:10px;flex-wrap:wrap;">
-        <input id="cm-save-name" type="text" placeholder="Nombre del arreglo…"
-          style="flex:1;min-width:140px;padding:6px 10px;background:var(--ink3);border:1px solid var(--ink5);
-          border-radius:var(--r2);font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--fg);outline:none;"
-          autocomplete="off" maxlength="60">
-        <button id="cm-save-confirm-btn" type="button" class="action-btn gold">
-          Guardar
-        </button>
+      <div id="cm-save-row" class="cm-save-row" hidden>
+        <input id="cm-save-name" class="cm-input" type="text" placeholder="Nombre del arreglo…" aria-label="Nombre del arreglo" autocomplete="off" maxlength="60">
+        <button id="cm-save-confirm-btn" type="button" class="action-btn gold">Guardar</button>
       </div>
 
     </div>
@@ -5672,14 +5752,13 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
     <!-- Columna derecha: resultados -->
     <div>
       <div class="cm-step"><span class="cm-step-n">3</span><span>Arreglos<small>Tres versiones según la zona del diapasón; toca una digitación para elegirla</small></span></div>
-      <div id="cm-results" style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--fg3);padding:20px 0;text-align:center;">Escribe la melodía y genera los arreglos.</div>
+      <div id="cm-results" class="cm-results"><div class="cm-msg">Escribe la melodía y genera los arreglos.</div></div>
     </div>
   </div>
 
-  <!-- Arreglos guardados — al fondo del módulo, fuera del grid de columnas -->
-  <div class="card" id="cm-saved-sec" style="display:none;margin-top:12px;">
-    <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--coral);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:8px;" class="cm-saved-lbl">Arreglos guardados</div>
-    <div id="cm-saved-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+  <div class="card cm-saved-sec" id="cm-saved-sec" hidden>
+    <div class="cm-saved-lbl">Arreglos guardados</div>
+    <div id="cm-saved-list" class="cm-saved-list"></div>
   </div>
 
 </div><!-- end chordmelody -->
@@ -6977,79 +7056,42 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
 <!-- ══════════════════════════════════════════
      CM PDF EXPORT MODAL
 ══════════════════════════════════════════ -->
-<div id="cm-pdf-modal-overlay" style="display:none;position:fixed;inset:0;z-index:2000;background:rgba(8,8,14,.85);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);align-items:flex-start;justify-content:center;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 0;">
-  <div style="background:var(--ink2);border:1.5px solid rgba(242,100,80,.35);border-radius:16px;padding:20px;max-width:480px;width:calc(100% - 32px);margin:auto;box-shadow:0 0 60px rgba(242,100,80,.1),0 24px 48px rgba(0,0,0,.6);">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+<div id="cm-pdf-modal-overlay" class="cm-modal-ov" hidden>
+  <div class="cm-modal" role="dialog" aria-modal="true" aria-labelledby="cm-pdf-h">
+    <div class="cm-modal-head">
       <div>
-        <div style="font-family:'Inter',sans-serif;font-size:18px;font-weight:800;color:var(--coral);letter-spacing:1px;">📄 Exportar Chord Melody</div>
-        <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--fg3);margin-top:2px;letter-spacing:.5px;">PDF con diagramas de voicing y armonía</div>
+        <div class="cm-modal-title" id="cm-pdf-h">Exportar a PDF</div>
+        <div class="cm-modal-sub">Cifra, digitaciones y melodía del arreglo</div>
       </div>
-      <button id="cm-pdf-close-btn" style="background:none;border:none;color:var(--fg3);font-size:20px;cursor:pointer;line-height:1;padding:4px;">✕</button>
+      <button id="cm-pdf-close-btn" class="cm-icon-btn" aria-label="Cerrar">✕</button>
     </div>
-    <div style="display:flex;flex-direction:column;gap:12px;">
-      <div>
-        <label style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--fg2);letter-spacing:.5px;display:block;margin-bottom:5px;">TÍTULO</label>
-        <input id="cm-pdf-title" type="text" placeholder="Mi Chord Melody" maxlength="80"
-          style="width:100%;background:var(--ink3);border:1.5px solid var(--ink5);border-radius:8px;color:var(--fg);font-family:'Inter',sans-serif;font-size:14px;padding:9px 12px;outline:none;box-sizing:border-box;">
+    <div class="cm-modal-body">
+      <label class="cm-field"><span>Título</span><input id="cm-pdf-title" class="cm-input" type="text" placeholder="Mi arreglo" maxlength="80"></label>
+      <div class="cm-field-2">
+        <label class="cm-field"><span>Autor</span><input id="cm-pdf-author" class="cm-input" type="text" placeholder="(opcional)" maxlength="60"></label>
+        <label class="cm-field"><span>Tempo</span><input id="cm-pdf-bpm" class="cm-input" type="number" min="40" max="300" placeholder="72" inputmode="numeric"></label>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <div>
-          <label style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--fg2);letter-spacing:.5px;display:block;margin-bottom:5px;">COMPOSITOR</label>
-          <input id="cm-pdf-author" type="text" placeholder="(opcional)" maxlength="60"
-            style="width:100%;background:var(--ink3);border:1.5px solid var(--ink5);border-radius:8px;color:var(--fg);font-family:'Inter',sans-serif;font-size:13px;padding:8px 10px;outline:none;box-sizing:border-box;">
+      <label class="cm-field"><span>Notas (opcional)</span><textarea id="cm-pdf-notes" class="cm-input" placeholder="Indicaciones de estilo, digitación…" rows="2" maxlength="300"></textarea></label>
+      <div class="cm-opts-box">
+        <div class="cm-opts-lbl">Incluir</div>
+        <div class="cm-checks">
+          <label class="cm-check"><input type="checkbox" id="cm-pdf-opt-diagrams" checked> Diagramas de digitación</label>
+          <label class="cm-check"><input type="checkbox" id="cm-pdf-opt-melody" checked> Melodía</label>
+          <label class="cm-check"><input type="checkbox" id="cm-pdf-opt-role" checked> Función armónica</label>
+          <label class="cm-check"><input type="checkbox" id="cm-pdf-opt-pos" checked> Posición en el mástil</label>
+          <label class="cm-check"><input type="checkbox" id="cm-pdf-opt-arc" checked> Contorno de la melodía</label>
         </div>
-        <div>
-          <label style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--fg2);letter-spacing:.5px;display:block;margin-bottom:5px;">TEMPO (BPM)</label>
-          <input id="cm-pdf-bpm" type="number" min="40" max="300" placeholder="72"
-            style="width:100%;background:var(--ink3);border:1.5px solid var(--ink5);border-radius:8px;color:var(--fg);font-family:'JetBrains Mono',monospace;font-size:13px;padding:8px 10px;outline:none;box-sizing:border-box;">
-        </div>
-      </div>
-      <div>
-        <label style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--fg2);letter-spacing:.5px;display:block;margin-bottom:5px;">NOTAS (opcional)</label>
-        <textarea id="cm-pdf-notes" placeholder="Indicaciones de estilo, digitación…" rows="2" maxlength="300"
-          style="width:100%;background:var(--ink3);border:1.5px solid var(--ink5);border-radius:8px;color:var(--fg);font-family:'Inter',sans-serif;font-size:12px;padding:8px 10px;outline:none;resize:none;box-sizing:border-box;"></textarea>
-      </div>
-      <div style="padding:10px 12px;background:var(--ink3);border-radius:8px;border:1px solid var(--ink5);">
-        <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--fg3);letter-spacing:.5px;margin-bottom:8px;">INCLUIR EN EL PDF</div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <label style="display:flex;align-items:center;gap:4px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--fg2);cursor:pointer;">
-            <input type="checkbox" id="cm-pdf-opt-diagrams" checked style="accent-color:var(--coral);"> Diagramas de voicing
-          </label>
-          <label style="display:flex;align-items:center;gap:4px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--fg2);cursor:pointer;">
-            <input type="checkbox" id="cm-pdf-opt-melody" checked style="accent-color:var(--coral);"> Línea melódica
-          </label>
-          <label style="display:flex;align-items:center;gap:4px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--fg2);cursor:pointer;">
-            <input type="checkbox" id="cm-pdf-opt-role" checked style="accent-color:var(--coral);"> Función armónica
-          </label>
-          <label style="display:flex;align-items:center;gap:4px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--fg2);cursor:pointer;">
-            <input type="checkbox" id="cm-pdf-opt-pos" checked style="accent-color:var(--coral);"> Posición (T5…)
-          </label>
-        </div>
-        <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--ink5);">
-          <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--teal);letter-spacing:.5px;margin-bottom:6px;">🎸 ZONAS A INCLUIR</div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;">
-            <label style="display:flex;align-items:center;gap:4px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--fg2);cursor:pointer;">
-              <input type="checkbox" id="cm-pdf-zone-low" checked style="accent-color:var(--teal);"> Abierta (0–4)
-            </label>
-            <label style="display:flex;align-items:center;gap:4px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--fg2);cursor:pointer;">
-              <input type="checkbox" id="cm-pdf-zone-mid" checked style="accent-color:var(--teal);"> Media (5–8)
-            </label>
-            <label style="display:flex;align-items:center;gap:4px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--fg2);cursor:pointer;">
-              <input type="checkbox" id="cm-pdf-zone-high" checked style="accent-color:var(--teal);"> Alta (9–12)
-            </label>
-          </div>
-        </div>
-        <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--ink5);">
-          <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--gold);letter-spacing:.5px;margin-bottom:6px;">⌇ ARCO MELÓDICO</div>
-          <label style="display:flex;align-items:center;gap:6px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--fg2);cursor:pointer;">
-            <input type="checkbox" id="cm-pdf-opt-arc" checked style="accent-color:var(--gold);"> Incluir gráfico del arco melódico
-          </label>
+        <div class="cm-opts-lbl">Zonas del mástil</div>
+        <div class="cm-checks">
+          <label class="cm-check"><input type="checkbox" id="cm-pdf-zone-low" checked> Abierta (trastes 0–4)</label>
+          <label class="cm-check"><input type="checkbox" id="cm-pdf-zone-mid" checked> Media (5–8)</label>
+          <label class="cm-check"><input type="checkbox" id="cm-pdf-zone-high" checked> Alta (9–12)</label>
         </div>
       </div>
     </div>
-    <div style="display:flex;gap:8px;margin-top:12px;">
-      <button id="cm-pdf-cancel-btn" style="flex:1;padding:10px;background:var(--ink3);border:1.5px solid var(--ink5);border-radius:8px;color:var(--fg2);font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer;">Cancelar</button>
-      <button id="cm-pdf-generate-btn" style="flex:2;padding:10px;background:rgba(242,100,80,.15);border:1.5px solid rgba(242,100,80,.6);border-radius:8px;color:var(--coral);font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;cursor:pointer;letter-spacing:.5px;">📄 Generar PDF</button>
+    <div class="cm-modal-foot">
+      <button id="cm-pdf-cancel-btn" class="cm-btn">Cancelar</button>
+      <button id="cm-pdf-generate-btn" class="cm-btn cm-btn-primary">Generar PDF</button>
     </div>
   </div>
 </div>
@@ -45900,12 +45942,20 @@ window.cmGenerate=function(){
   try{
     _cmGenerateImpl();
   }catch(e){
-    if(el)el.innerHTML='<div style="color:var(--rose);font-family:JetBrains Mono,monospace;font-size:10px;padding:12px;">Error: '+e.message+'</div>';
+    if(el)el.innerHTML='<div class="cm-msg cm-msg-err">No se pudieron generar los arreglos. Revisa la melodía e inténtalo otra vez.</div>';
+    try{console.error('Melodía con acordes',e);}catch(_){}
   }
 };
 
 // ─── UTILIDADES ───────────────────────────────────────────────────────────
 function cmpc(m){return((m%12)+12)%12;}
+// ♭ y ♯ tipográficos en lo que se lee (E♭, F♯, B♭maj7…)
+function _cmPretty(t){return String(t==null?'':t).replace(/([A-G])b/g,'$1\u266d').replace(/#/g,'\u266f');}
+function _cmEsc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function _cmKeyLabel(){var k=CM.key||'C',m=CM.mode||'major';var fl={'C#':'D\u266d','D#':'E\u266d','G#':'A\u266d','A#':'B\u266d'}[k];
+  var es={major:'mayor',minor:'menor',dorian:'dórico',mixolydian:'mixolidio',lydian:'lidio',phrygian:'frigio',locrian:'locrio',harmonic_minor:'menor armónica',melodic_minor:'menor melódica',lydian_dominant:'lidio dominante'}[m]||m.replace(/_/g,' ');
+  return (fl||_cmPretty(k))+' '+es;}
+function _cmSyncKeyLabel(){var d=document.getElementById('cm-active-keymode');if(d)d.textContent=_cmKeyLabel();}
 function cmname(m){return CMN[cmpc(m)];}
 function cmoct(m){return Math.floor(m/12)-1;}
 function cmdisp(m){return cmname(m)+cmoct(m);}
@@ -45921,7 +45971,7 @@ CM.mode='major';
 
 window.cmSetKey=function(k){
   CM.key=k;
-  var d2=document.getElementById('cm-active-keymode');if(d2)d2.textContent='Campo: '+k+' '+(CM.mode||'major');
+  _cmSyncKeyLabel();
   document.querySelectorAll('.cm-key-btn').forEach(function(b){b.classList.remove('active');});
   var kb=document.getElementById('cm-kb-'+k.replace('#','s'));if(kb)kb.classList.add('active');
   window.cmModuleOnKeyChange();
@@ -46304,8 +46354,8 @@ function _cmRun(opts){
   CM.arrangements={low:_cmBuildArrangement(mel,segs,'low'),mid:_cmBuildArrangement(mel,segs,'mid'),high:_cmBuildArrangement(mel,segs,'high')};
   CM.activeArrangement=opts.keepZone?keep:'low';
   cmRenderArrangements();
-  var t=document.getElementById('cm-transport');if(t)t.style.display='flex';
-  var sr=document.getElementById('cm-save-row');if(sr)sr.style.display='flex';
+  var t=document.getElementById('cm-transport');if(t)t.hidden=false;
+  var sr=document.getElementById('cm-save-row');if(sr)sr.hidden=false;
   var bd=document.getElementById('cm-bpm-disp'),bv=(document.getElementById('cm-bpm')||{}).value||72;if(bd)bd.textContent=bv+' BPM';
 }
 function _cmGenerateImpl(){_cmRun({});}
@@ -46313,107 +46363,90 @@ function _cmGenerateImpl(){_cmRun({});}
 window.__CM={state:CM,harmonize:function(){return cmHarmonize.apply(null,arguments);},voicings:function(){return cmMelodyVoicings.apply(null,arguments);},trace:function(){return _cmTraceMelody.apply(null,arguments);}};
 
 // ─── MINI FRETBOARD ────────────────────────────────────────────────────────
-function cmMFB(voicing){
-  if(!voicing)return '<div style="width:72px;height:82px;background:var(--ink3);border-radius:5px;display:flex;align-items:center;justify-content:center;"><span style="font-size:10px;color:var(--ink5);">—</span></div>';
+function cmMFB(voicing,big){
+  // Geometría en una caja de 72×82 que se dibuja a 120×137 (principal) o 84×96 (alternativas): los rótulos quedan ≥ 11 px
+  var W=72,H=82,PX=big?120:84,PY=Math.round(PX*H/W);
+  if(!voicing)return '<div class="cm-mfb-none" aria-hidden="true">—</div>';
   var pressed=voicing.filter(function(v){return !v.mute&&v.fret>0;});
   var frets=pressed.map(function(v){return v.fret;});
   var minF=frets.length?Math.min.apply(null,frets):0,maxF=frets.length?Math.max.apply(null,frets):0;
-  var NF2=Math.max(3,maxF-minF+1);
-  var NS=6,W=72,H=82,pL=5,pR=16,pT=16,pB=9;
-  var sW=(W-pL-pR)/(NS-1),fH=(H-pT-pB)/NF2;
+  var NF2=Math.max(3,maxF-minF+1),NS=6,pL=6,pR=18,pT=17,pB=6;
+  var sW=(W-pL-pR)/(NS-1),fH=(H-pT-pB)/NF2,fs=big?7:9.5;
   function sx(s){return pL+s*sW;}function fy(f){return pT+(f-0.5)*fH;}
   var sopSi=cmSopSi(voicing);
   var g='<rect width="'+W+'" height="'+H+'" fill="var(--ink)" rx="5"/>';
-  g+='<rect x="'+(pL-sW*0.35)+'" y="'+pT+'" width="'+(sW*(NS-1)+sW*0.7)+'" height="'+(fH*NF2)+'" fill="#1a0e05" rx="3"/>';
-  for(var f2=0;f2<=NF2;f2++)g+='<line x1="'+(pL-sW*0.35)+'" y1="'+(pT+f2*fH)+'" x2="'+(pL+sW*(NS-1)+sW*0.35)+'" y2="'+(pT+f2*fH)+'" stroke="#4a3520" stroke-width="0.7" opacity="0.8"/>';
-  var sw=[1.8,1.5,1.25,1.05,0.85,0.7];
-  for(var s2=0;s2<NS;s2++)g+='<line x1="'+sx(s2)+'" y1="'+pT+'" x2="'+sx(s2)+'" y2="'+(pT+fH*NF2)+'" stroke="#c8b070" stroke-width="'+sw[s2]+'" opacity="0.6"/>';
-  if(minF===0||!frets.length)g+='<rect x="'+(pL-sW*0.35)+'" y="'+(pT-3)+'" width="'+(sW*(NS-1)+sW*0.7)+'" height="3" fill="#e8d5a0" rx="1"/>';
-  else g+='<text x="'+(pL+sW*(NS-1)+4)+'" y="'+(pT+fH*0.5+2)+'" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="7" fill="#c8a050" font-weight="700">T'+minF+'</text>';
+  g+='<rect x="'+(pL-sW*0.35)+'" y="'+pT+'" width="'+(sW*(NS-1)+sW*0.7)+'" height="'+(fH*NF2)+'" fill="var(--ink2)" rx="2"/>';
+  for(var f2=0;f2<=NF2;f2++)g+='<line x1="'+(pL-sW*0.35)+'" y1="'+(pT+f2*fH)+'" x2="'+(pL+sW*(NS-1)+sW*0.35)+'" y2="'+(pT+f2*fH)+'" stroke="var(--ink5)" stroke-width="0.7"/>';
+  var sw=[1.6,1.35,1.15,0.95,0.8,0.65];
+  for(var s2=0;s2<NS;s2++)g+='<line x1="'+sx(s2)+'" y1="'+pT+'" x2="'+sx(s2)+'" y2="'+(pT+fH*NF2)+'" stroke="var(--fg3)" stroke-width="'+sw[s2]+'"/>';
+  if(minF===0||!frets.length)g+='<rect x="'+(pL-sW*0.35)+'" y="'+(pT-2.5)+'" width="'+(sW*(NS-1)+sW*0.7)+'" height="2.5" fill="var(--fg2)" rx="1"/>';
+  else g+='<text x="'+(pL+sW*(NS-1)+3.5)+'" y="'+(pT+fH*0.5+3)+'" text-anchor="start" font-family="Inter,sans-serif" font-size="'+fs+'" fill="var(--fg2)" font-weight="700">'+minF+'</text>';
   var hb=false,hbMin=0,hbMax=5;
   if(typeof detectBarre==='function'){var bd=detectBarre(voicing);hb=bd.hasBarre;hbMin=bd.barreMinSi;hbMax=bd.barreMaxSi;}
-  if(hb){var by2=fy(1);g+='<line x1="'+sx(hbMin)+'" y1="'+by2+'" x2="'+sx(hbMax)+'" y2="'+by2+'" stroke="var(--gold)" stroke-width="8" stroke-linecap="round" opacity="0.8"/>';}
+  if(hb){var by2=fy(1);g+='<line x1="'+sx(hbMin)+'" y1="'+by2+'" x2="'+sx(hbMax)+'" y2="'+by2+'" stroke="var(--fg2)" stroke-width="6" stroke-linecap="round"/>';}
   voicing.forEach(function(v,si){
     var sxi=sx(si),oy=pT-8,isSop=(si===sopSi&&!v.mute);
-    if(v.mute){g+='<text x="'+sxi+'" y="'+(oy+3)+'" text-anchor="middle" font-size="7" fill="var(--rose)">✕</text>';}
+    // la melodía (nota más aguda) es lo único en rojo
+    if(v.mute){g+='<text x="'+sxi+'" y="'+(oy+3)+'" text-anchor="middle" font-family="Inter,sans-serif" font-size="'+fs+'" fill="var(--fg3)">×</text>';}
     else if(v.fret===0){
-      if(!hb||si<hbMin||si>hbMax){
-        var col=isSop?'var(--coral)':'var(--teal)';
-        g+='<circle cx="'+sxi+'" cy="'+oy+'" r="'+(isSop?5:3.5)+'" fill="'+(isSop?col:'none')+'" stroke="'+col+'" stroke-width="1.5"/>';
-        if(isSop)g+='<text x="'+sxi+'" y="'+(oy+2.5)+'" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="5.5" font-weight="800" fill="var(--ink)">'+(v.note||'')+'</text>';
-      }
+      if(!hb||si<hbMin||si>hbMax)g+='<circle cx="'+sxi+'" cy="'+oy+'" r="'+(isSop?4.5:3.2)+'" fill="'+(isSop?'var(--coral)':'none')+'" stroke="'+(isSop?'var(--coral)':'var(--fg2)')+'" stroke-width="1.3"/>';
     }else{
       var fyv=fy(v.fret-minF+1);
       if(fyv<pT||fyv>H-pB)return;
-      var col2=isSop?'var(--coral)':'var(--teal)';
-      g+='<circle cx="'+sxi+'" cy="'+fyv+'" r="'+(isSop?6:4)+'" fill="'+col2+'" opacity="0.92"/>';
-      g+='<text x="'+sxi+'" y="'+(fyv+2.5)+'" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="'+(isSop?6.5:5.5)+'" font-weight="700" fill="var(--ink)">'+(v.note||'')+'</text>';
+      g+='<circle cx="'+sxi+'" cy="'+fyv+'" r="'+(isSop?5.5:4)+'" fill="'+(isSop?'var(--coral)':'var(--fg)')+'"/>';
     }
   });
-  return '<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">'+g+'</svg>';
+  return '<svg class="cm-mfb" width="'+PX+'" height="'+PY+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Digitación">'+g+'</svg>';
 }
 
 // ─── RENDER ────────────────────────────────────────────────────────────────
 function cmRenderArrangements(){
   var el=document.getElementById('cm-results');if(!el)return;
   var hasAny=Object.keys(ZONES).some(function(zk){return CM.arrangements[zk]&&CM.arrangements[zk].length>0;});
-  if(!hasAny){el.innerHTML='<div class="cm-empty">Escribe la melodía y genera los arreglos.</div>';return;}
-
-  var key=CM.key||'C';
-  var mode=CM.mode||'major';
-  var activeArr=CM.arrangements[CM.activeArrangement]||[];
-  var html='';
-
-  html+='<div style="font-family:\'JetBrains Mono\',monospace;font-size:8px;color:var(--fg3);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;">'+key+' '+(CM_MODE_ES[mode]||mode.replace(/_/g,' '))+'</div>';
-  html+='<div class="cm-prog" style="font-family:\'JetBrains Mono\',monospace;font-size:12px;font-weight:700;color:var(--fg);margin-bottom:10px;line-height:1.6;">'+activeArr.map(function(r){return r.display+'<sub style="font-size:8px;font-weight:400;color:var(--fg3);margin-left:2px;">'+(r.fn||'')+'</sub>';}).join(' &nbsp;')+'</div>';
-  html+='<div style="display:flex;gap:4px;margin-bottom:10px;">';
+  if(!hasAny){el.innerHTML='<div class="cm-msg">Escribe la melodía y genera los arreglos.</div>';try{cmRenderStaff();}catch(e){}return;}
+  var zk0=CM.activeArrangement,activeArr=CM.arrangements[zk0]||[],html='';
+  html+='<div class="cm-res-key">'+_cmKeyLabel()+'</div>';
+  // cifra completa: acorde y función
+  html+='<div class="cm-prog" aria-label="Progresión">'+activeArr.map(function(r){return '<span class="cm-prog-ch">'+_cmPretty(r.display)+'<small>'+_cmEsc(r.fn||'')+'</small></span>';}).join('')+'</div>';
+  html+='<div class="cm-zones" role="tablist" aria-label="Zona del mástil">';
   Object.keys(ZONES).forEach(function(zk){
-    var z=ZONES[zk];
-    var isActive=(zk===CM.activeArrangement);
-    var arr2=CM.arrangements[zk]||[];
-    var hasVoicings=arr2.some(function(r){return r.voicing;});
-    var bg=isActive?'var(--coral)':'var(--ink3)';
-    var bdr=isActive?'var(--coral)':'var(--ink5)';
-    var col=isActive?'#fff':'var(--fg3)';
-    html+='<button type="button" tabindex="-1" data-cmzone="'+zk+'" style="flex:1;padding:6px 4px;background:'+bg+';border:1.5px solid '+bdr+';border-radius:var(--r2);font-family:\'JetBrains Mono\',monospace;font-size:10px;font-weight:700;color:'+col+';cursor:pointer;">'+z.label+(hasVoicings?' \u2713':' \u2014')+'</button>';
+    var on=zk===zk0;
+    html+='<button type="button" role="tab" aria-selected="'+on+'" data-cmzone="'+zk+'" class="cm-zone'+(on?' on':'')+'">'+ZONES[zk].label+'</button>';
   });
   html+='</div>';
-  if(!activeArr.length){html+='<div style="font-family:\'JetBrains Mono\',monospace;font-size:10px;color:var(--fg3);padding:12px 0;text-align:center;">Sin voicings en esta zona.</div>';el.innerHTML=html;return;}
+  if(!activeArr.length){el.innerHTML=html+'<div class="cm-msg">Sin digitaciones en esta zona.</div>';return;}
   activeArr.forEach(function(r,ri){
-    html+='<div style="background:var(--ink2);border:1px solid '+(r.voicing?'rgba(242,100,80,.3)':'var(--ink4)')+';border-radius:10px;padding:10px;margin-bottom:8px;">';
-    html+='<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">';
-    html+='<button type="button" tabindex="-1" data-cmplaychord="'+CM.activeArrangement+','+ri+'" style="padding:4px 8px;background:var(--ink3);border:1px solid var(--ink5);border-radius:var(--r2);font-family:\'JetBrains Mono\',monospace;font-size:11px;color:var(--teal);cursor:pointer;flex-shrink:0;">\u25b6</button>';
-    html+='<span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;font-weight:800;color:var(--coral);">'+r.note+r.octave+'</span>';
-    html+='<span style="font-family:\'JetBrains Mono\',monospace;font-size:14px;font-weight:700;color:var(--fg);">'+r.display+'</span>';
-    html+='<span title="'+(r.fnNote||'')+'" style="font-family:\'JetBrains Mono\',monospace;font-size:9px;color:var(--fg3);background:var(--ink3);border:1px solid var(--ink5);border-radius:4px;padding:1px 6px;">'+(r.fn?r.fn+' · ':'')+r.note+'='+r.role+'</span>';
-    if(r.rest&&r.rest.length)html+='<span style="font-family:\'JetBrains Mono\',monospace;font-size:9px;color:var(--fg3);">luego '+r.rest.join(' ')+'</span>';
-    if(r.fnNote&&r.source!=='diat\u00f3nico')html+='<div style="width:100%;font-size:10px;color:var(--fg3);">'+r.fnNote+'</div>';
-    if(r.isReharm&&r.source&&r.source!=='diat\u00f3nico')html+='<span style="font-family:\'JetBrains Mono\',monospace;font-size:8px;color:var(--gold);background:rgba(240,180,41,.1);border:1px solid rgba(240,180,41,.3);border-radius:4px;padding:1px 6px;">'+r.source+'</span>';
+    html+='<div class="cm-card">';
+    html+='<div class="cm-card-head">';
+    html+='<button type="button" class="cm-play-ch" data-cmplaychord="'+zk0+','+ri+'" aria-label="Escuchar '+_cmEsc(_cmPretty(r.display))+'">▶</button>';
+    html+='<span class="cm-card-chord">'+_cmPretty(r.display)+'</span>';
+    if(r.fn)html+='<span class="cm-card-fn">'+_cmEsc(r.fn)+'</span>';
+    var ROLE={R:'fundamental',m3:'3.ª',3:'3.ª',5:'5.ª','#5':'5.ª aumentada',b7:'7.ª','\u03947':'7.ª mayor',9:'9.ª',b9:'9.ª menor',11:'11.ª','#11':'11.ª aumentada',13:'13.ª'};
+    html+='<span class="cm-card-note">melodía '+_cmPretty(r.note)+r.octave+(ROLE[r.role]?' · '+ROLE[r.role]:'')+'</span>';
+    if(r.rest&&r.rest.length)html+='<span class="cm-card-rest">luego '+r.rest.map(_cmPretty).join(' ')+'</span>';
+    if(r.fnNote&&r.source!=='diat\u00f3nico')html+='<span class="cm-card-why">'+_cmEsc(r.fnNote)+'</span>';
     html+='</div>';
-    if(r.voicing){html+='<div style="margin-bottom:8px;">'+cmMFB(r.voicing)+'</div>';}
+    if(r.voicing)html+='<div class="cm-diag-main">'+cmMFB(r.voicing,true)+'</div>';
     if(r.altVoicings&&r.altVoicings.length>1){
-      html+='<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px;">';
+      html+='<div class="cm-alts" aria-label="Otras digitaciones">';
       r.altVoicings.slice(0,4).forEach(function(v,ai){
-        var isAlt=(r.voicing===v);
-        html+='<div tabindex="-1" data-cmpickalt="'+CM.activeArrangement+','+ri+','+(ai+1)+'" style="cursor:pointer;border-radius:6px;padding:3px;border:1.5px solid '+(isAlt?'var(--teal)':'var(--ink5)')+';background:'+(isAlt?'rgba(34,211,168,.08)':'transparent')+'">'
-          +cmMFB(v)+'</div>';
+        var on=(r.voicing===v);
+        html+='<button type="button" class="cm-alt'+(on?' on':'')+'" aria-pressed="'+on+'" data-cmpickalt="'+zk0+','+ri+','+(ai+1)+'" aria-label="Digitación '+(ai+1)+'">'+cmMFB(v,false)+'</button>';
       });
       html+='</div>';
     }
     if(r.rhopts&&r.rhopts.length){
-      html+='<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;padding-top:6px;border-top:1px solid var(--ink4);">';
-      html+='<span style="font-family:\'JetBrains Mono\',monospace;font-size:7px;color:var(--fg3);text-transform:uppercase;letter-spacing:1px;align-self:center;" class="cm-rh-lbl">Otros acordes posibles</span>';
+      html+='<div class="cm-rhs"><span class="cm-rh-lbl">Otros acordes posibles</span>';
       r.rhopts.forEach(function(opt,oi){
-        var isOn=(r.root===opt.root&&r.chordId===opt.chordId);
-        html+='<button type="button" tabindex="-1" data-cmpickrh="'+CM.activeArrangement+','+ri+','+oi+'" style="padding:3px 9px;border:1px solid '+(isOn?'var(--gold)':'rgba(240,180,41,.25)')+';background:'+(isOn?'var(--gold)':'rgba(240,180,41,.05)')+';color:'+(isOn?'var(--ink)':'var(--fg3)')+';font-family:\'JetBrains Mono\',monospace;font-size:9px;border-radius:5px;cursor:pointer;display:flex;flex-direction:column;align-items:center;font-weight:'+(isOn?'700':'400')+';">'
-          +'<span>'+opt.display+'</span><span style="font-size:7px;">'+(opt.fn||(r.note+'='+opt.role))+'</span></button>';
+        var on=(r.root===opt.root&&r.chordId===opt.chordId);
+        html+='<button type="button" class="cm-rh'+(on?' on':'')+'" aria-pressed="'+on+'" data-cmpickrh="'+zk0+','+ri+','+oi+'">'
+          +'<span>'+_cmPretty(opt.display)+'</span><span>'+_cmEsc(opt.fn||(r.note+'='+opt.role))+'</span></button>';
       });
       html+='</div>';
     }
     html+='</div>';
   });
   el.innerHTML=html;
-  // Sync chord labels in the melody staff (targets show their current chord name)
   try{cmRenderStaff();}catch(e){}
 }
 
@@ -46430,7 +46463,7 @@ function cmInitFB(){
     el.onmouseenter=function(){
       var m=cmsmidi(parseInt(this.dataset.s),parseInt(this.dataset.f));
       var he=document.getElementById('cm-hover-note');
-      if(he)he.textContent=cmdisp(m)+' · toque: escuchar · doble toque: añadir';
+      if(he)he.textContent=_cmPretty(cmdisp(m))+' · toque: escuchar · doble toque: añadir';
     };
     el.onmouseleave=function(){
       if(CM.tapHighlight.si<0){var he=document.getElementById('cm-hover-note');if(he)he.textContent='';}
@@ -46440,14 +46473,14 @@ function cmInitFB(){
       cmFbTap(parseInt(this.dataset.s),parseInt(this.dataset.f));
     };
   });
-  if(h.si>=0){var e2=document.getElementById('cm-hover-note');if(e2)e2.textContent=cmdisp(cmsmidi(h.si,h.fret))+' · doble toque para añadirla';}
+  if(h.si>=0){var e2=document.getElementById('cm-hover-note');if(e2)e2.textContent=_cmPretty(cmdisp(cmsmidi(h.si,h.fret)))+' · doble toque para añadirla';}
 }
 
 function cmRenderSaved(){
   var sec=document.getElementById('cm-saved-sec'),list=document.getElementById('cm-saved-list');
   if(!sec||!list)return;
-  if(!CM.saved.length){sec.style.display='none';return;}
-  sec.style.display='';
+  if(!CM.saved.length){sec.hidden=true;return;}
+  sec.hidden=false;
   list.innerHTML=CM.saved.map(function(s,i){
     var melStr=(s.melody||[]).slice(0,10).map(function(n){return n.note+n.octave;}).join(' ')
       +(s.melody&&s.melody.length>10?'…':'');
@@ -46456,14 +46489,14 @@ function cmRenderSaved(){
       (s.arrangements.mid&&s.arrangements.mid.length)||
       (s.arrangements.high&&s.arrangements.high.length)
     );
-    var meta=(s.key||'C')+' '+(s.mode||'major').replace(/_/g,' ')
-      +(hasArr?' · voicings ✓':' · solo melodía');
-    return '<div class="saved-item">'
-      +'<span class="saved-name">'+s.name+'</span>'
-      +'<span class="saved-chords">'+melStr+'</span>'
-      +'<span style="font-family:monospace;font-size:9px;color:var(--fg3);">'+meta+'</span>'
-      +'<button class="pill" tabindex="-1" data-cmloadarr="'+i+'" style="font-size:10px;padding:4px 10px;">Cargar</button>'
-      +'<button class="del-btn" tabindex="-1" data-cmdelsaved="'+i+'">✕</button>'
+    var k0=CM.key,m0=CM.mode;CM.key=s.key||'C';CM.mode=s.mode||'major';var meta=_cmKeyLabel();CM.key=k0;CM.mode=m0;
+    meta+=(hasArr?' · con arreglos':' · solo melodía');
+    return '<div class="saved-item cm-saved-item">'
+      +'<span class="saved-name">'+_cmEsc(s.name)+'</span>'
+      +'<span class="saved-chords">'+_cmPretty(melStr)+'</span>'
+      +'<span class="cm-saved-meta">'+meta+'</span>'
+      +'<button type="button" class="pill cm-btn" data-cmloadarr="'+i+'">Cargar</button>'
+      +'<button type="button" class="del-btn cm-icon-btn" data-cmdelsaved="'+i+'" aria-label="Borrar '+_cmEsc(s.name)+'">✕</button>'
       +'</div>';
   }).join('');
 }
@@ -46474,11 +46507,11 @@ window.cmRegenReharm=function(){_cmRunAutoReharm(Math.floor(Math.random()*97)+1)
 
 window.cmClosePdfModal=function(){
   var overlay=document.getElementById('cm-pdf-modal-overlay');
-  if(overlay)overlay.style.display='none';
+  if(overlay)overlay.hidden=true;
 };
 
 window.cmDoExportPdf=function(){
-  var title=(document.getElementById('cm-pdf-title')||{}).value||'Chord Melody';
+  var title=(document.getElementById('cm-pdf-title')||{}).value||'Melodía con acordes';
   var author=(document.getElementById('cm-pdf-author')||{}).value||'';
   var bpm=parseInt((document.getElementById('cm-pdf-bpm')||{}).value||72);
   var notes=(document.getElementById('cm-pdf-notes')||{}).value||'';
@@ -46493,7 +46526,7 @@ window.cmDoExportPdf=function(){
 
   // Cerrar modal
   var modalOverlay=document.getElementById('cm-pdf-modal-overlay');
-  if(modalOverlay)modalOverlay.style.display='none';
+  if(modalOverlay)modalOverlay.hidden=true;
 
   // Mini fretboard SVG
   function mfbSvg(voicing,W,H){
@@ -46524,7 +46557,7 @@ window.cmDoExportPdf=function(){
 
   function zoneSection(zk){
     var arr=CM.arrangements[zk]||[];
-    if(!arr.length)return '<p style="color:#999;font-size:12px;">Sin voicings.</p>';
+    if(!arr.length)return '<p style="color:#999;font-size:12px;">Sin digitaciones.</p>';
     var rows=arr.map(function(r){
       var fretStr='';
       if(optPos&&r.voicing){var pr=r.voicing.filter(function(x){return !x.mute&&x.fret>0;}).map(function(x){return x.fret;});fretStr=pr.length?(Math.min.apply(null,pr)>0?'T'+Math.min.apply(null,pr):'Open'):'Open';}
@@ -46538,7 +46571,7 @@ window.cmDoExportPdf=function(){
     var hdr='<tr><th style="text-align:left;padding:4px 8px;border-bottom:2px solid #1a1a2e;font-size:10px;font-weight:700;color:#333;">Nota</th><th style="text-align:left;padding:4px 8px;border-bottom:2px solid #1a1a2e;font-size:10px;font-weight:700;color:#333;">Acorde</th>';
     if(optRole)hdr+='<th style="text-align:left;padding:4px 8px;border-bottom:2px solid #1a1a2e;font-size:10px;font-weight:700;color:#333;">Función</th>';
     if(optPos)hdr+='<th style="text-align:left;padding:4px 8px;border-bottom:2px solid #1a1a2e;font-size:10px;font-weight:700;color:#333;">Pos.</th>';
-    if(optDiag)hdr+='<th style="text-align:left;padding:4px 8px;border-bottom:2px solid #1a1a2e;font-size:10px;font-weight:700;color:#333;">Voicing</th>';
+    if(optDiag)hdr+='<th style="text-align:left;padding:4px 8px;border-bottom:2px solid #1a1a2e;font-size:10px;font-weight:700;color:#333;">Digitación</th>';
     hdr+='</tr>';
     return '<table style="width:100%;border-collapse:collapse;"><thead>'+hdr+'</thead><tbody>'+rows+'</tbody></table>';
   }
@@ -46550,7 +46583,7 @@ window.cmDoExportPdf=function(){
     +'<h1 style="font-family:Georgia,serif;font-size:24px;font-weight:900;color:#1a1a2e;margin:0 0 4px;">'+title+'</h1>'
     +(author?'<div style="font-size:13px;color:#666;margin-bottom:4px;">por '+author+'</div>':'')
     +'<div style="display:flex;gap:6px;flex-wrap:wrap;">'
-    +'<span style="background:#f0f0f8;border:1px solid #d0d0e8;border-radius:5px;padding:2px 8px;font-family:monospace;font-size:9px;color:#444;">'+CM.key+' '+(CM.mode||'major').replace(/_/g,' ')+'</span>'
+    +'<span style="background:#f0f0f8;border:1px solid #d0d0e8;border-radius:5px;padding:2px 8px;font-family:monospace;font-size:9px;color:#444;">'+_cmKeyLabel()+'</span>'
     +'<span style="background:#f0f0f8;border:1px solid #d0d0e8;border-radius:5px;padding:2px 8px;font-family:monospace;font-size:9px;color:#444;">'+bpm+' BPM</span>'
     +'</div></div>';
   if(notes)docHTML+='<div style="background:#fffdf0;border-left:4px solid #e6c200;border-radius:6px;padding:10px 14px;margin-bottom:14px;font-size:11px;color:#555;">'+notes+'</div>';
@@ -46683,7 +46716,7 @@ window.cmDoExportPdf=function(){
     bar2.insertAdjacentElement('afterend',p);
   }
 };
-  var title=(document.getElementById('cm-pdf-title')||{}).value||'Chord Melody';
+  var title=(document.getElementById('cm-pdf-title')||{}).value||'Melodía con acordes';
   var author=(document.getElementById('cm-pdf-author')||{}).value||'';
   var bpm=parseInt((document.getElementById('cm-pdf-bpm')||{}).value||72);
   var notes=(document.getElementById('cm-pdf-notes')||{}).value||'';
@@ -46723,7 +46756,7 @@ window.cmDoExportPdf=function(){
   }
   function zoneSection(zk){
     var arr=CM.arrangements[zk]||[];
-    if(!arr.length)return '<p style="color:#999;font-size:12px;">Sin voicings.</p>';
+    if(!arr.length)return '<p style="color:#999;font-size:12px;">Sin digitaciones.</p>';
     var rows=arr.map(function(r){
       var fretStr='';
       if(optPos&&r.voicing){var pr=r.voicing.filter(function(x){return !x.mute&&x.fret>0;}).map(function(x){return x.fret;});fretStr=pr.length?(Math.min.apply(null,pr)>0?'T'+Math.min.apply(null,pr):'Open'):'Open';}
@@ -46737,7 +46770,7 @@ window.cmDoExportPdf=function(){
     var hdr='<tr><th style="text-align:left;padding:4px 8px;border-bottom:2px solid #1a1a2e;font-size:10px;font-weight:700;color:#333;">Nota</th><th style="text-align:left;padding:4px 8px;border-bottom:2px solid #1a1a2e;font-size:10px;font-weight:700;color:#333;">Acorde</th>';
     if(optRole)hdr+='<th style="text-align:left;padding:4px 8px;border-bottom:2px solid #1a1a2e;font-size:10px;font-weight:700;color:#333;">Función</th>';
     if(optPos)hdr+='<th style="text-align:left;padding:4px 8px;border-bottom:2px solid #1a1a2e;font-size:10px;font-weight:700;color:#333;">Pos.</th>';
-    if(optDiag)hdr+='<th style="text-align:left;padding:4px 8px;border-bottom:2px solid #1a1a2e;font-size:10px;font-weight:700;color:#333;">Voicing</th>';
+    if(optDiag)hdr+='<th style="text-align:left;padding:4px 8px;border-bottom:2px solid #1a1a2e;font-size:10px;font-weight:700;color:#333;">Digitación</th>';
     hdr+='</tr>';
     return '<table style="width:100%;border-collapse:collapse;"><thead>'+hdr+'</thead><tbody>'+rows+'</tbody></table>';
   }
@@ -46754,7 +46787,7 @@ window.cmDoExportPdf=function(){
   var fullHTML='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>'+title+'</title><style>body{font-family:Arial,sans-serif;margin:0;padding:24px;color:#1a1a1a;max-width:860px;margin:0 auto;}@media print{body{padding:12px;}}</style></head><body>'
     +'<div style="border-bottom:3px solid #1a1a2e;padding-bottom:12px;margin-bottom:16px;"><h1 style="font-size:24px;font-weight:900;color:#1a1a2e;margin:0 0 2px;">'+title+'</h1>'
     +(author?'<div style="font-size:13px;color:#666;">por '+author+'</div>':'')
-    +'<div style="font-size:9px;font-family:monospace;color:#666;margin-top:4px;">'+CM.key+' '+(CM.mode||'major').replace(/_/g,' ')+' · '+bpm+' BPM · '+dateStr+'</div></div>'
+    +'<div style="font-size:9px;font-family:monospace;color:#666;margin-top:4px;">'+_cmKeyLabel()+' · '+bpm+' BPM · '+dateStr+'</div></div>'
 
 // ── Entrada de texto para melodía ──────────────────────────────────────────
 // Mapas de enharmonía para el parser
@@ -46851,19 +46884,21 @@ function cmTextInputApply(replace){
   var result=cmParseTextMelody(text,last); // al agregar, la octava sigue a la última nota
   if(result.errors.length){
     errEl.textContent='⚠ '+result.errors.join(' · ');
-    errEl.style.display='';
+    errEl.hidden=false;
     return;
   }
   if(!result.notes.length){
-    errEl.textContent='Sin notas válidas';
-    errEl.style.display='';
+    errEl.textContent='No encontré notas: escríbelas como C4 D E F#…';
+    errEl.hidden=false;
     return;
   }
-  errEl.style.display='none';
+  errEl.hidden=true;
   if(replace){
     CM.melody=[];
     CM.arrangements={low:[],mid:[],high:[]};
-    var t=document.getElementById('cm-transport');if(t)t.style.display='none';
+    var t=document.getElementById('cm-transport');if(t)t.hidden=true;
+    var sr=document.getElementById('cm-save-row');if(sr)sr.hidden=true;
+    cmRenderArrangements();
   }
   result.notes.forEach(function(n,i){
     if(i===0&&!replace&&CM.melody.length)n.bar=n.bar||false;
@@ -46872,8 +46907,8 @@ function cmTextInputApply(replace){
   cmRenderStaff();cmRenderArc();
   inp.value='';
   // Feedback visual breve
-  inp.style.borderColor='var(--teal)';
-  setTimeout(function(){inp.style.borderColor='';},600);
+  inp.classList.add('cm-ok');
+  setTimeout(function(){inp.classList.remove('cm-ok');},600);
 }
 
 function cmTextInputInit(){
@@ -46888,8 +46923,8 @@ function cmTextInputInit(){
     };
     inp.oninput=function(){
       var errEl=document.getElementById('cm-text-input-err');
-      if(errEl)errEl.style.display='none';
-      this.style.borderColor='';
+      if(errEl)errEl.hidden=true;
+      this.classList.remove('cm-ok');
     };
   }
   // Save confirm button
@@ -46909,7 +46944,7 @@ function cmAddNote(midi){CM.melody.push({midi:midi,note:cmname(midi),octave:cmoc
 
 function cmRenderStaff(){
   var el=document.getElementById('cm-staff');if(!el)return;
-  if(!CM.melody.length){el.innerHTML='<span style="font-family:\'JetBrains Mono\',monospace;font-size:10px;color:var(--fg3);padding:8px;">Ninguna nota aún</span>';return;}
+  if(!CM.melody.length){el.innerHTML='<span class="cm-staff-empty">Ninguna nota aún</span>';return;}
   // Build noteIdx → arrangement slot map from active arrangement
   var slotMap={};
   var activeArr=CM.arrangements[CM.activeArrangement]||[];
@@ -46922,19 +46957,18 @@ function cmRenderStaff(){
     var d=n.dur||1,dl=(DUR[d]!=null?DUR[d]:String(d))+(d!==1?' t':'')+(n.rest?' · '+(DUR[n.rest]!=null&&n.rest!==1?DUR[n.rest]:n.rest)+' sil.':'');
     var cls='cm-chip'+(n.isTarget?' cm-chip-target':'');
     var chordLabel='';
-    if(r&&r.display){
-      var labelColor=r.isReharm?'var(--gold)':'var(--coral)';
-      chordLabel='<span style="font-family:\'JetBrains Mono\',monospace;font-size:9px;font-weight:700;color:'+labelColor+';line-height:1;max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;text-align:center;">'+r.display+'</span>';
-    }
+    // acorde encima de la nota donde empieza, con su función debajo (cifra sobre la melodía)
+    if(r&&r.display)chordLabel='<span class="cm-chip-chord">'+_cmPretty(r.display)+(r.fn?'<small>'+_cmEsc(r.fn)+'</small>':'')+'</span>';
+    else chordLabel='<span class="cm-chip-chord cm-chip-chord-none" aria-hidden="true">\u00a0<small>\u00a0</small></span>'; // mismo alto en todas las notas
     var badge=n.isTarget
-      ?'<span class="cm-obj-badge">OBJ</span>'
+      ?'<span class="cm-obj-badge">objetivo</span>'
       :'<span class="cm-chip-oct">'+n.octave+'</span>';
-    return barSep+'<div class="'+cls+'" data-cmtarget="'+i+'">'
-      +'<span class="cm-chip-name">'+n.note+'</span>'
+    return barSep+'<div class="'+cls+(r?' has-chord':'')+'" data-cmtarget="'+i+'">'
+      +chordLabel
+      +'<span class="cm-chip-name">'+_cmPretty(n.note)+'</span>'
       +badge
       +(dl?'<span class="cm-chip-dur">'+dl+'</span>':'')
-      +chordLabel
-      +'<button class="cm-chip-del" tabindex="-1" type="button" data-cmdelete="'+i+'">✕ borrar</button>'
+      +'<button class="cm-chip-del" tabindex="-1" type="button" data-cmdelete="'+i+'" aria-label="Borrar la nota">Borrar</button>'
       +'</div>';
   }).join('');
 }
@@ -46942,8 +46976,8 @@ function cmRenderStaff(){
 function cmRenderArc(){
   var box=document.getElementById('cm-arc-box');
   var el=document.getElementById('cm-arc-svg');
-  if(!el||CM.melody.length<2){if(box)box.style.display='none';return;}
-  if(box)box.style.display='';
+  if(!el||CM.melody.length<2){if(box)box.hidden=true;return;}
+  if(box)box.hidden=false;
   var n=CM.melody.length,W=Math.max(200,n*36),H=60;
   var midis=CM.melody.map(function(m){return m.midi;});
   var minM=Math.min.apply(null,midis)-1,maxM=Math.max.apply(null,midis)+1,range=Math.max(maxM-minM,3);
@@ -46953,9 +46987,9 @@ function cmRenderArc(){
   var dots=CM.melody.map(function(m,i){
     var col=m.isTarget?'var(--coral)':'var(--fg3)';
     return '<circle cx="'+cx(i).toFixed(1)+'" cy="'+cy(m.midi).toFixed(1)+'" r="'+(m.isTarget?5:3)+'" fill="'+col+'"/>'
-      +'<text x="'+cx(i).toFixed(1)+'" y="'+(H-1)+'" text-anchor="middle" font-family="monospace" font-size="7" fill="'+col+'">'+m.note+'</text>';
+      +'<text x="'+cx(i).toFixed(1)+'" y="'+(H-1)+'" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" fill="'+col+'">'+_cmPretty(m.note)+'</text>';
   }).join('');
-  el.innerHTML='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" style="display:block;max-width:100%;">'
+  el.innerHTML='<svg class="cm-arc" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Contorno de la melodía">'
     +'<polyline points="'+pts+'" fill="none" stroke="rgba(242,100,80,.4)" stroke-width="1.5" stroke-linejoin="round"/>'
     +dots+'</svg>';
 }
@@ -47038,8 +47072,8 @@ window.cmModuleInit=function(){
       while(t&&t!==panel){
         var ds=t.dataset||{};
         if(t.id==='cm-generate-btn'){_cmGenerateImpl();return;}
-        if(ds.cmkey){CM.key=ds.cmkey;var d=document.getElementById('cm-key-disp');if(d)d.textContent=CM.key;var d2=document.getElementById('cm-active-keymode');if(d2)d2.textContent='Campo: '+CM.key+' '+CM.mode;document.querySelectorAll('.cm-key-btn').forEach(function(b){b.classList.remove('active');});t.classList.add('active');return;}
-        if(ds.cmmode){CM.mode=ds.cmmode;var d3=document.getElementById('cm-active-keymode');if(d3)d3.textContent='Campo: '+CM.key+' '+CM.mode;document.querySelectorAll('.cm-mode-btn').forEach(function(b){b.classList.remove('active');});t.classList.add('active');return;}
+        if(ds.cmkey){CM.key=ds.cmkey;var d=document.getElementById('cm-key-disp');if(d)d.textContent=CM.key;_cmSyncKeyLabel();document.querySelectorAll('.cm-key-btn').forEach(function(b){b.classList.remove('active');});t.classList.add('active');return;}
+        if(ds.cmmode){CM.mode=ds.cmmode;_cmSyncKeyLabel();document.querySelectorAll('.cm-mode-btn').forEach(function(b){b.classList.remove('active');});t.classList.add('active');return;}
         if(ds.cmmeter||ds.cmhr){
           if(ds.cmmeter)CM.meter=parseInt(ds.cmmeter)||4;else CM.hr=ds.cmhr;
           document.querySelectorAll(ds.cmmeter?'[data-cmmeter]':'[data-cmhr]').forEach(function(b){b.classList.toggle('active',b===t);});
@@ -47063,7 +47097,7 @@ window.cmModuleInit=function(){
   if(kb){document.querySelectorAll('.cm-key-btn').forEach(function(b){b.classList.remove('active');});kb.classList.add('active');}
   var mb=document.getElementById('cm-mb-'+CM.mode);
   if(mb){document.querySelectorAll('.cm-mode-btn').forEach(function(b){b.classList.remove('active');});mb.classList.add('active');}
-  var akm=document.getElementById('cm-active-keymode');if(akm)akm.textContent='Campo: '+CM.key+' '+CM.mode;
+  _cmSyncKeyLabel();
   setTimeout(cmInitFB,80);
   cmRenderStaff();cmRenderArc();
   // Entrada de texto: inicializar solo una vez
@@ -47071,12 +47105,13 @@ window.cmModuleInit=function(){
   else{cmTextInputInit();} // re-bind on each init (input element may be fresh)
   }catch(e){
     var el=document.getElementById('cm-results');
-    if(el)el.innerHTML='<div style="color:red;font-family:monospace;padding:12px;font-size:12px;">cmModuleInit error: '+e.message+'<br>'+String(e.stack||'').split('\n').slice(0,3).join('<br>')+'</div>';
+    if(el)el.innerHTML='<div class="cm-msg cm-msg-err">El módulo no se pudo iniciar. Recarga la página.</div>';
+    try{console.error('Melodía con acordes',e);}catch(_){}
   }
 };
 window.cmClearFretboard=function(){CM.tapHighlight={si:-1,fret:-1};cmInitFB();var he=document.getElementById('cm-hover-note');if(he)he.textContent='';};
-window.cmClearMelody=function(){_cmStopPlayback();CM.melody=[];CM.arrangements={low:[],mid:[],high:[]};cmRenderStaff();cmRenderArc();cmRenderArrangements();var t=document.getElementById('cm-transport');if(t)t.style.display='none';var sr=document.getElementById('cm-save-row');if(sr)sr.style.display='none';};
-window.cmOnFretSlider=function(v){CM.fbFretStart=parseInt(v)||0;var fd=document.getElementById('cm-fret-disp');if(fd)fd.textContent=CM.fbFretStart===0?'Open':'Fret '+CM.fbFretStart;cmInitFB();};
+window.cmClearMelody=function(){_cmStopPlayback();CM.melody=[];CM.arrangements={low:[],mid:[],high:[]};cmRenderStaff();cmRenderArc();cmRenderArrangements();var t=document.getElementById('cm-transport');if(t)t.hidden=true;var sr=document.getElementById('cm-save-row');if(sr)sr.hidden=true;};
+window.cmOnFretSlider=function(v){CM.fbFretStart=parseInt(v)||0;var fd=document.getElementById('cm-fret-disp');if(fd)fd.textContent=CM.fbFretStart===0?'Abierta':'Traste '+CM.fbFretStart;cmInitFB();};
 window.cmToggleTarget=function(i){if(CM.melody[i])CM.melody[i].isTarget=!CM.melody[i].isTarget;cmRenderStaff();};
 window.cmDeleteNote=function(i){CM.melody.splice(i,1);cmRenderStaff();cmRenderArc();};
 window.cmSetZone=function(zk){
@@ -47098,7 +47133,7 @@ window.cmPickRH=function(zk,ri,oi){var arr=CM.arrangements[zk];if(!arr||!arr[ri]
   cmRenderArrangements();};
 window.cmSaveArrangement=function(){
   var inp=document.getElementById('cm-save-name');
-  var name=(inp&&inp.value.trim())||('CM '+CM.key+' '+(CM.mode||'major').replace(/_/g,' ')+' #'+(CM.saved.length+1));
+  var name=(inp&&inp.value.trim())||('Arreglo en '+_cmKeyLabel()+' #'+(CM.saved.length+1));
   var entry={
     name:name,
     key:CM.key,
@@ -47118,15 +47153,15 @@ window.cmSaveArrangement=function(){
   if(CM.saved.length>20)CM.saved.length=20;
   _cmPersistSaved();
   cmRenderSaved();
-  var sec=document.getElementById('cm-saved-sec');if(sec)sec.style.display='';
+  var sec=document.getElementById('cm-saved-sec');if(sec)sec.hidden=false;
   // Clear and flash the name input
   if(inp){
     inp.value='';
     inp.placeholder='Guardado ✓';
-    inp.style.borderColor='var(--teal)';
+    inp.classList.add('cm-ok');
     setTimeout(function(){
       inp.placeholder='Nombre del arreglo…';
-      inp.style.borderColor='';
+      inp.classList.remove('cm-ok');
     },1200);
   }
 };
@@ -47142,7 +47177,7 @@ window.cmLoadArr=function(i){
   window.cmSetKey(CM.key);
   window.cmSetMode(CM.mode);
   var akm=document.getElementById('cm-active-keymode');
-  if(akm)akm.textContent='Campo: '+CM.key+' '+CM.mode.replace(/_/g,' ');
+  _cmSyncKeyLabel();
   // Restore voicings if saved, otherwise reset
   if(s.arrangements){
     CM.arrangements={
@@ -47157,8 +47192,8 @@ window.cmLoadArr=function(i){
   cmRenderStaff();cmRenderArc();cmRenderArrangements();
   // Show transport and save row if there are arrangements
   var hasArr=CM.arrangements.low.length||CM.arrangements.mid.length||CM.arrangements.high.length;
-  var t=document.getElementById('cm-transport');if(t)t.style.display=hasArr?'flex':'none';
-  var sr=document.getElementById('cm-save-row');if(sr)sr.style.display=hasArr?'flex':'none';
+  var t=document.getElementById('cm-transport');if(t)t.hidden=!hasArr;
+  var sr=document.getElementById('cm-save-row');if(sr)sr.hidden=!hasArr;
 };
 window.cmDelSaved=function(i){CM.saved.splice(i,1);_cmPersistSaved();cmRenderSaved();};
 window.cmModuleOnKeyChange=function(){var has=CM.arrangements&&CM.arrangements.low&&CM.arrangements.low.length;if(has)window.cmGenerate();};
@@ -47228,7 +47263,7 @@ window.cmExportPdf=function(){
   }
   // Pre-llenar campos
   var titleInp=document.getElementById('cm-pdf-title');
-  if(titleInp&&!titleInp.value)titleInp.value='Chord Melody '+CM.key+' '+(CM.mode||'major').replace(/_/g,' ');
+  if(titleInp&&!titleInp.value)titleInp.value='Melodía en '+_cmKeyLabel();
   var bpmInp=document.getElementById('cm-pdf-bpm');
   if(bpmInp)bpmInp.value=(document.getElementById('cm-bpm')||{}).value||72;
   // Conectar botones del modal (siempre, por si el DOM se reinició)
@@ -47236,12 +47271,12 @@ window.cmExportPdf=function(){
   var cancelBtn=document.getElementById('cm-pdf-cancel-btn');
   var generateBtn=document.getElementById('cm-pdf-generate-btn');
   var overlay=document.getElementById('cm-pdf-modal-overlay');
-  if(closeBtn){closeBtn.onclick=function(){var o=document.getElementById('cm-pdf-modal-overlay');if(o)o.style.display='none';};}
-  if(cancelBtn){cancelBtn.onclick=function(){var o=document.getElementById('cm-pdf-modal-overlay');if(o)o.style.display='none';};}
+  if(closeBtn){closeBtn.onclick=function(){var o=document.getElementById('cm-pdf-modal-overlay');if(o)o.hidden=true;};}
+  if(cancelBtn){cancelBtn.onclick=function(){var o=document.getElementById('cm-pdf-modal-overlay');if(o)o.hidden=true;};}
   if(generateBtn){generateBtn.onclick=function(){window.cmDoExportPdf();};}
-  if(overlay){overlay.onclick=function(e){if(e.target===overlay)overlay.style.display='none';};}
+  if(overlay){overlay.onclick=function(e){if(e.target===overlay)overlay.hidden=true;};}
   // Abrir modal
-  if(overlay)overlay.style.display='flex';
+  if(overlay)overlay.hidden=false;
 };
 
 window.CM_MODULE=CM;
@@ -54281,22 +54316,7 @@ const AU = (() => {
         else if (/^[A-G][#b♯♭]?\d?=/.test(tv)) d = d.replace(/=b/, '=♭').replace(/=#/, '=♯').replace(/^([A-G])#/, '$1♯').replace(/^([A-G])b/, '$1♭');
         if (d !== v) n.nodeValue = d;
       });
-      // Pestañas de zona: estado activo como segmento; sin marcas ✓/—
-      Array.prototype.forEach.call(res.querySelectorAll('[data-cmzone]'), function(b){
-        var on = /var\(--coral\)/.test(b.getAttribute('style') || '');
-        b.classList.add('cm-zone'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        var tx = b.textContent.replace(/\s*[✓—]\s*$/, ''); if (b.textContent !== tx) b.textContent = tx;
-      });
-      Array.prototype.forEach.call(res.querySelectorAll('[data-cmpickalt]'), function(b){
-        b.classList.add('cm-alt'); b.classList.toggle('on', /var\(--teal\)/.test(b.getAttribute('style') || ''));
-      });
-      Array.prototype.forEach.call(res.querySelectorAll('[data-cmpickrh]'), function(b){
-        b.classList.add('cm-rh'); b.classList.toggle('on', /background:var\(--gold\)/.test(b.getAttribute('style') || ''));
-      });
-      Array.prototype.forEach.call(res.querySelectorAll('[data-cmplaychord]'), function(b){
-        var card = b.parentElement && b.parentElement.parentElement; if (card) card.classList.add('cm-card');
-        var hdr = b.parentElement; if (hdr) hdr.classList.add('cm-card-hdr');
-      });
+      // zonas, digitaciones y acordes alternativos ya llevan sus clases (cm-zone/cm-alt/cm-rh + on) desde el módulo
     }
     var staff = document.getElementById('cm-staff');
     if (staff) Array.prototype.forEach.call(staff.querySelectorAll('.cm-obj-badge'), function(b){ if (b.textContent !== 'objetivo') b.textContent = 'objetivo'; });
