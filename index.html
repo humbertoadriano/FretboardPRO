@@ -46067,8 +46067,9 @@ function _cmRoman(kpc,rpc,chordId){
 var CM_FL=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'],_cmFlats=true;
 // Nombres con bemol o sostenido según la armadura (la tonalidad mayor relativa del modo); en C, bemoles (B♭, A♭, E♭ prestados)
 function _cmSetSpelling(key,mode){var sh={major:0,lydian:7,mixolydian:5,lydian_dominant:5,dorian:10,minor:3,harmonic_minor:3,melodic_minor:3,phrygian:8,locrian:1}[mode]||0;
-  _cmFlats=[7,2,9,4,11].indexOf((_cmPc(key)+sh)%12)<0;}
-function _cmName(pc){return (_cmFlats?CM_FL:CMN)[pc];}
+  _cmFlats=[7,2,9,4,11].indexOf((_cmPc(key)+sh)%12)<0;_cmKpc=_cmPc(key);}
+var _cmKpc=0;
+function _cmName(pc){return (_cmFlats&&((pc-_cmKpc+12)%12)!==11?CM_FL:CMN)[pc];}
 function _cmMk(rpc,chordId,src,fn,pen,extra){
   var c=_cmChordDef(chordId),q=CM_BTC[chordId],cl=(typeof CL!=='undefined'&&CL.BTC_QUALS)?CL.BTC_QUALS.indexOf(q):-1;
   var o={rpc:rpc,root:CMN[rpc],chordId:chordId,display:_cmName(rpc)+(c?c.sym:''),pcs:_cmChordPcs(rpc,chordId),btc:cl>=0?rpc*14+cl:-1,src:src,fn:fn,pen:pen};
@@ -46154,13 +46155,19 @@ function cmHarmonize(midis,key,mode,opts){
   var forced=opts.forced||[],isF=function(i){return forced.indexOf(i)>=0;};
   var allowed=!forced.length&&opts.allowed?opts.allowed:null,L=(forced.length||allowed)?n:4;
   var canStart=function(i){return i===0||(forced.length?isF(i):(allowed?allowed.indexOf(i)>=0:true));};
+  var BAR=opts.bars||null;
+  // un acorde que dura más de un compás cuesta un poco por compás extra; una cuatríada (salvo la dominante) cuya
+  // 7.ª/6.ª no está en la melodía del tramo no aporta nada: se prefiere la tríada
+  var _cmSpan=function(s,e,c){var v=0;if(BAR)v-=0.8*Math.max(0,BAR[e-1]-BAR[s]);
+    if(!opts.color&&c.pcs.length===4&&c.chordId!=='7'){var ext=c.pcs[3],has=false;for(var i=s;i<e;i++)if(midis[i]%12===ext)has=true;if(!has)v-=0.6;}
+    return v;};
   var canEnd=function(i){return i===n||!forced.length||isF(i);};
   var crosses=function(s,e){for(var i=s+1;i<e;i++)if(isF(i))return true;return false;};
   var best=[],bp=[];for(var i=0;i<=n;i++){best.push(new Float64Array(C.length).fill(-1e9));bp.push([]);}
   for(var e=1;e<=n;e++){if(!canEnd(e))continue;
     for(var s=Math.max(0,e-L);s<e;s++){if(!canStart(s)||crosses(s,e))continue;
       for(var ci=0;ci<C.length;ci++){var c=C[ci];
-        var f=_cmSegFit(midis,s,e,c,W)-c.pen-1.6+_cmNoise(opts.seed,s,ci);
+        var f=_cmSegFit(midis,s,e,c,W)-c.pen-(W?2:1.6)+_cmSpan(s,e,c)+_cmNoise(opts.seed,s,ci);
         if(s===0){var v=f+(_cmIsTonic(c,kpc)?2.6:0)+_cmTrans(null,c,kpc,e===n);if(v>best[e][ci]){best[e][ci]=v;bp[e][ci]=[s,-1];}continue;}
         for(var pi=0;pi<C.length;pi++){if(best[s][pi]<-1e8)continue;
           var v2=best[s][pi]+f+_cmTrans(C[pi],c,kpc,e===n);
@@ -46172,7 +46179,7 @@ function cmHarmonize(midis,key,mode,opts){
   // alternativas de cada tramo: otros acordes que encajan con la melodía y con sus vecinos
   segs.forEach(function(g,gi){
     var prev=gi>0?segs[gi-1].c:null,next=gi+1<segs.length?segs[gi+1]:null;
-    var local=function(c){return _cmSegFit(midis,g.s,g.e,c,W)-c.pen+(gi===0&&_cmIsTonic(c,kpc)?2.6:0)+_cmTrans(prev,c,kpc,g.e===n)+(next?_cmTrans(c,next.c,kpc,next.e===n):0);};
+    var local=function(c){return _cmSegFit(midis,g.s,g.e,c,W)+_cmSpan(g.s,g.e,c)-c.pen+(gi===0&&_cmIsTonic(c,kpc)?2.6:0)+_cmTrans(prev,c,kpc,g.e===n)+(next?_cmTrans(c,next.c,kpc,next.e===n):0);};
     var base=local(g.c);
     g.alts=C.filter(function(c){return c!==g.c&&c.pcs.indexOf(midis[g.s]%12)>=0;})
       .map(function(c){return{c:c,v:local(c)};}).filter(function(x){return x.v>base-7;})
@@ -46263,7 +46270,7 @@ function cmVoicingsInZone(){return[];}
 function _cmEntry(c,base,n,ti,trace,prevV,span,midis){
   var pos=trace[ti]&&!trace[ti].none?trace[ti]:null,vv=pos?cmMelodyVoicings(c.pcs,c.rpc,c.chordId,pos.si,pos.fret):[];
   var v=_cmPickVoicing(vv,prevV),tpc=cmpc(n.midi);
-  var rest=[];for(var k=1;k<span;k++)rest.push(cmname(midis[ti+k]));
+  var rest=[];for(var k=1;k<span;k++)rest.push((CM.melody[ti+k]&&CM.melody[ti+k].note)||cmname(midis[ti+k]));
   return{noteIdx:ti,span:span,rest:rest,midi:n.midi,note:n.note,octave:n.octave,tpc:tpc,
     root:c.root,chordId:c.chordId,display:c.display,fn:c.fn,fnNote:c.note||'',voicing:v,
     tracedSi:pos?pos.si:-1,tracedFret:pos?pos.fret:-1,
@@ -46288,7 +46295,7 @@ function _cmRun(opts){
   if(forced.length)forced.unshift(0);
   var midis=CM.melody.map(function(n){return n.midi;});
   var meter=CM.meter||4,hr=CM.hr||'half',tl=_cmTimeline(CM.melody,meter),allowed=_cmAllowed(tl,meter,hr);
-  var hopts={forced:forced,allowed:allowed,W:hr==='note'?null:tl.W};
+  var hopts={forced:forced,allowed:allowed,W:hr==='note'?null:tl.W,bars:hr==='note'?null:tl.bar};
   var segs=cmHarmonize(midis,key,mode,Object.assign({color:!!opts.color,seed:opts.seed},hopts));
   if(opts.color){var plain=cmHarmonize(midis,key,mode,hopts);segs.forEach(function(g){var p=plain.find(function(x){return x.s===g.s;});g.base=p?p.c:g.c;});}
   var mel=CM.melody.map(function(n,i){return{midi:n.midi,note:n.note,octave:n.octave,idx:i};});
@@ -46790,7 +46797,7 @@ function cmParseTextMelody(text){
     else midi=pc+60;
     midi+=12*((m[4].match(/'/g)||[]).length-(m[4].match(/,/g)||[]).length);
     if(midi<40||midi>88){errors.push('«'+tok+'» queda fuera de la guitarra');return;}
-    var n={midi:midi,note:CMN[pc],octave:Math.floor(midi/12)-1,isTarget:false,dur:durOf(m[5]),rest:0};
+    var n={midi:midi,note:letter+acc,octave:Math.floor(midi/12)-1,isTarget:false,dur:durOf(m[5]),rest:0};
     if(bar){n.bar=true;bar=false;}
     if(!notes.length&&lead)n.pre=lead;
     notes.push(n);prevMidi=midi;
@@ -46822,11 +46829,13 @@ function _cmTimeline(mel,meter){
 function _cmAllowed(tl,meter,hr){
   if(hr==='note')return null;
   var grid=[0];if(hr==='half'&&meter%2===0)grid.push(meter/2);
-  var ok=[0];
+  var ok=[0],pickup=tl.pos[0]>1e-6,firstDown=-1;
+  if(pickup)for(var j=1;j<tl.on.length;j++)if(tl.bar[j]!==tl.bar[0]){firstDown=j;break;}
   for(var i=1;i<tl.on.length;i++){
     // primera nota en o después de un punto de la rejilla
     var prevAbs=tl.on[i-1],cur=tl.on[i],b0=tl.on[i]-tl.pos[i];
     var hit=grid.some(function(g){var gAbs=b0+g;return cur>=gAbs-1e-6&&prevAbs<gAbs-1e-6;})||tl.bar[i]!==tl.bar[i-1];
+    if(i===firstDown)continue;                // la anacrusa no lleva acorde propio: comparte el del primer compás
     if(hit||i===tl.on.length-1)ok.push(i);   // la última nota siempre puede llevar su acorde (cadencia final)
   }
   return ok;
