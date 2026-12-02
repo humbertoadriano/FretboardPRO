@@ -32590,15 +32590,18 @@ function cRenderSopranoLine(voicingResults){
   return `<svg class="soprano-line-wrap" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${svg}</svg>`;
 }
 
-function cRenderMiniFretboard(voicingArr){
+function cRenderMiniFretboard(voicingArr, ch){
   // v102: orientación vertical — E grave izq, e aguda der, nut arriba
+  // con el acorde (ch), cada nota se escribe por su intervalo: B♭ en C7, no A♯
   if(!voicingArr)return'';
   const STD=[40,45,50,55,59,64];
   const CHR_N=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
   const voicing=voicingArr.map((v,si)=>{
     if(v===null||v===undefined)return{fret:0,mute:true,note:''};
     const midi=STD[si]+(v||0);
-    return{fret:v,mute:false,note:CHR_N[midi%12]};
+    let note=CHR_N[midi%12];
+    if(ch){ try{ note=_cSpellChordTone(ch, midi); }catch(e){} }
+    return{fret:v,mute:false,note};
   });
   const pressed=voicing.filter(v=>!v.mute&&v.fret>0);
   const frets=pressed.map(v=>v.fret);
@@ -42779,6 +42782,54 @@ function labOnParamChange(){
   }
 }
 
+// Digitaciones encadenadas: de las 10 mejores de cada acorde (las mismas formas de método que Explorar y Componer)
+// se elige la combinación que mueve menos la mano — posición en el mástil, salto de la voz aguda — sin alejarse de
+// las primeras opciones. Las que el usuario eligió a mano quedan fijas; el mismo acorde seguido repite digitación.
+function _labVPos(v){
+  var f = (v && v.voicing || []).filter(function(x){ return x != null && x > 0; });
+  if(!f.length) return 1.5;                              // todo al aire: primera posición
+  var open = (v.voicing || []).some(function(x){ return x === 0; });
+  var c = f.reduce(function(a, b){ return a + b; }, 0) / f.length;
+  return open ? Math.min(c, 2.5) : c;
+}
+function _labVTop(v){ var m = v && v.midi; return m && m.length ? Math.max.apply(null, m) : null; }
+function _labChainVoicings(genre){
+  var N = _canvasChords.length, cand = [], K = 10;
+  for(var i = 0; i < N; i++){
+    var ch = _canvasChords[i];
+    if(!ch || ch._empty){ cand.push(null); continue; }
+    if(_canvasVoicings[i] && _canvasVoicings[i]._manual){ cand.push([_canvasVoicings[i]]); continue; }
+    var cs = []; try { cs = window.cGetCandidates(_cvNorm(ch), genre) || []; } catch(e){}
+    cand.push(cs.slice(0, K));
+  }
+  var rank = function(k, v){ return 0.45 * k + 0.08 * Math.max(0, _labVPos(v) - 7); };   // a igualdad, más cerca de la cejuela
+  var move = function(a, b){
+    var d = Math.abs(_labVPos(a) - _labVPos(b)), c = 0.55 * Math.max(0, d - 1.5) + 0.12 * Math.max(0, d - 1.5) * Math.max(0, d - 1.5);
+    var ta = _labVTop(a), tb = _labVTop(b); if(ta != null && tb != null) c += 0.06 * Math.max(0, Math.abs(ta - tb) - 2);
+    return c;
+  };
+  // programación dinámica sobre las casillas con acorde
+  var idx = []; for(var j = 0; j < N; j++) if(cand[j] && cand[j].length) idx.push(j);
+  var best = [], back = [];
+  idx.forEach(function(j, t){
+    var C = cand[j], B = [], P = [];
+    C.forEach(function(v, k){
+      var r = rank(k, v);
+      if(t === 0){ B.push(r); P.push(-1); return; }
+      var pj = idx[t - 1], PC = cand[pj], same = _canvasChords[pj].display === _canvasChords[j].display, bv = 1e9, bp = 0;
+      PC.forEach(function(u, q){ var x = best[t - 1][q] + (same ? (q === k ? 0 : 2) : move(u, v)); if(x < bv){ bv = x; bp = q; } });
+      B.push(bv + r); P.push(bp);
+    });
+    best.push(B); back.push(P);
+  });
+  var out = new Array(N).fill(null);
+  if(idx.length){
+    var t = idx.length - 1, k = best[t].indexOf(Math.min.apply(null, best[t]));
+    for(; t >= 0; t--){ out[idx[t]] = cand[idx[t]][k]; k = back[t][k]; }
+  }
+  return out;
+}
+
 function _renderCanvasGrid(){
   var wrap = document.getElementById('canvas-grid-wrap');
   if(!wrap) return;
@@ -42788,16 +42839,7 @@ function _renderCanvasGrid(){
   if(typeof window.cGetCandidates === 'function'){
     var genre = (document.getElementById('canvas-genre')||{}).value||'pop_modern';
     if(genre === 'none') genre = 'pop_modern';
-    _canvasVoicings = _canvasChords.map(function(ch, i){
-      if(!ch || ch._empty) return null;
-      // Preserve manually set voicing
-      if(_canvasVoicings[i] && _canvasVoicings[i]._manual) return _canvasVoicings[i];
-      try {
-        var chN = _cvNorm(ch);
-        var cands = window.cGetCandidates(chN, genre);
-        return cands.length ? cands[0] : null;
-      } catch(e){ return null; }
-    });
+    _canvasVoicings = _labChainVoicings(genre);
   }
   var BARS_PER_ROW = 4;
   var html = '';
@@ -42883,7 +42925,7 @@ function _renderCanvasCell(slotIdx, ch, barNum, beatLabel, barSlots){
   // v186: mini-fretboard
   var vObj = _canvasVoicings[slotIdx];
   var fbHtml = (vObj && typeof window.cRenderMiniFretboard === 'function')
-    ? window.cRenderMiniFretboard(vObj.voicing) : '';
+    ? window.cRenderMiniFretboard(vObj.voicing, vObj.chord) : '';
   var manualBadge = (vObj && vObj._manual)
     ? '<span style="font-size:7px;background:rgba(240,180,41,.15);border:1px solid rgba(240,180,41,.4);color:var(--gold);border-radius:3px;padding:1px 4px;">✎</span>' : '';
 
@@ -43001,8 +43043,8 @@ function _cvRenderVoicingPanel(container, slotIdx, cands, curI){
   var total  = cands.length;
   var stored = _canvasVoicings[slotIdx];
   var isManual = stored && stored._manual;
-  var fbHtml = (v && typeof window.cRenderMiniFretboard==='function') ? window.cRenderMiniFretboard(v.voicing) : '';
-  var label  = v ? (v.label||(v.isOpen?'Open':v.shapeKey)) : '—';
+  var fbHtml = (v && typeof window.cRenderMiniFretboard==='function') ? window.cRenderMiniFretboard(v.voicing, v.chord) : '';
+  var label  = v ? (v.label||(v.isOpen?'Abierta':v.shapeKey)) : '—';
   var isIdiom= v && v.isIdiom;
 
   // Count similar chords
