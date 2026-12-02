@@ -4862,6 +4862,103 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
   padding:10px 16px;border-radius:14px;background:var(--ink2);border:1px solid var(--ink5);color:var(--fg);font:500 14px 'Inter',sans-serif;
   box-shadow:0 8px 24px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s}
 #audio-hint.on{opacity:1}
+
+/* ══ Laboratorio · ronda 3a: progresión primero, acciones claras, reproducción fija ══ */
+#panel-generator .lab-summary{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;margin:8px 0 10px;padding:10px 14px;background:var(--ink2);border:1px solid var(--ink4);border-radius:12px;color:var(--fg);font:600 15px/1.35 Inter,sans-serif;text-align:left;cursor:pointer}
+#panel-generator .lab-sum-txt{flex:1;min-width:0}
+#panel-generator .lab-sum-act{flex:none;color:var(--gold);font-size:14px}
+#panel-generator .lab-params-bar.lab-folded{display:none!important}
+#panel-generator .lab-action-bar{padding:12px!important;margin:0 0 8px!important}
+#panel-generator .lab-acts{display:flex;flex-direction:column;gap:8px}
+#panel-generator .lab-acts .comp-generate{width:100%;min-height:48px}
+#panel-generator .lab-acts2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 52px;gap:8px}
+#panel-generator .lab-acts2 > button{min-height:44px;padding:0 6px!important;font-size:14px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#panel-generator #lab-tools-extra{margin:0 0 10px!important}
+#panel-generator #lab-tools-extra .transpose-group{display:flex;align-items:center;gap:8px}
+#panel-generator #lab-tools-extra .transpose-btn{min-width:44px;min-height:44px}
+#panel-generator .lab-note{margin:0 2px 10px}
+#panel-generator .lab-hidden{display:none}
+/* Vista */
+#panel-generator .lab-viewseg{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:4px 0 10px;border:1px solid var(--ink4);border-radius:12px;overflow:hidden}
+#panel-generator .lab-viewseg button{min-height:44px;background:var(--ink2);border:0;color:var(--fg2);font:600 14px Inter,sans-serif;cursor:pointer}
+#panel-generator .lab-viewseg button[aria-pressed="true"]{background:var(--ink4);color:var(--fg)}
+/* Cuadrícula: compases de igual ancho, casillas iguales dentro del compás */
+#panel-generator #canvas-grid-wrap{margin-bottom:12px!important}
+#panel-generator .lab-row{display:flex;gap:8px;margin-bottom:8px}
+#panel-generator .lab-bar{flex:1 1 0;min-width:0;display:flex;gap:4px}
+#panel-generator .lab-bar-pad{visibility:hidden}
+#panel-generator .canvas-cell{flex:1 1 0;min-width:0;min-height:96px;position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:22px 6px 8px!important;border-radius:12px!important;cursor:pointer;text-align:center}
+#panel-generator .canvas-cell-bar{position:absolute;top:6px;left:8px;font:600 12px Inter,sans-serif!important;color:var(--fg3)!important;letter-spacing:0!important}
+#panel-generator .canvas-cell-name{font:700 20px/1.15 Inter,sans-serif!important;color:var(--fg)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#panel-generator .lab-bar-split .canvas-cell-name{font-size:16px!important}
+#panel-generator .canvas-cell-fn{background:none!important;border:0!important;padding:0!important;font:500 13px Inter,sans-serif!important;color:var(--fg2)!important}
+#panel-generator .lab-cell-manual{margin-left:4px;font-size:13px;color:var(--gold)}
+#panel-generator .lab-cell-badges{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+#panel-generator .lab-cell-badges .rhythm-badge{font-size:11px!important}
+#panel-generator .lab-cell-fb{display:block;width:100%;max-width:150px;pointer-events:none}
+#panel-generator .lab-cell-fb svg{display:block;width:100%;height:auto}
+#panel-generator .canvas-cell-beats{display:flex;gap:4px;justify-content:center;margin-top:auto}
+#panel-generator .canvas-cell.filled .canvas-beat-dot,#panel-generator .canvas-beat-dot{width:6px;height:6px;border-radius:50%;background:var(--ink5)!important;box-shadow:none!important}
+#panel-generator .canvas-cell.playing{border-color:var(--gold)!important;background:rgba(240,180,41,.08)!important;box-shadow:none!important}
+#panel-generator .canvas-cell.playing .canvas-cell-name{color:var(--gold)!important}
+#panel-generator .canvas-cell.playing .canvas-beat-dot.on{background:var(--gold)!important}
+#panel-generator .canvas-cell-abtn{display:none!important}
+#panel-generator .lab-empty{justify-content:center;gap:6px;cursor:default}
+#panel-generator .lab-cell-add{width:44px;height:44px;border-radius:50%;border:1px dashed var(--ink5);background:none;color:var(--fg2);font-size:22px;line-height:1;cursor:pointer}
+#panel-generator .lab-cell-sug{min-height:36px;padding:0 10px;border:0;background:none;color:var(--gold);font:600 13px Inter,sans-serif;cursor:pointer}
+#panel-generator #canvas-grid-wrap.lab-cifra .canvas-cell{min-height:72px}
+#panel-generator #canvas-grid-wrap.lab-cifra .canvas-cell-name{font-size:17px!important}
+@media (max-width:599px){ #panel-generator .lab-bar-split .canvas-cell{padding-left:3px!important;padding-right:3px!important} }
+/* Reproducción fija */
+#lab-transport{position:fixed;left:0;right:0;bottom:0;z-index:900;background:var(--ink);border-top:1px solid var(--ink4);padding:10px max(14px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+#lab-transport .lab-tin{max-width:760px;margin:0 auto;display:flex;flex-wrap:nowrap;align-items:center;gap:10px}
+#panel-generator .lab-subrow{display:flex;align-items:center;gap:10px;flex-basis:100%}
+#panel-generator .lab-sublbl{font-size:14px;color:var(--fg2)}
+#lab-transport #gen-play-btn{width:52px;height:52px;flex:none;border-radius:50%;font-size:18px}
+#lab-transport .bpm-ctrl{display:flex;align-items:center;gap:6px;margin:0!important}
+#lab-transport .bpm-btn{min-width:42px;min-height:44px;font-size:18px}
+#lab-transport #gen-bpm{width:44px!important;min-height:44px;font-size:16px!important;text-align:center}
+#lab-transport .lab-bpm-u{font-size:13px;color:var(--fg3)}
+#lab-transport .lab-metro{display:flex;align-items:center;gap:6px;margin-left:auto}
+#lab-transport #sm-toggle-btn-lab{min-height:44px;padding:0 12px!important;font-size:14px!important}
+#panel-generator .lab-subdiv{min-width:56px;min-height:44px;border-radius:10px;border:1px solid var(--ink4);background:var(--ink3);color:var(--fg);font-size:18px;cursor:pointer}
+#lab-transport #sm-dots-lab,#lab-transport #gen-bar-count{display:none!important}
+#panel-generator.visible{padding-bottom:110px}
+@media (max-width:640px){
+  #lab-transport{bottom:calc(62px + env(safe-area-inset-bottom));padding-bottom:10px;z-index:590}
+  #panel-generator.visible{padding-bottom:180px!important}
+  #lab-transport .lab-bpm-u{display:none}
+}
+@media (max-width:370px){ #lab-transport .bpm-btn{min-width:40px} #lab-transport #sm-toggle-btn-lab{padding:0 8px!important} }
+/* Hoja del acorde */
+.lab-drawer{position:fixed;left:0;right:0;bottom:0;z-index:9000;max-height:78vh;overflow-y:auto;background:var(--ink2);border-top:1px solid var(--ink4);border-radius:18px 18px 0 0;padding:12px 16px calc(24px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 32px rgba(0,0,0,.6);max-width:640px;margin:0 auto}
+.lab-drawer[hidden]{display:none}
+.lab-drawer-grip{width:40px;height:4px;border-radius:2px;background:var(--ink5);margin:0 auto 12px}
+.lab-drawer-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.lab-drawer-name{font:700 24px Inter,sans-serif;color:var(--fg)}
+.lab-drawer-roman{margin-left:10px;font:500 15px Inter,sans-serif;color:var(--fg2)}
+.lab-icon-btn{width:44px;height:44px;border:0;background:none;color:var(--fg2);font-size:26px;line-height:1;cursor:pointer}
+.lab-drawer-actions,.lab-drawer-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lab-drawer-actions{margin-bottom:8px}
+.lab-drawer-h{margin:16px 0 8px;font:600 13px Inter,sans-serif;color:var(--fg2);letter-spacing:.02em}
+.lab-btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--ink4);background:var(--ink3);color:var(--fg);font:600 14px Inter,sans-serif;cursor:pointer}
+.lab-btn-main{background:var(--gold);border-color:var(--gold);color:var(--ink)}
+.lab-sq{width:44px;padding:0;font-size:20px}
+.lab-grow{flex:1}
+.lab-wide{width:100%;margin-top:8px}
+.lab-beats{min-width:92px;text-align:center;font:600 15px Inter,sans-serif;color:var(--fg)}
+.lab-vpanel{background:var(--ink3);border:1px solid var(--ink4);border-radius:12px;padding:12px}
+.lab-vfb{display:flex;justify-content:center;margin-bottom:10px}
+.lab-vfb svg{width:150px;height:auto}
+.lab-vmeta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.lab-vlabel{font:600 15px Inter,sans-serif;color:var(--fg)}
+.lab-tag{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--ink5);color:var(--fg2)}
+.lab-vcount{margin-left:auto;font-size:13px;color:var(--fg3)}
+.lab-empty-msg{margin:4px 0;font-size:14px;color:var(--fg2)}
+.lab-subs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.lab-sub{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:56px;padding:8px 12px;border-radius:10px;border:1px solid var(--ink4);background:var(--ink3);cursor:pointer;text-align:left}
+.lab-sub-name{font:700 16px Inter,sans-serif;color:var(--fg)}
+.lab-sub-why{font-size:12px;color:var(--fg2)}
 </style>
 </head>
 <body>
@@ -7078,26 +7175,22 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
   </div>
 </div>
 
-<div id="gen-chord-drawer" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:9000;
-  background:var(--ink2);border-top:2px solid rgba(34,211,168,.3);border-radius:18px 18px 0 0;
-  padding:16px 16px 32px;max-height:72vh;overflow-y:auto;box-shadow:0 -8px 32px rgba(0,0,0,.6);">
-  <div style="width:36px;height:4px;background:var(--ink5);border-radius:2px;margin:0 auto 14px;"></div>
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-    <div>
-      <span id="gen-drawer-name" style="font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;color:var(--fg);"></span>
-      <span id="gen-drawer-roman" style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--fg3);margin-left:8px;"></span>
-    </div>
-    <button id="gen-drawer-close" style="background:none;border:none;color:var(--fg3);font-size:22px;cursor:pointer;padding:4px 10px;line-height:1;">×</button>
+<div id="gen-chord-drawer" class="lab-drawer" role="dialog" aria-modal="true" aria-labelledby="gen-drawer-name" hidden>
+  <div class="lab-drawer-grip" aria-hidden="true"></div>
+  <div class="lab-drawer-head">
+    <div><span id="gen-drawer-name" class="lab-drawer-name"></span><span id="gen-drawer-roman" class="lab-drawer-roman"></span></div>
+    <button type="button" id="gen-drawer-close" class="lab-icon-btn" aria-label="Cerrar">×</button>
   </div>
-  <div id="gen-voicing-panel" style="background:var(--ink3);border:1px solid var(--ink5);border-radius:8px;padding:10px;margin-bottom:12px;min-height:40px;"></div>
-  <div id="gen-drawer-extra" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;"></div>
-  <div class="gen-fixed-btns" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-    <button id="gen-drawer-play" style="font-family:'JetBrains Mono',monospace;font-size:10px;padding:8px 14px;background:rgba(34,211,168,.15);border:1px solid rgba(34,211,168,.5);border-radius:7px;color:var(--teal);cursor:pointer;">▶ Escuchar</button>
-    <button id="gen-drawer-explorer" style="font-family:'JetBrains Mono',monospace;font-size:10px;padding:8px 14px;background:var(--ink3);border:1px solid var(--ink5);border-radius:7px;color:var(--fg2);cursor:pointer;">🔄 Reemplazar</button>
-    <button id="gen-drawer-remove" style="font-family:'JetBrains Mono',monospace;font-size:10px;padding:8px 14px;background:rgba(220,80,80,.1);border:1px solid rgba(220,80,80,.4);border-radius:7px;color:var(--coral);cursor:pointer;">✕ Eliminar</button>
+  <div class="lab-drawer-actions gen-fixed-btns">
+    <button type="button" id="gen-drawer-play" class="lab-btn lab-btn-main">▶ Escuchar</button>
+    <button type="button" id="gen-drawer-explorer" class="lab-btn">Cambiar acorde</button>
+    <button type="button" id="gen-drawer-remove" class="lab-btn">Quitar</button>
   </div>
-  <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--fg3);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">Sustituciones</div>
-  <div id="gen-drawer-subs" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+  <h3 class="lab-drawer-h">Digitación</h3>
+  <div id="gen-voicing-panel" class="lab-vpanel"></div>
+  <div id="gen-drawer-extra" class="lab-drawer-extra"></div>
+  <h3 class="lab-drawer-h">Sustituciones</h3>
+  <div id="gen-drawer-subs" class="lab-subs"></div>
 </div>
 
 <!-- ══════════════════════════════════════════
@@ -20906,7 +20999,7 @@ function _genOpenChordDrawer(idx){
   if(removeBtn){ removeBtn.onclick=function(){ _genCloseDrawer(); tcRemove(idx); }; }
   if(closeBtn){  closeBtn.onclick=function(){ _genCloseDrawer(); }; }
 
-  drawer.style.display='block';
+  drawer.hidden=false;
   // Close on backdrop tap
   setTimeout(function(){
     document.addEventListener('click', _genDrawerBackdropClose, {once:true});
@@ -20915,7 +21008,7 @@ function _genOpenChordDrawer(idx){
 
 function _genCloseDrawer(){
   var drawer=document.getElementById('gen-chord-drawer');
-  if(drawer) drawer.style.display='none';
+  if(drawer) drawer.hidden=true;
   _genDrawerIdx=-1;
   document.removeEventListener('click', _genDrawerBackdropClose);
 }
@@ -42841,105 +42934,83 @@ function _renderCanvasGrid(){
     if(genre === 'none') genre = 'pop_modern';
     _canvasVoicings = _labChainVoicings(genre);
   }
-  var BARS_PER_ROW = 4;
+  // en el teléfono, 2 compases por fila (casillas legibles); en cifra, 4 como en una hoja de acordes
+  var cifra = _labViewMode() === 'cifra';
+  var BARS_PER_ROW = (_labNarrow() && !cifra) ? 2 : 4;
+  wrap.classList.toggle('lab-cifra', cifra);
   var html = '';
   var rowCount = Math.ceil(_canvasBars / BARS_PER_ROW);
-
-  // Build slot→bar lookup so we can render bar-by-bar within each row
   for(var row = 0; row < rowCount; row++){
-    var firstBar    = row * BARS_PER_ROW;
-    var lastBar     = Math.min(firstBar + BARS_PER_ROW, _canvasBars);
-    var barsInRow   = lastBar - firstBar;
-
-    // Count total slots in this row (variable per bar)
-    var slotsInRow = 0;
-    for(var b2 = firstBar; b2 < lastBar; b2++) slotsInRow += _barSlots(b2);
-
-    // Build a grid where each bar gets proportional fr units
-    // Each slot = 1fr, bar boundaries are implicit via column counts
-    var gridCols = 'repeat(' + slotsInRow + ',1fr)';
-    html += '<div class="canvas-row-wrap" style="margin-bottom:4px;">';
-    html += '<div class="canvas-row-lbl">'+(firstBar+1)+'</div>';
-    html += '<div class="canvas-row" style="display:grid;grid-template-columns:'+gridCols+';gap:4px;">';
-
-    // Render cells bar by bar
-    for(var b3 = firstBar; b3 < lastBar; b3++){
-      var bw       = _barSlots(b3);
-      var bStart   = _barStart(b3);
-      for(var p = 0; p < bw; p++){
-        var slotIdx   = bStart + p;
-        var ch        = _canvasChords[slotIdx] || null;
-        var barNum    = b3 + 1;
-        var beatLabel = bw > 1 ? ' · '+(p+1) : '';
-        html += _renderCanvasCell(slotIdx, ch, barNum, beatLabel, bw);
-      }
+    var firstBar = row * BARS_PER_ROW, lastBar = Math.min(firstBar + BARS_PER_ROW, _canvasBars);
+    html += '<div class="lab-row">';
+    for(var b3 = firstBar; b3 < firstBar + BARS_PER_ROW; b3++){
+      if(b3 >= lastBar){ html += '<div class="lab-bar lab-bar-pad" aria-hidden="true"></div>'; continue; }
+      var bw = _barSlots(b3), bStart = _barStart(b3);
+      html += '<div class="lab-bar' + (bw > 1 ? ' lab-bar-split' : '') + '">';
+      for(var p = 0; p < bw; p++) html += _renderCanvasCell(bStart + p, _canvasChords[bStart + p] || null, b3 + 1, bw > 1 ? ' · ' + (p + 1) : '', bw);
+      html += '</div>';
     }
-      html += '</div>'; // canvas-row grid
-    html += '</div>'; // canvas-row-wrap
+    html += '</div>';
   }
-
   wrap.innerHTML = html;
+  _labWireGrid(wrap);
+}
+
+function _labNarrow(){ return !!(window.matchMedia && window.matchMedia('(max-width: 599px)').matches); }
+function _labViewMode(){ try { return localStorage.getItem('lab:view') === 'cifra' ? 'cifra' : 'diag'; } catch(e){ return 'diag'; } }
+function _labSetView(v){
+  try { localStorage.setItem('lab:view', v); } catch(e){}
+  document.querySelectorAll('[data-labview]').forEach(function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-labview') === v)); });
+  _renderCanvasGrid();
+}
+// un solo oyente por cuadrícula: abrir la hoja del acorde, agregar o sugerir en una casilla vacía
+function _labWireGrid(wrap){
+  if(wrap._labWired) return; wrap._labWired = true;
+  var act = function(t){
+    var el = t.closest('[data-labact]'); if(!el || !wrap.contains(el)) return false;
+    var slot = parseInt(el.getAttribute('data-slot'), 10), a = el.getAttribute('data-labact');
+    if(a === 'open') openCanvasChordDrawer(slot);
+    else if(a === 'add') openCPicker(slot);
+    else if(a === 'sug') labSuggest(slot);
+    return true;
+  };
+  wrap.addEventListener('click', function(e){ if(act(e.target)) e.stopPropagation(); });
+  wrap.addEventListener('keydown', function(e){ if((e.key === 'Enter' || e.key === ' ') && e.target.matches('.canvas-cell[data-labact]')){ e.preventDefault(); act(e.target); } });
+  if(window.matchMedia){ var mq = window.matchMedia('(max-width: 599px)'), f = function(){ _renderCanvasGrid(); }; if(mq.addEventListener) mq.addEventListener('change', f); else if(mq.addListener) mq.addListener(f); }
 }
 
 // barSlots = total slots in this bar (passed from _renderCanvasGrid for split logic)
 function _renderCanvasCell(slotIdx, ch, barNum, beatLabel, barSlots){
   var bw = barSlots || _canvasCpc;
   var ts = parseInt(document.getElementById('gen-ts') ? document.getElementById('gen-ts').value : '4') || 4;
-
-  // _empty sentinel: slot created by split — render as empty cell (preserves beats for CPicker)
   if(ch && ch._empty) ch = null;
-
+  var lbl = '<span class="canvas-cell-bar">' + barNum + (beatLabel || '') + '</span>';
   if(!ch){
-    return '<div class="canvas-cell" data-slot="'+slotIdx+'" onclick="openCPicker('+slotIdx+')">'
-      +'<div class="canvas-cell-bar">'+barNum+(beatLabel||'')+'</div>'
-      +'<div class="canvas-cell-plus">+</div>'
-      +'</div>';
+    return '<div class="canvas-cell lab-empty" data-slot="' + slotIdx + '">' + lbl
+      + '<button type="button" class="lab-cell-add" data-labact="add" data-slot="' + slotIdx + '" aria-label="Agregar un acorde en el compás ' + barNum + '">+</button>'
+      + (bw <= 2 ? '<button type="button" class="lab-cell-sug" data-labact="sug" data-slot="' + slotIdx + '">Sugerir</button>' : '')
+      + '</div>';
   }
-
-  var _cfn = (ch.chord && ch.root) ? getHarmonicFunction(ch.chord.f||[0,4,7], ch.root, (document.getElementById('canvas-key')||{}).value||'C', (document.getElementById('canvas-mode')||{}).value||'major') : ch.fn;
-  var fnColor = (_cfn && _cfn.color) ? _cfn.color : 'var(--fg3)';
-  var fnLabel = (_cfn && _cfn.fn)    ? _cfn.fn    : '';
-  var fnStyle = 'background:'+fnColor+'22;border:1px solid '+fnColor+'55;color:'+fnColor;
-
-  // Beats: use ch.beats if set, otherwise ts (full bar)
-  var beats = (ch.beats && ch.beats > 0) ? ch.beats : ts;
-
-  // Beat dots — one dot per beat, capped at ts for display sanity
-  // Hemiola dots get distinct color class
-  var dots = '';
-  var dotCount = Math.min(beats, ts);
-  for(var d = 0; d < dotCount; d++){
-    var dCls = 'canvas-beat-dot' + (ch.hemiola ? ' hemiola' : '');
-    dots += '<div class="'+dCls+'" data-beat="'+d+'"></div>';
-  }
-  // Rhythm badges for Lab canvas cells
+  var key = (document.getElementById('canvas-key') || {}).value || 'C', mode = (document.getElementById('canvas-mode') || {}).value || 'major';
+  var _cfn = (ch.chord && ch.root) ? getHarmonicFunction(ch.chord.f || [0,4,7], ch.root, key, mode) : ch.fn;
+  var fnLabel = (_cfn && _cfn.fn) ? _cfn.fn : '';
+  var beats = (ch.beats && ch.beats > 0) ? ch.beats : ts, dots = '';
+  for(var d = 0; d < Math.min(beats, ts); d++) dots += '<span class="canvas-beat-dot' + (ch.hemiola ? ' hemiola' : '') + '" data-beat="' + d + '"></span>';
   var rBadge = '';
-  if(ch.hemiola)     rBadge += '<span class="rhythm-badge rb-hemiola" title="Hemiola: 3+3→2+2+2">⌇HM</span>';
-  if(ch.anticipated) rBadge += '<span class="rhythm-badge rb-anticipated" title="Anticipación (½♩ antes)">↯</span>';
-  if(ch.pedal)       rBadge += '<span class="rhythm-badge rb-pedal" title="Pedal point">⊥</span>';
-
-  // Split button — only if bar has fewer slots than ts allows
-  // v186: split moved to drawer — no inline buttons to interfere with tap
-  var canSplit = bw < ts;
-
-  // v186: mini-fretboard
-  var vObj = _canvasVoicings[slotIdx];
-  var fbHtml = (vObj && typeof window.cRenderMiniFretboard === 'function')
-    ? window.cRenderMiniFretboard(vObj.voicing, vObj.chord) : '';
-  var manualBadge = (vObj && vObj._manual)
-    ? '<span style="font-size:7px;background:rgba(240,180,41,.15);border:1px solid rgba(240,180,41,.4);color:var(--gold);border-radius:3px;padding:1px 4px;">✎</span>' : '';
-
-  // Minimal inline buttons — only ✕ and ▶ (small, corners, don't cover center)
-  return '<div data-slot="'+slotIdx+'" class="canvas-cell filled" style="cursor:pointer;" onclick="openCanvasChordDrawer('+slotIdx+')">'
-    +'<div class="canvas-cell-bar">'+barNum+(beatLabel||'')+'</div>'
-    +'<button class="canvas-cell-abtn canvas-cell-del" onclick="event.stopPropagation();removeCanvasCell('+slotIdx+')" title="Eliminar">✕</button>'
-    +'<button class="canvas-cell-abtn canvas-cell-play" onclick="event.stopPropagation();playCanvasCell('+slotIdx+')" title="Escuchar">▶</button>'
-    +'<div class="canvas-cell-name">'+ch.display+' '+manualBadge+'</div>'
-    +(rBadge?'<div style="display:flex;gap:2px;justify-content:center;flex-wrap:wrap;margin:1px 0;">'+rBadge+'</div>':'')
-    +'<span class="canvas-cell-fn" style="'+fnStyle+'">'+fnLabel+'</span>'
-    +(fbHtml?'<div style="display:flex;justify-content:center;margin:2px 0;pointer-events:none;">'+fbHtml+'</div>':'')
-    +'<div class="canvas-cell-beats">'+dots+'</div>'
-    +'</div>';
+  if(ch.hemiola)     rBadge += '<span class="rhythm-badge rb-hemiola" title="Hemiola: 3+3 → 2+2+2">hemiola</span>';
+  if(ch.anticipated) rBadge += '<span class="rhythm-badge rb-anticipated" title="Anticipación de medio tiempo">anticipado</span>';
+  if(ch.pedal)       rBadge += '<span class="rhythm-badge rb-pedal" title="Nota pedal">pedal</span>';
+  var vObj = _canvasVoicings[slotIdx], cifra = _labViewMode() === 'cifra';
+  var fbHtml = (!cifra && vObj && typeof window.cRenderMiniFretboard === 'function') ? window.cRenderMiniFretboard(vObj.voicing, vObj.chord) : '';
+  var manual = (vObj && vObj._manual) ? '<span class="lab-cell-manual" title="Digitación elegida a mano">✎</span>' : '';
+  return '<div data-slot="' + slotIdx + '" class="canvas-cell filled" role="button" tabindex="0" data-labact="open" aria-label="' + ch.display + ', compás ' + barNum + '">'
+    + lbl
+    + '<span class="canvas-cell-name">' + ch.display + manual + '</span>'
+    + '<span class="canvas-cell-fn">' + fnLabel + '</span>'
+    + (rBadge ? '<span class="lab-cell-badges">' + rBadge + '</span>' : '')
+    + (fbHtml ? '<span class="lab-cell-fb">' + fbHtml + '</span>' : '')
+    + '<span class="canvas-cell-beats">' + dots + '</span>'
+    + '</div>';
 }
 
 // ── openCanvasChordDrawer — v186 ─────────────────────────────────────────────
@@ -42986,7 +43057,7 @@ function openCanvasChordDrawer(slotIdx){
 
   if(playBtn)   playBtn.onclick   = function(){ playCanvasCell(slotIdx); };
   if(editBtn){
-    editBtn.textContent = '🔄 Reemplazar';
+    editBtn.textContent = 'Cambiar acorde';
     editBtn.onclick = function(){ _cvCloseDrawer(); openCPicker(slotIdx); };
   }
   if(removeBtn) removeBtn.onclick = function(){ _cvCloseDrawer(); removeCanvasCell(slotIdx); };
@@ -42997,25 +43068,24 @@ function openCanvasChordDrawer(slotIdx){
   if(extraEl){
     var ts = parseInt((document.getElementById('gen-ts')||{}).value||'4')||4;
     var beats = (ch.beats && ch.beats > 0) ? ch.beats : ts;
-    var barIdx = 0;
-    var acc = 0;
+    var barIdx = 0, acc = 0;
     for(var bi=0; bi<_canvasBars; bi++){ var bs=_barSlots(bi); if(acc+bs>slotIdx){barIdx=bi;break;} acc+=bs; }
-    var bw = _barSlots(barIdx);
-    var canSplit = bw < ts;
-    extraEl.innerHTML =
-      '<button style="font-family:\'JetBrains Mono\',monospace;font-size:10px;padding:7px 10px;background:var(--ink3);border:1px solid var(--ink5);border-radius:7px;color:var(--fg2);cursor:pointer;" id="cv-beats-dec">− beats</button>'
-      +'<span style="font-family:\'JetBrains Mono\',monospace;font-size:10px;padding:7px 6px;color:var(--fg3);" id="cv-beats-lbl">'+beats+'♩</span>'
-      +'<button style="font-family:\'JetBrains Mono\',monospace;font-size:10px;padding:7px 10px;background:var(--ink3);border:1px solid var(--ink5);border-radius:7px;color:var(--fg2);cursor:pointer;" id="cv-beats-inc">+ beats</button>'
-      +(canSplit?'<button style="font-family:\'JetBrains Mono\',monospace;font-size:10px;padding:7px 10px;background:rgba(34,211,168,.1);border:1px solid rgba(34,211,168,.35);border-radius:7px;color:var(--teal);cursor:pointer;" id="cv-split-btn">÷ Dividir</button>':'');
-    var decBtn = document.getElementById('cv-beats-dec');
-    var incBtn = document.getElementById('cv-beats-inc');
+    var canSplit = _barSlots(barIdx) < ts;
+    var tlabel = function(n){ return n + (n === 1 ? ' tiempo' : ' tiempos'); };
+    extraEl.innerHTML = '<h3 class="lab-drawer-h">Duración</h3><div class="lab-drawer-row">'
+      + '<button type="button" class="lab-btn lab-sq" id="cv-beats-dec" aria-label="Un tiempo menos">−</button>'
+      + '<span class="lab-beats" id="cv-beats-lbl">' + tlabel(beats) + '</span>'
+      + '<button type="button" class="lab-btn lab-sq" id="cv-beats-inc" aria-label="Un tiempo más">+</button>'
+      + (canSplit ? '<button type="button" class="lab-btn" id="cv-split-btn">Dividir el compás</button>' : '')
+      + '</div>';
+    var upd = function(){ var lbl=document.getElementById('cv-beats-lbl'); if(lbl){ var c2=_canvasChords[slotIdx]; lbl.textContent=tlabel((c2&&c2.beats)||ts); } };
+    document.getElementById('cv-beats-dec').onclick = function(){ adjCanvasBeats(slotIdx,-1); upd(); };
+    document.getElementById('cv-beats-inc').onclick = function(){ adjCanvasBeats(slotIdx,1); upd(); };
     var splitBtn2 = document.getElementById('cv-split-btn');
-    if(decBtn) decBtn.onclick = function(){ adjCanvasBeats(slotIdx,-1); var lbl=document.getElementById('cv-beats-lbl'); if(lbl){var c2=_canvasChords[slotIdx]; lbl.textContent=((c2&&c2.beats)||ts)+'♩';} };
-    if(incBtn) incBtn.onclick = function(){ adjCanvasBeats(slotIdx,1);  var lbl=document.getElementById('cv-beats-lbl'); if(lbl){var c2=_canvasChords[slotIdx]; lbl.textContent=((c2&&c2.beats)||ts)+'♩';} };
     if(splitBtn2) splitBtn2.onclick = function(){ _cvCloseDrawer(); splitCanvasCell(slotIdx); };
   }
 
-  drawer.style.display = 'block';
+  drawer.hidden = false;
   // Backdrop close
   setTimeout(function(){
     document.addEventListener('click', _cvBackdropClose, {once:true});
@@ -43024,7 +43094,7 @@ function openCanvasChordDrawer(slotIdx){
 
 function _cvCloseDrawer(){
   var d = document.getElementById('gen-chord-drawer');
-  if(d) d.style.display = 'none';
+  if(d) d.hidden = true;
   document.removeEventListener('click', _cvBackdropClose);
 }
 function _cvBackdropClose(e){
@@ -43036,7 +43106,7 @@ function _cvBackdropClose(e){
 function _cvRenderVoicingPanel(container, slotIdx, cands, curI){
   if(!container) return;
   if(!cands || !cands.length){
-    container.innerHTML = '<div style="font-size:10px;color:var(--fg3);padding:8px;text-align:center;">Sin voicings disponibles</div>';
+    container.innerHTML = '<p class="lab-empty-msg">No hay digitaciones para este acorde.</p>';
     return;
   }
   var v      = cands[curI];
@@ -43045,6 +43115,7 @@ function _cvRenderVoicingPanel(container, slotIdx, cands, curI){
   var isManual = stored && stored._manual;
   var fbHtml = (v && typeof window.cRenderMiniFretboard==='function') ? window.cRenderMiniFretboard(v.voicing, v.chord) : '';
   var label  = v ? (v.label||(v.isOpen?'Abierta':v.shapeKey)) : '—';
+  label = String(label).replace(/^Open$/, 'Abierta').replace(/^T(\d+)$/, 'Traste $1');
   var isIdiom= v && v.isIdiom;
 
   // Count similar chords
@@ -43058,28 +43129,20 @@ function _cvRenderVoicingPanel(container, slotIdx, cands, curI){
   });
   var simTotal = simFree+simManual;
 
+  var nm = ch ? ch.display : '';
   container.innerHTML =
-    '<div style="font-family:\'JetBrains Mono\',monospace;font-size:8px;color:var(--fg3);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">Voicing</div>'
-    +'<div style="display:flex;justify-content:center;margin-bottom:10px;">'+(fbHtml||'')+'</div>'
-    +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'
-      +'<div style="display:flex;align-items:center;gap:6px;">'
-        +'<span style="font-family:\'JetBrains Mono\',monospace;font-size:11px;font-weight:700;color:var(--fg);">'+label+'</span>'
-        +(isIdiom?'<span style="font-size:8px;background:rgba(34,211,168,.15);border:1px solid rgba(34,211,168,.4);color:var(--teal);border-radius:4px;padding:1px 5px;">idiomático</span>':'')
-        +(isManual?'<span style="font-size:8px;background:rgba(240,180,41,.12);border:1px solid rgba(240,180,41,.35);color:var(--gold);border-radius:4px;padding:1px 5px;">✎ manual</span>':'')
-      +'</div>'
-      +'<span style="font-family:\'JetBrains Mono\',monospace;font-size:9px;color:var(--fg3);">'+(curI+1)+' / '+total+'</span>'
-    +'</div>'
-    +'<div style="display:flex;gap:6px;align-items:center;margin-bottom:'+(isManual&&simTotal>0?'8':'0')+'px;">'
-      +'<button data-cv-dir="-1" data-cv-slot="'+slotIdx+'" style="flex:1;font-family:\'JetBrains Mono\',monospace;font-size:14px;padding:7px 0;background:var(--ink3);border:1px solid var(--ink5);border-radius:7px;color:var(--fg2);cursor:pointer;">◀</button>'
-      +'<button data-cv-dir="1"  data-cv-slot="'+slotIdx+'" style="flex:1;font-family:\'JetBrains Mono\',monospace;font-size:14px;padding:7px 0;background:var(--ink3);border:1px solid var(--ink5);border-radius:7px;color:var(--fg2);cursor:pointer;">▶</button>'
-      +(isManual?'<button data-cv-reset="'+slotIdx+'" style="font-family:\'JetBrains Mono\',monospace;font-size:9px;padding:7px 10px;background:var(--ink3);border:1px solid rgba(240,180,41,.35);border-radius:7px;color:var(--gold);cursor:pointer;">↺</button>':'')
-    +'</div>'
-    +(isManual&&simTotal>0
-      ?'<div style="border-top:1px solid var(--ink5);padding-top:8px;display:flex;flex-direction:column;gap:5px;">'
-        +(simFree>0?'<button data-cv-prop="'+slotIdx+'" data-cv-pmode="free" style="font-family:\'JetBrains Mono\',monospace;font-size:9px;padding:6px 10px;background:rgba(34,211,168,.1);border:1px solid rgba(34,211,168,.4);border-radius:7px;color:var(--teal);cursor:pointer;text-align:left;">→ Aplicar a '+simFree+' sin editar</button>':'')
-        +(simManual>0?'<button data-cv-prop="'+slotIdx+'" data-cv-pmode="all" style="font-family:\'JetBrains Mono\',monospace;font-size:9px;padding:6px 10px;background:rgba(240,180,41,.08);border:1px solid rgba(240,180,41,.25);border-radius:7px;color:var(--gold);cursor:pointer;text-align:left;">→ Aplicar a todos (incl. '+simManual+' editado'+(simManual>1?'s':'')+')</button>':'')
-      +'</div>'
-      :'');
+    '<div class="lab-vfb">' + (fbHtml || '') + '</div>'
+    + '<div class="lab-vmeta"><span class="lab-vlabel">' + label + '</span>'
+      + (isIdiom ? '<span class="lab-tag">típica del estilo</span>' : '')
+      + (isManual ? '<span class="lab-tag">elegida a mano</span>' : '')
+      + '<span class="lab-vcount">' + (curI + 1) + ' de ' + total + '</span></div>'
+    + '<div class="lab-drawer-row">'
+      + '<button type="button" class="lab-btn lab-grow" data-cv-dir="-1" data-cv-slot="' + slotIdx + '">◀ Anterior</button>'
+      + '<button type="button" class="lab-btn lab-grow" data-cv-dir="1" data-cv-slot="' + slotIdx + '">Siguiente ▶</button>'
+    + '</div>'
+    + (isManual ? '<button type="button" class="lab-btn lab-wide" data-cv-reset="' + slotIdx + '">Volver a la automática</button>' : '')
+    + (isManual && simFree > 0 ? '<button type="button" class="lab-btn lab-wide" data-cv-prop="' + slotIdx + '" data-cv-pmode="free">Usarla en los demás ' + nm + ' (' + simFree + ')</button>' : '')
+    + (isManual && simManual > 0 ? '<button type="button" class="lab-btn lab-wide" data-cv-prop="' + slotIdx + '" data-cv-pmode="all">Usarla en todos los ' + nm + ', también los elegidos a mano</button>' : '');
 
   // Events
   container.querySelectorAll('[data-cv-dir]').forEach(function(btn){
@@ -43113,14 +43176,7 @@ function _cvCycle(slotIdx, dir){
   else if(cur){ var ki=cands.findIndex(function(c){return c.shapeKey===cur.shapeKey;}); curI=ki>=0?ki:0; }
   var newI = ((curI+(dir||1))%cands.length+cands.length)%cands.length;
   _canvasVoicings[slotIdx] = Object.assign({},cands[newI],{_manualIdx:newI,_manual:true});
-  // Update cell fretboard
-  var cell = document.querySelector('.canvas-cell[data-slot="'+slotIdx+'"]');
-  if(cell){
-    var fb = cell.querySelector('svg'); if(fb) fb.parentNode.removeChild(fb);
-    var fbWrap = cell.querySelector('div[style*="justify-content"]');
-    if(!fbWrap){ fbWrap=document.createElement('div'); fbWrap.style.cssText='display:flex;justify-content:center;margin:2px 0;'; cell.querySelector('.canvas-cell-beats').before(fbWrap); }
-    fbWrap.innerHTML = window.cRenderMiniFretboard(_canvasVoicings[slotIdx].voicing);
-  }
+  _renderCanvasGrid();
   var vpEl = document.getElementById('gen-voicing-panel');
   if(vpEl) _cvRenderVoicingPanel(vpEl, slotIdx, cands, newI);
 }
@@ -43146,16 +43202,10 @@ function _cvPropagate(slotIdx, mode){
     var ex=_canvasVoicings[i];
     if(mode==='free'&&ex&&ex._manual) return;
     _canvasVoicings[i]=Object.assign({},src,{_manual:true});
-    var cell=document.querySelector('.canvas-cell[data-slot="'+i+'"]');
-    if(cell){
-      var fb=cell.querySelector('svg'); if(fb) fb.parentNode.removeChild(fb);
-      var fbWrap=cell.querySelector('div[style*="justify-content"]');
-      if(!fbWrap){ fbWrap=document.createElement('div'); fbWrap.style.cssText='display:flex;justify-content:center;margin:2px 0;'; cell.querySelector('.canvas-cell-beats').before(fbWrap); }
-      fbWrap.innerHTML=window.cRenderMiniFretboard(src.voicing);
-    }
     count++;
   });
-  if(typeof showToast==='function') showToast('Voicing aplicado a '+count+' acorde'+(count>1?'s':''));
+  _renderCanvasGrid();
+  if(typeof _labNote==='function') _labNote('Digitación aplicada a ' + count + ' acorde' + (count > 1 ? 's' : ''));
   var vpEl=document.getElementById('gen-voicing-panel');
   if(vpEl){ var cands=[]; try{cands=window.cGetCandidates(_cvNorm(ch),(document.getElementById('canvas-genre')||{}).value||'pop_modern');}catch(e){} _cvRenderVoicingPanel(vpEl,slotIdx,cands,src._manualIdx||0); }
 }
@@ -43170,27 +43220,29 @@ function _cvBuildSubs(slotIdx, container){
   var CHR_L=CHR||['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
   var ri=typeof root==='number'?root:nI(root);
   if(chordId==='7'||chordId==='9'||chordId==='7alt'||chordId==='7b9')
-    subs.push({root:CHR_L[(ri+6)%12],id:'7',display:CHR_L[(ri+6)%12]+'7',label:'Sub. tritono'});
+    subs.push({root:CHR_L[(ri+6)%12],id:'7',display:CHR_L[(ri+6)%12]+'7',label:'Sustituto de tritono'});
   var isMaj=chordId==='maj'||chordId==='maj7'||chordId==='maj9';
   var isMin=chordId==='min'||chordId==='min7'||chordId==='min9';
   if(isMaj){
     subs.push({root:CHR_L[(ri+9)%12],id:'min7',display:CHR_L[(ri+9)%12]+'m7',label:'Relativa menor'});
-    subs.push({root:CHR_L[ri%12],id:'min7',display:ch.display.replace(/maj.*/,'m7'),label:'Paralela menor'});
-    subs.push({root:CHR_L[ri%12],id:'maj9',display:ch.display.replace(/maj.*/,'maj9'),label:'+9na'});
+    subs.push({root:CHR_L[ri%12],id:'min7',display:CHR_L[ri%12]+'m7',label:'Paralelo menor'});
+    subs.push({root:CHR_L[ri%12],id:'maj9',display:CHR_L[ri%12]+'maj9',label:'Con 9.ª'});
   }
   if(isMin){
     subs.push({root:CHR_L[(ri+3)%12],id:'maj7',display:CHR_L[(ri+3)%12]+'maj7',label:'Relativa mayor'});
-    subs.push({root:CHR_L[ri%12],id:'min9',display:ch.display.replace(/m.*/,'m9'),label:'+9na'});
+    subs.push({root:CHR_L[ri%12],id:'min9',display:CHR_L[ri%12]+'m9',label:'Con 9.ª'});
   }
-  subs.push({root:CHR_L[(ri+1)%12],id:'7',display:CHR_L[(ri+1)%12]+'7',label:'Aprox ½↑'});
-  subs.push({root:CHR_L[(ri-1+12)%12],id:'7',display:CHR_L[(ri-1+12)%12]+'7',label:'Aprox ½↓'});
-  if(chordId!=='sus4') subs.push({root:typeof root==='string'?root:CHR_L[ri],id:'sus4',display:(typeof root==='string'?root:CHR_L[ri])+'sus4',label:'Sus4'});
+  subs.push({root:CHR_L[(ri+1)%12],id:'7',display:CHR_L[(ri+1)%12]+'7',label:'Aproximación desde arriba'});
+  subs.push({root:CHR_L[(ri-1+12)%12],id:'7',display:CHR_L[(ri-1+12)%12]+'7',label:'Aproximación desde abajo'});
+  if(chordId!=='sus4') subs.push({root:typeof root==='string'?root:CHR_L[ri],id:'sus4',display:(typeof root==='string'?root:CHR_L[ri])+'sus4',label:'Suspendido'});
 
-  container.innerHTML = subs.map(function(s){
-    return '<button style="font-family:\'JetBrains Mono\',monospace;font-size:9px;padding:5px 9px;background:var(--ink3);border:1px solid var(--ink5);border-radius:6px;color:var(--fg2);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;" data-cv-sub-slot="'+slotIdx+'" data-cv-sub-root="'+s.root+'" data-cv-sub-id="'+s.id+'">'
-      +'<span style="font-weight:700;color:var(--gold);">'+s.display+'</span>'
-      +'<span style="font-size:7px;color:var(--fg3);">'+s.label+'</span>'
-      +'</button>';
+  var _kn = (typeof _labKeyName === 'function') ? _labKeyName((document.getElementById('canvas-key')||{}).value||'C', (document.getElementById('canvas-mode')||{}).value||'major') : 'C';
+  container.innerHTML = subs.map(function(x){
+    var def = ALL_CHORDS.find(function(c){ return c.id === x.id; }) || {sym:'', f:[0,4,7]};
+    var pc = nI(x.root), sp = (typeof _labSpellPc === 'function' && _labSpellPc(pc, _kn, def.f, false)) || x.root;
+    var shown = String(sp + (def.sym || '')).replace(/([A-G])b/, '$1♭').replace(/([A-G])#/, '$1♯');
+    return '<button type="button" class="lab-sub" data-cv-sub-slot="' + slotIdx + '" data-cv-sub-root="' + x.root + '" data-cv-sub-id="' + x.id + '">'
+      + '<span class="lab-sub-name">' + shown + '</span><span class="lab-sub-why">' + x.label + '</span></button>';
   }).join('');
   container.querySelectorAll('[data-cv-sub-slot]').forEach(function(btn){
     btn.addEventListener('click', function(e){
@@ -43376,6 +43428,7 @@ function canvasSendToTimeline(){
 
 // Aviso breve bajo la barra de acciones (qué hizo Generar / Sugerir / Variar)
 function _labNote(msg){
+  if(typeof window._labRefreshSummary === 'function') window._labRefreshSummary();
   var el = document.getElementById('lab-note'); if(!el) return;
   el.textContent = msg || '';
   clearTimeout(_labNote._h);
@@ -43460,6 +43513,15 @@ function _labApplyLayout(L){
 
 // ── Funciones para el cierre ──
 function _labIsTonic(c, kpc){ return c && _labPc(c.root) === kpc; }
+// para cerrar: la tónica con la tercera del modo y, en mayor, sin 7.ª menor (C7 pide ir a F), salvo en blues/rock/funk
+function _labIsRestTonic(c, kpc, mode, genre){
+  if(!c || !_labIsTonic(c, kpc)) return false;
+  if(!c.chord || !c.chord.f) return true;
+  var f = c.chord.f, minorT = _labScale(mode)[2] === 3;
+  if(f.indexOf(minorT ? 3 : 4) < 0 && f.indexOf(5) < 0 && f.indexOf(2) < 0) return false;
+  if(!minorT && f.indexOf(4) >= 0 && f.indexOf(10) >= 0 && mode !== 'mixolydian' && !/blues|rock|funk|reggae|gospel|soul/.test(genre || '')) return false;
+  return true;
+}
 // acorde que lleva a la tónica: V, vii°, IV/iv (plagal), ♭II/subV, ♭VII (modal)
 function _labIsCadential(c, kpc, mode){
   if(!c) return false; var d = (_labPc(c.root) - kpc + 12) % 12;
@@ -43477,7 +43539,7 @@ function _labMkChord(pc, chordId, key, beats){
 function _labTonicChord(chords, key, mode, beats){
   var kpc = _labPc(key), cnt = {}, minorT = _labScale(mode)[2] === 3;
   // la tónica conserva el color del estilo, pero con la tercera del modo (Cm7 en C menor, no Cmaj7)
-  chords.forEach(function(c){ if(c && _labPc(c.root) === kpc && c.chord && c.chord.f && c.chord.f.indexOf(minorT ? 3 : 4) >= 0) cnt[c.chordId] = (cnt[c.chordId] || 0) + 1; });
+  chords.forEach(function(c){ if(c && _labPc(c.root) === kpc && c.chord && c.chord.f && c.chord.f.indexOf(minorT ? 3 : 4) >= 0 && (minorT || c.chord.f.indexOf(10) < 0 || mode === 'mixolydian')) cnt[c.chordId] = (cnt[c.chordId] || 0) + 1; });
   var best = null, bc = 0; for(var k in cnt) if(cnt[k] > bc){ bc = cnt[k]; best = k; }
   if(!best){
     var sevens = chords.filter(function(c){ return c && c.chord && c.chord.f && c.chord.f.length >= 4; }).length > chords.length / 2;
@@ -43536,7 +43598,7 @@ function labFill(){
   starts.forEach(function(s, si){
     if(s + L > total + 1e-9) return;
     var lastBar = at(s + L - ts), first = at(s), v = -0.15 * si, out = 0, sc = _labScale(mode);
-    if(_labIsTonic(all[lastBar], kpc)) v += 2;
+    if(_labIsRestTonic(all[lastBar], kpc, mode, genre)) v += 2;
     if(_labIsTonic(all[first], kpc)) v += 2;
     // un tramo que modula (raíces fuera de la escala) no sirve como progresión en esta tonalidad
     for(var q = first; q < all.length && onset[q] < s + L - 1e-9; q++) if(sc.indexOf((_labPc(all[q].root) - kpc + 12) % 12) < 0) out += Math.min(all[q].beats, s + L - onset[q]);
@@ -43551,7 +43613,7 @@ function labFill(){
   var note = '';
   var lastBarStart = L - ts, t2 = 0, li = -1;
   win.forEach(function(c, i){ if(t2 <= lastBarStart + 1e-9 && t2 + c.beats > lastBarStart + 1e-9) li = i; t2 += c.beats; });
-  var endsTonic = li >= 0 && win.slice(li).every(function(c){ return _labIsTonic(c, kpc); });
+  var endsTonic = li >= 0 && win.slice(li).every(function(c){ return _labIsRestTonic(c, kpc, mode, genre); });
   if(!endsTonic && li >= 0){
     var sevens = win.filter(function(c){ return c.chord && c.chord.f && c.chord.f.length >= 4; }).length > win.length / 2;
     var before = 0; for(var i = 0; i < li; i++) before += win[i].beats;
@@ -43608,10 +43670,11 @@ function _suggestNextChord(key, mode, prevCh, slotIdx, nextCh){
   out._why = ch.note || ch.fn || '';
   return out;
 }
-function labSuggest(){
+function labSuggest(at){
   var key  = document.getElementById('canvas-key').value  || 'C';
   var mode = document.getElementById('canvas-mode').value || 'major';
-  var target = _canvasChords.findIndex(function(c){ return !c || c._empty; });
+  var target = (typeof at === 'number' && at >= 0 && at < _canvasChords.length && (!_canvasChords[at] || _canvasChords[at]._empty)) ? at
+             : _canvasChords.findIndex(function(c){ return !c || c._empty; });
   if(target < 0){ _labNote('No quedan casillas vacías: toca un acorde para cambiarlo o usa «Variar»'); return; }
   var prev = null; for(var i = target - 1; i >= 0; i--) if(_canvasChords[i] && !_canvasChords[i]._empty){ prev = _canvasChords[i]; break; }
   var next = null; for(var j = target + 1; j < _canvasChords.length; j++) if(_canvasChords[j] && !_canvasChords[j]._empty){ next = _canvasChords[j]; break; }
@@ -54825,6 +54888,19 @@ const AU = (() => {
 
   // ═════════ LABORATORIO ═════════
   function field(label, node){ var f = el('label', { 'class': 'lab-field' }); f.appendChild(el('span', { 'class': 'lab-flbl' }, label)); node.parentNode.insertBefore(f, node); f.appendChild(node); return f; }
+  // Resumen de la configuración en una línea («C mayor · Pop moderno · 8 compases · 4/4»); al tocarlo se despliegan los campos
+  function labSummaryText(){
+    var g = function(id){ return document.getElementById(id); };
+    var k = g('canvas-key'), m = g('canvas-mode'), st = g('canvas-genre'), b = g('canvas-bars'), c = g('canvas-cpc'), ts = g('gen-ts');
+    var kn = (typeof _labKeyName === 'function' && k && m) ? _labKeyName(k.value, m.value) : (k ? k.value : 'C');
+    var opt = function(sel){ return sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].textContent.trim() : ''; };
+    var parts = [chordDisp(kn) + ' ' + opt(m).toLowerCase()];
+    if (st && st.value !== 'none') parts.push(opt(st));
+    if (b) parts.push(b.value + ' compases');
+    if (c && c.value !== '1') parts.push(c.value + ' por compás');
+    if (ts) parts.push(opt(ts));
+    return parts.join(' · ');
+  }
   function layoutLab(){
     var P = document.getElementById('panel-generator'); if (!P || P.getAttribute('data-ref')) return;
     var bar = P.querySelector('.lab-action-bar'); if (!bar) return;
@@ -54832,34 +54908,76 @@ const AU = (() => {
     // Campos con etiqueta visible
     [['canvas-key', 'Tonalidad'], ['canvas-mode', 'Modo'], ['canvas-genre', 'Estilo'], ['canvas-bars', 'Compases'], ['canvas-cpc', 'Acordes por compás'], ['gen-ts', 'Compás']]
       .forEach(function(x){ var n = document.getElementById(x[0]); if (n) field(x[1], n); });
+    // Configuración plegada bajo una línea de resumen
+    var params = P.querySelector('.lab-params-bar');
+    if (params){
+      params.id = params.id || 'lab-params';
+      var sum = el('button', { type: 'button', id: 'lab-summary', 'class': 'lab-summary', 'aria-expanded': 'false', 'aria-controls': params.id },
+        '<span class="lab-sum-txt"></span><span class="lab-sum-act">Cambiar</span>');
+      params.parentNode.insertBefore(sum, params);
+      params.classList.add('lab-folded');
+      var refresh = function(){ var t = sum.querySelector('.lab-sum-txt'); var v = labSummaryText(); if (t.textContent !== v) t.textContent = v; };
+      sum.addEventListener('click', function(){
+        var open = params.classList.toggle('lab-folded') === false;
+        sum.setAttribute('aria-expanded', String(open)); sum.querySelector('.lab-sum-act').textContent = open ? 'Listo' : 'Cambiar';
+      });
+      params.addEventListener('change', refresh);
+      window._labRefreshSummary = refresh; refresh();
+    }
     var q = function(s){ return bar.querySelector(s); };
     var fill = q('.lab-tool-btn.fill'), sug = q('.lab-tool-btn.suggest'), vary = q('.lab-tool-btn.vary');
     var play = q('#gen-play-btn'), bpm = q('.bpm-ctrl'), cnt = q('#gen-bar-count'), tp = q('.transpose-group');
     var metro = q('#sm-toggle-btn-lab'), subs = [1, 2, 3, 4].map(function(i){ return q('#sm-sub-' + i); }), dots = q('#sm-dots-lab');
     var save = q('button[onclick="labSaveProg()"]'), undo = q('#gen-undo-btn'), st = q('#lab-save-status'), jam = q('#jam-toggle-btn'), tools = q('#lab-tools-toggle');
-    var rowG = el('div', { id: 'lab-row-gen', 'class': 'comp-trow' });
-    var rowP = el('div', { id: 'lab-row-play', 'class': 'comp-trow' });
-    var rowE = el('div', { id: 'lab-row-edit', 'class': 'comp-trow' });
-    if (fill){ fill.classList.add('comp-generate'); }
-    [fill, sug, vary].forEach(function(x){ if (x) rowG.appendChild(x); });
-    var metroGrp = el('div', { 'class': 'lab-metro' });
-    [metro].concat(subs).concat([dots]).forEach(function(x){ if (x) metroGrp.appendChild(x); });
-    [play, bpm, metroGrp, cnt].forEach(function(x){ if (x) rowP.appendChild(x); });
-    if (bpm){ var inp = bpm.querySelector('input'); if (inp) inp.setAttribute('aria-label', 'Tempo en pulsos por minuto'); bpm.appendChild(el('span', { 'class': 'lab-bpm-u' }, 'bpm')); }
-    [tp, undo, save, st].forEach(function(x){ if (x) rowE.appendChild(x); });
-    rowE.appendChild(el('span', { 'class': 'comp-trow-sp' }));
-    if (tools) rowE.appendChild(tools);
+    // Acciones: Generar (principal), Sugerir, Variar, Deshacer y «Más»
+    var rowG = el('div', { id: 'lab-row-gen', 'class': 'lab-acts' });
+    if (fill){ fill.classList.add('comp-generate'); rowG.appendChild(fill); }
+    var rowS = el('div', { 'class': 'lab-acts2' });
+    if (sug){ sug.textContent = 'Sugerir'; sug.title = 'Sugiere el acorde de la siguiente casilla vacía'; }
+    [sug, vary, undo, tools].forEach(function(x){ if (x) rowS.appendChild(x); });
+    if (tools){ tools.textContent = '⋯'; tools.setAttribute('aria-label', 'Más opciones'); tools.title = 'Más opciones'; }
+    rowG.appendChild(rowS);
     Array.prototype.slice.call(bar.childNodes).forEach(function(c){ bar.removeChild(c); });
-    bar.appendChild(rowG); bar.appendChild(rowP); bar.appendChild(rowE);
-    // Herramientas agrupadas por intención (como en el Compositor)
+    bar.appendChild(rowG);
+    // Barra de reproducción fija abajo (como en Tocar): ▶, tempo y metrónomo
+    var tr = el('div', { id: 'lab-transport', 'class': 'lab-transport', role: 'region', 'aria-label': 'Reproducción' });
+    var tin = el('div', { 'class': 'lab-tin' });
+    if (play){ play.setAttribute('aria-label', 'Reproducir la progresión'); tin.appendChild(play); }
+    if (bpm){ var inp = bpm.querySelector('input'); if (inp) inp.setAttribute('aria-label', 'Tempo en pulsos por minuto'); bpm.appendChild(el('span', { 'class': 'lab-bpm-u' }, 'bpm')); tin.appendChild(bpm); }
+    var metroGrp = el('div', { 'class': 'lab-metro' });
+    if (metro){ metro.textContent = 'Metrónomo'; metroGrp.appendChild(metro); }
+    // las 4 subdivisiones en un solo botón que va rotando (♩ → ♪♪ → ♪♪♪ → ♬)
+    var SUB = ['♩', '♪♪', '♪♪♪', '♬'], SUBN = ['negras', 'corcheas', 'tresillos', 'semicorcheas'];
+    var subBtn = el('button', { type: 'button', id: 'lab-subdiv', 'class': 'lab-subdiv' });
+    var showSub = function(){ var n = (typeof SM_LAB !== 'undefined' && SM_LAB.subdiv) || 1; subBtn.textContent = SUB[n - 1]; subBtn.setAttribute('aria-label', 'Subdivisión del metrónomo: ' + SUBN[n - 1]); };
+    subBtn.addEventListener('click', function(){ var n = ((typeof SM_LAB !== 'undefined' && SM_LAB.subdiv) || 1) % 4 + 1; if (typeof smSetSubdiv === 'function') smSetSubdiv(n, SM_LAB); showSub(); });
+    showSub();
+    var subRow = el('div', { 'class': 'lab-subrow' }); subRow.appendChild(el('span', { 'class': 'lab-sublbl' }, 'Subdivisión del metrónomo')); subRow.appendChild(subBtn);
+    var hold = el('div', { 'class': 'lab-hidden', 'aria-hidden': 'true' });
+    subs.forEach(function(x){ if (x) hold.appendChild(x); });
+    if (dots) metroGrp.appendChild(dots);
+    tin.appendChild(metroGrp);
+    if (cnt) tin.appendChild(cnt);
+    tr.appendChild(tin); tr.appendChild(hold);
+    P.appendChild(tr);
+    // Vista de la cuadrícula: con diagramas o solo cifra
+    var grid = document.getElementById('canvas-grid-wrap');
+    if (grid){
+      var v = (typeof _labViewMode === 'function') ? _labViewMode() : 'diag';
+      var seg = el('div', { 'class': 'lab-viewseg', role: 'group', 'aria-label': 'Vista de la progresión' },
+        '<button type="button" data-labview="diag" aria-pressed="' + (v === 'diag') + '">Con diagramas</button>' +
+        '<button type="button" data-labview="cifra" aria-pressed="' + (v === 'cifra') + '">Solo cifra</button>');
+      seg.addEventListener('click', function(e){ var b = e.target.closest('[data-labview]'); if (b && typeof _labSetView === 'function') _labSetView(b.getAttribute('data-labview')); });
+      grid.parentNode.insertBefore(seg, grid);
+    }
+    // «Más»: herramientas agrupadas por intención
     var ex = document.getElementById('lab-tools-extra');
     if (ex){
       var pick = function(s){ return ex.querySelector(s); };
       var G = [
-        ['Practicar', [jam]],
-        ['Ver', [pick('#lv-toggle-btn'), pick('#lab-tab-btn')]],
-        ['Editar', [pick('button[onclick="labTransformOpen()"]'), pick('button[onclick="labImportOpen()"]'), pick('button[onclick="labClear()"]')]],
-        ['Enviar y exportar', [pick('button[onclick="sendGenToReharm()"]'), pick('button[onclick="labOpenPDFModal()"]')]]
+        ['Editar', [tp, pick('button[onclick="labTransformOpen()"]'), pick('button[onclick="labImportOpen()"]'), pick('button[onclick="labClear()"]')]],
+        ['Ver y practicar', [pick('#lv-toggle-btn'), pick('#lab-tab-btn'), jam, subRow]],
+        ['Guardar y enviar', [save, st, pick('button[onclick="sendGenToReharm()"]'), pick('button[onclick="labOpenPDFModal()"]')]]
       ];
       Array.prototype.slice.call(ex.childNodes).forEach(function(c){ if (c.nodeType !== 1) ex.removeChild(c); });
       G.forEach(function(g){
@@ -54868,10 +54986,15 @@ const AU = (() => {
         ex.appendChild(d);
       });
       var tab = document.getElementById('lab-tab-btn'); if (tab){ tab.textContent = 'Tablatura'; tab.title = 'Tablatura interactiva'; }
+      var lv = document.getElementById('lv-toggle-btn'); if (lv){ lv.textContent = 'Digitaciones por zona'; lv.title = 'Cadenas de digitaciones por zona del mástil'; }
+      var vc = pick('button[onclick="labClear()"]'); if (vc) vc.textContent = 'Vaciar la progresión';
+      // «Más» se abre justo debajo de las acciones
+      bar.parentNode.insertBefore(ex, bar.nextSibling);
     }
+    var note = document.getElementById('lab-note'); if (note && ex) ex.parentNode.insertBefore(note, ex.nextSibling);
     if (tools) new MutationObserver(function(){
       var open = !!(ex && ex.classList.contains('open'));
-      if (tools.textContent !== 'Herramientas') tools.textContent = 'Herramientas';
+      if (tools.textContent !== '⋯') tools.textContent = '⋯';
       tools.setAttribute('aria-expanded', open ? 'true' : 'false'); tools.classList.toggle('on', open);
       tools.style.color = ''; tools.style.borderColor = '';
     }).observe(tools, { childList: true, characterData: true, subtree: true });
