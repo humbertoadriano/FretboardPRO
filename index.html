@@ -4871,7 +4871,7 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
 #panel-generator .lab-action-bar{padding:12px!important;margin:0 0 8px!important}
 #panel-generator .lab-acts{display:flex;flex-direction:column;gap:8px}
 #panel-generator .lab-acts .comp-generate{width:100%;min-height:48px}
-#panel-generator .lab-acts2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 52px;gap:8px}
+#panel-generator .lab-acts2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #panel-generator .lab-acts2 > button{min-height:44px;padding:0 6px!important;font-size:14px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #panel-generator #lab-tools-extra{margin:0 0 10px!important}
 #panel-generator #lab-tools-extra .transpose-group{display:flex;align-items:center;gap:8px}
@@ -4959,6 +4959,12 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
 .lab-sub{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:56px;padding:8px 12px;border-radius:10px;border:1px solid var(--ink4);background:var(--ink3);cursor:pointer;text-align:left}
 .lab-sub-name{font:700 16px Inter,sans-serif;color:var(--fg)}
 .lab-sub-why{font-size:12px;color:var(--fg2)}
+
+/* ══ Laboratorio · ronda 4a ══ */
+#panel-generator .lab-views{grid-template-columns:repeat(4,minmax(0,1fr))}
+#panel-generator .lab-views button[data-labextra]{border-left:1px solid var(--ink4)}
+#panel-generator .lab-acts2 > button:disabled{opacity:.45}
+#lab-transport #sm-toggle-btn-lab.on,#lab-transport #sm-toggle-btn-lab[aria-pressed="true"]{border-color:var(--gold)!important;color:var(--gold)!important;background:rgba(240,180,41,.1)!important}
 </style>
 </head>
 <body>
@@ -5994,7 +6000,7 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
     </div>
     <div class="lab-action-divider"></div>
     <!-- Metro -->
-    <button class="comp-action-btn comp-metro-pill on" id="sm-toggle-btn-lab" onclick="smToggle(SM_LAB)" style="padding:5px 10px;font-size:10px;">Metro</button>
+    <button class="comp-action-btn comp-metro-pill" id="sm-toggle-btn-lab" onclick="smToggle(SM_LAB)" aria-pressed="false">Metro</button>
     <button class="pill pill-teal active" id="sm-sub-1" onclick="smSetSubdiv(1,SM_LAB)" style="font-size:9px;padding:3px 6px;">♩</button>
     <button class="pill pill-teal" id="sm-sub-2" onclick="smSetSubdiv(2,SM_LAB)" style="font-size:9px;padding:3px 6px;">♪♪</button>
     <button class="pill pill-teal" id="sm-sub-3" onclick="smSetSubdiv(3,SM_LAB)" style="font-size:9px;padding:3px 6px;">♪♪♪</button>
@@ -13961,7 +13967,7 @@ function _createSM(cfg){
 const SM_LAB  = _createSM({bpm:100, ts:4, dotsElId:'sm-dots-lab',  toggleBtnId:'sm-toggle-btn-lab',  bpmElId:'gen-bpm',  tsElId:'gen-ts'});
 const SM_COMP = _createSM({bpm:120, ts:4, dotsElId:'sm-dots-comp2',toggleBtnId:'sm-toggle-btn-comp2',bpmElId:'sm-bpm-comp2',tsElId:'sm-ts-comp2'});
 // Metro visualmente activo por default pero sin sonar
-SM_LAB.on=true; SM_COMP.on=true;
+SM_LAB.on=false; SM_COMP.on=true; // el del Laboratorio empieza apagado: se enciende con su botón
 // Alias global para código heredado — apunta al Lab por defecto
 let SM = SM_LAB;
 
@@ -13970,7 +13976,7 @@ function smToggle(sm){
   sm=sm||SM_LAB;
   sm.on=!sm.on;
   const btn=document.getElementById(sm.toggleBtnId);
-  if(btn) btn.classList.toggle('on', sm.on);
+  if(btn){ btn.classList.toggle('on', sm.on); btn.setAttribute('aria-pressed', String(sm.on)); }
   if(!sm.on){
     clearTimeout(sm._timer); sm._timer=null;
     smClearDots(sm);
@@ -14132,9 +14138,9 @@ function smToggleRamp(sm){
 document.addEventListener('DOMContentLoaded', function(){
   smBuildDots(SM_LAB);
   smBuildDots(SM_COMP);
-  // Iluminar botones de metro como 'on' por default
+  // el botón del Laboratorio refleja su estado real (empieza apagado)
   const btnLab=document.getElementById('sm-toggle-btn-lab');
-  if(btnLab) btnLab.classList.add('on');
+  if(btnLab){ btnLab.classList.toggle('on', SM_LAB.on); btnLab.setAttribute('aria-pressed', String(SM_LAB.on)); }
 });
 
 // Añadir estilos de dots dinámicamente
@@ -14453,7 +14459,8 @@ function toggleMetronome(){
 // Llamado desde el motor de playback en cada beat (beat 0 = primer tiempo del compás)
 function _metroFireBeat(beatInBar,ts){
   if(!_metroOn)return;
-  _metroSound(beatInBar===0);
+  // En el Laboratorio manda solo su botón «Metrónomo» (SM_LAB.on); el clic heredado no suena aparte
+  if(!_genPlaying) _metroSound(beatInBar===0);
   _metroVisual(beatInBar===0);
   // Disparar la instancia SM correcta según el módulo activo
   const _activeSM = _genPlaying ? SM_LAB : ((typeof COMP_STATE!=='undefined'&&COMP_STATE.playing) ? SM_COMP : null);
@@ -17081,25 +17088,23 @@ function genSurpriseMe(){
 var _genUndoStack = [];
 var _GEN_UNDO_MAX = 20;
 
-// Deshacer del Laboratorio: guarda la cuadrícula completa (acordes, compases y divisiones de cada compás)
-function _genPushUndo(){
-  var snap = {
+// Deshacer / Rehacer del Laboratorio: guardan la cuadrícula completa (acordes, compases, divisiones y tonalidad)
+var _genRedoStack = [];
+function _labSnap(){
+  return {
     chords: (typeof _canvasChords !== 'undefined' ? _canvasChords : []).map(function(c){
       if(!c) return null; var o = Object.assign({}, c); delete o.chord; delete o.fn; return JSON.parse(JSON.stringify(o)); }),
     widths: (typeof _barWidths !== 'undefined' ? _barWidths.slice() : []),
     bars: typeof _canvasBars !== 'undefined' ? _canvasBars : 8,
-    cpc: typeof _canvasCpc !== 'undefined' ? _canvasCpc : 1
+    cpc: typeof _canvasCpc !== 'undefined' ? _canvasCpc : 1,
+    key: ((document.getElementById('canvas-key') || {}).value) || 'C'
   };
-  _genUndoStack.push(snap);
-  if(_genUndoStack.length > _GEN_UNDO_MAX) _genUndoStack.shift();
-  _genUpdateUndoBtn();
 }
-
-function genUndo(){
-  if(!_genUndoStack.length) return;
-  var prev = _genUndoStack.pop();
-  if(!prev || !prev.chords){ _genUpdateUndoBtn(); return; }
-  var key = (document.getElementById('canvas-key') || {}).value || 'C';
+function _labRestore(prev){
+  if(!prev || !prev.chords) return;
+  var keyEl = document.getElementById('canvas-key');
+  if(prev.key && keyEl){ keyEl.value = prev.key; window._labKeyNow = prev.key; }
+  var key = (keyEl || {}).value || 'C';
   _canvasBars = prev.bars; _canvasCpc = prev.cpc; _barWidths = prev.widths.slice();
   _canvasChords = prev.chords.map(function(c){
     if(!c) return null; if(c._empty) return c;
@@ -17108,14 +17113,34 @@ function genUndo(){
   });
   _canvasVoicings = new Array(_canvasChords.length).fill(null);
   var barsEl = document.getElementById('canvas-bars'); if(barsEl && [].some.call(barsEl.options, function(o){ return +o.value === _canvasBars; })) barsEl.value = String(_canvasBars);
-  _genUpdateUndoBtn();
   _renderCanvasGrid(); _updateTransportFromCanvas(); updateLiveAnalysis();
+}
+function _genPushUndo(){
+  _genUndoStack.push(_labSnap());
+  if(_genUndoStack.length > _GEN_UNDO_MAX) _genUndoStack.shift();
+  _genRedoStack = [];                      // una acción nueva borra lo que se podía rehacer
+  _genUpdateUndoBtn();
+}
+function genUndo(){
+  if(!_genUndoStack.length) return;
+  _genRedoStack.push(_labSnap());
+  _labRestore(_genUndoStack.pop());
+  _genUpdateUndoBtn();
   if(typeof _labNote === 'function') _labNote('Deshecho');
+}
+function genRedo(){
+  if(!_genRedoStack.length) return;
+  _genUndoStack.push(_labSnap());
+  _labRestore(_genRedoStack.pop());
+  _genUpdateUndoBtn();
+  if(typeof _labNote === 'function') _labNote('Rehecho');
 }
 
 function _genUpdateUndoBtn(){
   var btn = document.getElementById('gen-undo-btn');
-  if(btn){ btn.disabled = (_genUndoStack.length === 0); btn.style.opacity = _genUndoStack.length ? '1' : '0.4'; }
+  if(btn){ btn.disabled = (_genUndoStack.length === 0); btn.style.opacity = ''; }
+  var rb = document.getElementById('gen-redo-btn');
+  if(rb) rb.disabled = !(typeof _genRedoStack !== 'undefined' && _genRedoStack.length);
 }
 
 // ── TRANSPOSE PROGRESSION ──
@@ -17141,8 +17166,9 @@ function transposeGenProgression(semitones) {
       var fn = getHarmonicFunction(chord ? chord.f : [0,4,7], newRoot, newKey);
       var sym = chord ? (chord.sym || '') : '';
       var display = newRoot + sym;
-      if(c.isPedal && c.display && c.display.indexOf('/') !== -1){
-        display += '/' + transpose(c.display.split('/')[1], semitones);
+      if(c.display && c.display.indexOf('/') !== -1){
+        var _bs = c.display.split('/')[1].replace('♭', 'b').replace('♯', '#');
+        if(/^[A-G][#b]?$/.test(_bs)) display += '/' + transpose(_bs, semitones);
       }
       return Object.assign({}, c, { root: newRoot, display: display, fn: fn });
     });
@@ -42827,14 +42853,74 @@ function labOnKeyChange(){
   var modeEl = document.getElementById('canvas-mode');
   var key    = keyEl  ? keyEl.value  : APP_STATE.key;
   var mode   = modeEl ? modeEl.value : APP_STATE.mode;
+  // cambiar la tonalidad lleva la progresión a la nueva tonalidad (por el camino más corto: −5…+6 semitonos)
+  var prev = window._labKeyNow;
+  var filled = (typeof _canvasChords !== 'undefined') && _canvasChords.some(function(c){ return c && !c._empty; });
+  if(prev && prev !== key && filled && typeof transposeGenProgression === 'function'){
+    var d = ((nIdx(key) - nIdx(prev)) % 12 + 12) % 12; if(d > 6) d -= 12;
+    keyEl.value = prev;
+    transposeGenProgression(d);
+    if(typeof _labNote === 'function') _labNote('Progresión llevada a ' + key.replace('#', '♯') + ' (' + (d > 0 ? '+' : '') + d + ' semitonos)');
+    key = keyEl.value;
+  }
+  window._labKeyNow = key;
   _syncKey(key, mode);
   updateLiveAnalysis();
+  if(!_labModeIsOwn() && typeof _labNote === 'function') _labNote('Modo fuera del estilo: el estilo se adapta y puede sonar raro. Para experimentar, bien; si no, elige uno de los propios.');
 }
 
+// Modos propios de cada estilo (el primero, el habitual); los demás quedan en «Fuera del estilo»
+var LAB_STYLE_MODES = {
+  _major:['major','minor'],
+  jazz_standard:['major','minor','dorian','melodic_minor'], bebop:['major','minor','dorian','melodic_minor'], latin_jazz:['major','minor','dorian','melodic_minor'],
+  bossa_nova:['major','minor','dorian'], rnb:['major','minor','dorian'], neo_soul:['major','minor','dorian'],
+  cinematic:['major','minor','lydian','dorian','harmonic_minor'], classical:['major','minor','harmonic_minor','melodic_minor'],
+  pop_modern:['major','minor','mixolydian'], indie_alt:['major','minor','mixolydian','dorian'], country:['major','mixolydian','minor'],
+  modal_jazz:['dorian','lydian','mixolydian','phrygian','minor'], afrobeat:['dorian','mixolydian','minor'], post_punk:['dorian','minor','phrygian'],
+  cerati:['dorian','minor','lydian','major'], cerati_bocanada:['dorian','minor','lydian','major'],
+  tango:['minor','harmonic_minor','major'], chacarera:['minor','harmonic_minor','major'], zamba:['minor','harmonic_minor','major'],
+  bachata:['minor','major'], cerati_ahivamos:['minor','dorian','major'],
+  blues_12bar:['mixolydian','dorian','minor'], rock_classic:['mixolydian','major','minor','dorian'], funk:['mixolydian','dorian','minor'],
+  reggae:['mixolydian','major','minor','dorian'], grunge:['mixolydian','minor','phrygian','dorian'], cerati_fuerza:['mixolydian','dorian','major','minor'],
+  metal_prog:['phrygian','minor','phrygian_dominant','harmonic_minor','locrian'], fado:['phrygian','minor','harmonic_minor','major'],
+  flamenco:['phrygian_dominant','phrygian','minor'],
+  indian_fusion:['bhairav','bhairavi','yaman','marwa','phrygian_dominant'], bollywood_modern:['bhairavi','bhairav','yaman','minor','major']
+};
+function _labStyleModes(genre){
+  if(!genre || genre === 'none') return null;
+  var g = window.C_GENRES && window.C_GENRES[genre], list = (LAB_STYLE_MODES[genre] || LAB_STYLE_MODES._major).slice();
+  if(g && g.base_mode && list.indexOf(g.base_mode) < 0) list.unshift(g.base_mode);
+  return list;
+}
+var _labModeNames = null;
+function _labRebuildModes(){
+  var sel = document.getElementById('canvas-mode'), gEl = document.getElementById('canvas-genre'); if(!sel) return;
+  if(!_labModeNames){ _labModeNames = []; [].forEach.call(sel.querySelectorAll('option'), function(o){ _labModeNames.push([o.value, o.textContent]); }); }
+  var own = _labStyleModes(gEl ? gEl.value : 'none'), cur = sel.value, name = {};
+  _labModeNames.forEach(function(x){ name[x[0]] = x[1]; });
+  var opt = function(v){ return '<option value="' + v + '">' + name[v] + '</option>'; };
+  if(!own) sel.innerHTML = _labModeNames.map(function(x){ return opt(x[0]); }).join('');
+  else {
+    var styleName = (gEl.options[gEl.selectedIndex] || {}).textContent || 'el estilo';
+    sel.innerHTML = '<optgroup label="Propios de ' + styleName.replace(/"/g, '') + '">' + own.filter(function(v){ return name[v]; }).map(opt).join('') + '</optgroup>'
+      + '<optgroup label="Fuera del estilo (experimental)">' + _labModeNames.filter(function(x){ return own.indexOf(x[0]) < 0; }).map(function(x){ return opt(x[0]); }).join('') + '</optgroup>';
+  }
+  sel.value = cur;
+}
+function _labModeIsOwn(){
+  var own = _labStyleModes((document.getElementById('canvas-genre') || {}).value);
+  return !own || own.indexOf((document.getElementById('canvas-mode') || {}).value) >= 0;
+}
 function labOnGenreChange(){
   var gEl = document.getElementById('canvas-genre');
   if(gEl){
     APP_STATE.genre = gEl.value;
+    _labRebuildModes();
+    var own = _labStyleModes(gEl.value), mEl = document.getElementById('canvas-mode');
+    if(own && mEl && own.indexOf(mEl.value) < 0){
+      mEl.value = own[0]; labOnKeyChange();
+      if(typeof _labNote === 'function') _labNote('Modo: ' + mEl.options[mEl.selectedIndex].textContent + ', el propio de ' + gEl.options[gEl.selectedIndex].textContent);
+    }
     // v177: sugerir timbre por defecto para el género
     if(typeof WAF_ENGINE !== 'undefined' && gEl.value !== 'none'){
       WAF_ENGINE.setTone(WAF_ENGINE.getDefaultToneForGenre(gEl.value), true);
@@ -42928,6 +43014,7 @@ function _renderCanvasGrid(){
   if(!wrap) return;
 
   _labRespell(); // nombres según la tonalidad (E♭ en C menor, no D♯)
+  window._labKeyNow = (document.getElementById('canvas-key') || {}).value || 'C';
   // v186: compute voicings for all filled slots (preserve _manual)
   if(typeof window.cGetCandidates === 'function'){
     var genre = (document.getElementById('canvas-genre')||{}).value||'pop_modern';
@@ -43561,7 +43648,10 @@ function _labCadenceChord(key, mode, beats, sevens){
 function labFill(){
   var key   = document.getElementById('canvas-key').value  || 'C';
   var mode  = document.getElementById('canvas-mode').value || 'major';
-  var genre = (APP_STATE.genre && APP_STATE.genre !== 'none') ? APP_STATE.genre : 'pop_modern';
+  // el estilo es el que muestra el selector (APP_STATE puede quedar desfasado si el navegador restauró el formulario)
+  var _gs = (document.getElementById('canvas-genre') || {}).value;
+  if(_gs) APP_STATE.genre = _gs;
+  var genre = (_gs && _gs !== 'none') ? _gs : 'pop_modern';
   var bars  = parseInt(document.getElementById('canvas-bars').value) || 8;
   var cpc   = parseInt(document.getElementById('canvas-cpc').value)  || 1;
   var ts    = parseInt(document.getElementById('gen-ts').value)      || 4;
@@ -54923,6 +55013,7 @@ const AU = (() => {
       });
       params.addEventListener('change', refresh);
       window._labRefreshSummary = refresh; refresh();
+      if (typeof _labRebuildModes === 'function') _labRebuildModes();
     }
     var q = function(s){ return bar.querySelector(s); };
     var fill = q('.lab-tool-btn.fill'), sug = q('.lab-tool-btn.suggest'), vary = q('.lab-tool-btn.vary');
@@ -54934,7 +55025,12 @@ const AU = (() => {
     if (fill){ fill.classList.add('comp-generate'); rowG.appendChild(fill); }
     var rowS = el('div', { 'class': 'lab-acts2' });
     if (sug){ sug.textContent = 'Sugerir'; sug.title = 'Sugiere el acorde de la siguiente casilla vacía'; }
-    [sug, vary, undo, tools].forEach(function(x){ if (x) rowS.appendChild(x); });
+    var exPick = function(sel){ var e = document.getElementById('lab-tools-extra'); return e ? e.querySelector(sel) : null; };
+    var clr = exPick('button[onclick="labClear()"]'); if (clr){ clr.textContent = 'Limpiar'; clr.title = 'Vaciar la cuadrícula (se puede deshacer)'; clr.className = 'lab-tool-btn'; }
+    if (undo){ undo.textContent = '↶ Deshacer'; }
+    var redo = el('button', { type: 'button', id: 'gen-redo-btn', 'class': 'lab-tool-btn', disabled: 'disabled', title: 'Rehacer' }, '↷ Rehacer');
+    redo.addEventListener('click', function(){ if (typeof genRedo === 'function') genRedo(); });
+    [sug, vary, clr, undo, redo, tools].forEach(function(x){ if (x) rowS.appendChild(x); });
     if (tools){ tools.textContent = '⋯'; tools.setAttribute('aria-label', 'Más opciones'); tools.title = 'Más opciones'; }
     rowG.appendChild(rowS);
     Array.prototype.slice.call(bar.childNodes).forEach(function(c){ bar.removeChild(c); });
@@ -54964,20 +55060,48 @@ const AU = (() => {
     var grid = document.getElementById('canvas-grid-wrap');
     if (grid){
       var v = (typeof _labViewMode === 'function') ? _labViewMode() : 'diag';
-      var seg = el('div', { 'class': 'lab-viewseg', role: 'group', 'aria-label': 'Vista de la progresión' },
-        '<button type="button" data-labview="diag" aria-pressed="' + (v === 'diag') + '">Con diagramas</button>' +
-        '<button type="button" data-labview="cifra" aria-pressed="' + (v === 'cifra') + '">Solo cifra</button>');
-      seg.addEventListener('click', function(e){ var b = e.target.closest('[data-labview]'); if (b && typeof _labSetView === 'function') _labSetView(b.getAttribute('data-labview')); });
+      // vistas de la misma progresión: cifra o diagramas en la cuadrícula; tablatura y digitaciones por zona, debajo
+      var seg = el('div', { 'class': 'lab-viewseg lab-views', role: 'group', 'aria-label': 'Vista de la progresión' },
+        '<button type="button" data-labview="cifra" aria-pressed="' + (v === 'cifra') + '">Cifra</button>' +
+        '<button type="button" data-labview="diag" aria-pressed="' + (v === 'diag') + '">Diagramas</button>' +
+        '<button type="button" data-labextra="tab" aria-pressed="false">Tablatura</button>' +
+        '<button type="button" data-labextra="lv" aria-pressed="false">Por zona</button>');
+      var syncExtra = function(){
+        var t = seg.querySelector('[data-labextra="tab"]'), l = seg.querySelector('[data-labextra="lv"]'), lvp = document.getElementById('lv-panel');
+        if (t) t.setAttribute('aria-pressed', String(!!(typeof TAB_STATE !== 'undefined' && TAB_STATE.panelOpen)));
+        if (l) l.setAttribute('aria-pressed', String(!!(lvp && lvp.style.display !== 'none')));
+      };
+      seg.addEventListener('click', function(e){
+        var b = e.target.closest('[data-labview]'); if (b && typeof _labSetView === 'function'){ _labSetView(b.getAttribute('data-labview')); return; }
+        var x = e.target.closest('[data-labextra]'); if (!x) return;
+        if (x.getAttribute('data-labextra') === 'tab' && typeof tabPanelToggle === 'function') tabPanelToggle();
+        if (x.getAttribute('data-labextra') === 'lv' && typeof toggleLeadVoicings === 'function') toggleLeadVoicings();
+        setTimeout(syncExtra, 50);
+      });
       grid.parentNode.insertBefore(seg, grid);
+      // las vistas extra (por zona, tablatura) van debajo de la cuadrícula
+      var lvp = document.getElementById('lv-panel'), tpn = document.getElementById('lab-tab-panel');
+      if (lvp) grid.parentNode.insertBefore(lvp, grid.nextSibling);
+      if (tpn && lvp) lvp.parentNode.insertBefore(tpn, lvp.nextSibling);
     }
     // «Más»: herramientas agrupadas por intención
     var ex = document.getElementById('lab-tools-extra');
+    // «Mis progresiones»: lleva a la lista de guardadas
+    var mine = el('button', { type: 'button', 'class': 'comp-action-btn', id: 'lab-mine-btn' }, 'Mis progresiones');
+    mine.addEventListener('click', function(){
+      var sec = document.getElementById('lab-saved-section');
+      if (sec && sec.style.display !== 'none'){ sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      else if (typeof _labNote === 'function') _labNote('Aún no guardaste progresiones: usa «Guardar»');
+    });
+    // lo que ya no va en «Más» queda guardado fuera de la vista (Transponer: ahora lo hace la tonalidad)
+    if (tp) hold.appendChild(tp);
+    [document.getElementById('lv-toggle-btn'), document.getElementById('lab-tab-btn')].forEach(function(b){ if (b) hold.appendChild(b); });
     if (ex){
       var pick = function(s){ return ex.querySelector(s); };
       var G = [
-        ['Editar', [tp, pick('button[onclick="labTransformOpen()"]'), pick('button[onclick="labImportOpen()"]'), pick('button[onclick="labClear()"]')]],
-        ['Ver y practicar', [pick('#lv-toggle-btn'), pick('#lab-tab-btn'), jam, subRow]],
-        ['Guardar y enviar', [save, st, pick('button[onclick="sendGenToReharm()"]'), pick('button[onclick="labOpenPDFModal()"]')]]
+        ['Editar', [pick('button[onclick="labTransformOpen()"]'), pick('button[onclick="labImportOpen()"]')]],
+        ['Practicar', [jam, subRow]],
+        ['Guardar y enviar', [save, mine, st, pick('button[onclick="sendGenToReharm()"]'), pick('button[onclick="labOpenPDFModal()"]')]]
       ];
       Array.prototype.slice.call(ex.childNodes).forEach(function(c){ if (c.nodeType !== 1) ex.removeChild(c); });
       G.forEach(function(g){
