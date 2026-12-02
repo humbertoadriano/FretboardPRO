@@ -5539,7 +5539,7 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
         <button class="toc-btn" data-tact="secloop" id="toc-secLoop" aria-pressed="false">Repetir la sección</button>
         <button class="toc-btn" data-tact="secall" id="toc-secAll" hidden>Toda la canción</button>
       </div>
-      <p class="toc-sechint" id="toc-secHint">Toca una sección para escucharla sola. Las secciones con la misma letra suenan igual.</p>
+      <p class="toc-sechint" id="toc-secHint">Toca una sección para escucharla sola. Las secciones con la misma letra suenan igual. Los nombres son una sugerencia: cámbialos en Editar.</p>
     </div>
 
     <div class="card" id="toc-barsCard">
@@ -50456,7 +50456,7 @@ window.fmDeleteSection = fmDeleteSection;
 (function (G) {
   'use strict';
   const CL = G.CL = G.CL || {};
-  const VERSION = '1.1.0-web';
+  const VERSION = '1.2.0-web';
 
   // ---------------------------------------------------------------- theory (mirrors analyzer.py)
   const PC_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -51038,12 +51038,44 @@ window.fmDeleteSection = fmDeleteSection;
     const idx = Array.from({ length: n }, (_, i) => i).sort((x, y) => a[x * n + x] - a[y * n + y]);
     return { val: idx.map(i => a[i * n + i]), vec: idx.map(i => { const v = new Float64Array(n); for (let k = 0; k < n; k++) v[k] = V[k * n + i]; return v; }) };
   }
+  // Section names from the form alone (a suggestion the user can change): Intro / Final at the edges (short, or not
+  // coming back), Coro = the repeated type that is loudest and longest overall, Estrofa = the repeated type that comes
+  // first before the Coro, Pre-coro = the type that leads into the Coro each time, Puente = something heard once,
+  // Interludio = any other repeated type. Medido en RWC-P/SALAMI: 59 % del tiempo coincide (Coro: 75 %).
+  CL.nameSections = function (segs, ez) {
+    const G = {}; segs.forEach((sg, i) => { const g = G[sg.g] = G[sg.g] || { idx: [], bars: 0, e: 0 }; g.idx.push(i); g.bars += sg.b - sg.a; g.e += ez[i]; });
+    for (const k in G) G[k].e /= G[k].idx.length;
+    const N = segs.length, last = N - 1, name = new Array(N).fill(null), len = i => segs[i].b - segs[i].a;
+    if (N > 2 && len(0) <= 12) name[0] = 'Intro';
+    if (N > 2 && (G[segs[last].g].idx.length === 1 || len(last) <= 8) && len(last) <= 16) name[last] = 'Final';
+    const free = k => G[k].idx.filter(i => !name[i]);
+    const rep = Object.keys(G).filter(k => free(k).length >= 2);
+    let coro = null, bs = -1e9;
+    for (const k of rep) { const v = 2 * G[k].e + Math.max(...G[k].idx) / N + 0.02 * G[k].bars; if (v > bs) { bs = v; coro = k; } }
+    if (coro != null) {
+      free(coro).forEach(i => { name[i] = 'Coro'; });
+      const first = Math.min(...G[coro].idx.filter(i => name[i] === 'Coro'));
+      const pre = {}; G[coro].idx.forEach(i => { if (i > 0 && segs[i - 1].g != coro && !name[i - 1]) pre[segs[i - 1].g] = (pre[segs[i - 1].g] || 0) + 1; });
+      let ver = null, vf = 1e9;
+      for (const k of rep) { if (k == coro) continue; const f = Math.min(...free(k)); if (f < first && f < vf) { vf = f; ver = k; } }
+      for (const k in pre) if (pre[k] >= 2 && k != ver && pre[k] >= G[k].idx.length - 1) free(k).forEach(i => { name[i] = 'Pre-coro'; });
+      if (ver == null) for (const k of rep) { if (k == coro || G[k].idx.some(i => name[i])) continue; const f = Math.min(...G[k].idx); if (f < vf) { vf = f; ver = k; } }
+      if (ver != null) free(ver).forEach(i => { name[i] = 'Estrofa'; });
+    }
+    for (let i = 0; i < N; i++) if (!name[i]) name[i] = G[segs[i].g].idx.length === 1 ? 'Puente' : 'Interludio';
+    segs.forEach((sg, i) => { sg.name = name[i]; });
+  };
+
   // Song sections from the song alone (McFee & Ellis 2014, «Analyzing song structure with spectral clustering»):
   // bar-level recurrence of the harmony (what comes back later) + continuity of the timbre between neighbouring bars,
   // balanced into one graph; its first Laplacian eigenvectors, clustered, give a section type per bar. Changes of type
   // are boundaries; segments of the same type share a letter (A, B, C…).
-  // medido en 26 canciones de RWC-P con la estructura anotada de SALAMI: límites F 0.59 (±3 s), agrupación por pares F 0.65
-  CL.SECT = { m: 6, k: 4, med: 3, mu: 0, minBars: 2, delay: 0 };
+  // v1.2: the boundaries come from a search over bars that prefers phrases of 4/8/16 bars and passages that come back
+  // later with the same length (in pop, 70 % of sections are multiples of 4 bars and 3 of 4 repeats keep their length).
+  // medido en 26 canciones de RWC-P con la estructura anotada de SALAMI: límites F 0.65 (±3 s; antes 0.59), precisión
+  // 0.76 (antes 0.63), agrupación por pares F 0.65, 11.3 secciones por canción (antes 13.9; la referencia, 11.7).
+  // Nombres (Intro, Estrofa, Coro…): 59 % del tiempo coincide con la referencia; el Coro, 75 %.
+  CL.SECT = { m: 5, k: 4, med: 3, mu: 0, delay: 0, alpha: 3, beta: 4, wr: 3, rth: 1, maxL: 32, merge: 16 };
   CL.sections = function (song, opt) {
     const O = Object.assign({}, CL.SECT, opt || {});
     const pos = song.beatPos, beats = song.beats, B = beats.length; if (B < 16) return [];
@@ -51106,23 +51138,36 @@ window.fmDeleteSection = fmDeleteSection;
       for (let k = 0; k < M; k++) { const c = new Array(M).fill(0); let cnt = 0; for (let i = 0; i < n; i++) if (lab[i] === k) { cnt++; for (let x = 0; x < M; x++) c[x] += Z[i][x]; } if (cnt) cen[k] = c.map(x => x / cnt); }
       if (!ch && it) break;
     }
-    // segments = runs of the same type; runs shorter than minBars join the neighbour they resemble most
-    let segs = []; for (let i = 0; i < n;) { let j = i; while (j + 1 < n && lab[j + 1] === lab[i]) j++; segs.push({ a: i, b: j + 1, g: lab[i] }); i = j + 1; }
-    let changed = true;
-    while (changed && segs.length > 1) {
-      changed = false;
-      for (let s = 0; s < segs.length; s++) {
-        if (segs[s].b - segs[s].a >= O.minBars) continue;
-        const L = segs[s - 1], Rr = segs[s + 1]; let into = L && Rr ? (L.b - L.a >= Rr.b - Rr.a ? s - 1 : s + 1) : (L ? s - 1 : s + 1);
-        const t = segs[into]; t.a = Math.min(t.a, segs[s].a); t.b = Math.max(t.b, segs[s].b); segs.splice(s, 1); changed = true; break;
-      }
-      for (let s = 1; s < segs.length; s++) if (segs[s].g === segs[s - 1].g) { segs[s - 1].b = segs[s].b; segs.splice(s, 1); changed = true; break; }
+    // segmentation over bars: little spread inside each segment (in the embedding), lengths of 4/8/16 bars, and a
+    // bonus when the passage comes back elsewhere with the same length (best diagonal stripe of the harmony recurrence)
+    const cs = Array.from({ length: n + 1 }, () => new Float64Array(M)), cq = new Float64Array(n + 1);
+    for (let i = 0; i < n; i++) { let q = 0; for (let x = 0; x < M; x++) { cs[i + 1][x] = cs[i][x] + Z[i][x]; q += Z[i][x] ** 2; } cq[i + 1] = cq[i] + q; }
+    const sse = (a, b) => { let t = cq[b] - cq[a]; for (let x = 0; x < M; x++) t -= (cs[b][x] - cs[a][x]) ** 2 / (b - a); return t; };
+    const LP = { 8: 0, 4: -0.7, 16: -0.9, 12: -1.6, 6: -1.8, 2: -2.4 }, lpr = l => LP[l] != null ? LP[l] : -3;
+    let mS = 0, vS = 0, cS = 0; for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) { mS += S[i * n + j]; vS += S[i * n + j] ** 2; cS++; }
+    mS /= cS || 1; const sdS = Math.sqrt(Math.max(1e-9, vS / (cS || 1) - mS * mS)), n1 = n + 1;
+    const Dg = new Float64Array(n1 * n1); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) Dg[(i + 1) * n1 + j + 1] = Dg[i * n1 + j] + (S[i * n + j] - mS) / sdS;
+    const rep = (a, e) => { const l = e - a; let bq = -9; for (let j = 0; j + l <= n; j++) { if (Math.abs(j - a) < l) continue; const q = (Dg[e * n1 + j + l] - Dg[a * n1 + j]) / l; if (q > bq) bq = q; } return bq; };
+    const best = new Float64Array(n + 1).fill(-1e18), bp = new Int32Array(n + 1).fill(-1); best[0] = 0;
+    for (let e = 1; e <= n; e++) for (let a = Math.max(0, e - O.maxL); a < e; a++) {
+      const l = e - a, edge = a === 0 || e === n;
+      const v = best[a] - O.alpha * sse(a, e) + (edge ? Math.max(lpr(l), -1) : lpr(l)) + O.wr * Math.min(l, 16) / 8 * Math.max(0, rep(a, e) - O.rth) - O.beta;
+      if (v > best[e]) { best[e] = v; bp[e] = a; }
     }
+    const cuts = []; for (let e = n; e > 0; e = bp[e]) cuts.unshift([bp[e], e]);
+    // type (letter) of each segment: the most frequent cluster inside it
+    let segs = cuts.map(([a, b]) => { const c = {}; for (let i = a; i < b; i++) c[lab[i]] = (c[lab[i]] || 0) + 1; let g = lab[a], bc = -1; for (const k in c) if (c[k] > bc) { bc = c[k]; g = +k; } return { a, b, g }; });
+    // the same type twice in a row is one section when together they make at most 16 bars (a verse sung twice)
+    for (let s = 1; s < segs.length; s++) if (segs[s].g === segs[s - 1].g && segs[s].b - segs[s - 1].a <= O.merge) { segs[s - 1].b = segs[s].b; segs.splice(s, 1); s--; }
+    // loudness of each segment (first timbre coefficient, z-scored over the song) for the names
+    const en = segs.map(sg => { if (!Tm) return 0; let e = 0, c = 0; for (let b = bars[sg.a]; b < bEnd(sg.b - 1); b++) { e += Tm[b * NT]; c++; } return c ? e / c : 0; });
+    const em = en.reduce((a, b) => a + b, 0) / en.length, es = Math.sqrt(en.reduce((a, b) => a + (b - em) ** 2, 0) / en.length) || 1;
+    CL.nameSections(segs, en.map(e => (e - em) / es));
     if (O.debug) return { lab: Array.from(lab), barT: bars.map(b => beats[b]) };
     // letters in order of first appearance
     const map = {}, LET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'; let nx = 0;
     return segs.map(s => { if (map[s.g] == null) map[s.g] = nx++; const g = map[s.g];
-      return { beat: bars[s.a], beats: bEnd(s.b - 1) - bars[s.a], bars: s.b - s.a, start: beats[bars[s.a]], end: s.b < n ? beats[bars[s.b]] : song.meta.duration, group: g, label: LET[g % 26] }; });
+      return { name: s.name, beat: bars[s.a], beats: bEnd(s.b - 1) - bars[s.a], bars: s.b - s.a, start: beats[bars[s.a]], end: s.b < n ? beats[bars[s.b]] : song.meta.duration, group: g, label: LET[g % 26] }; });
   };
 
   /* Final assembly (cheap, main thread). r: {probs, mag, nFr, tuning, dur, cands:[{m,beats,pos}], nModels}; inp: {conf, title, artist, fileName, keepRows, debug, P} */
@@ -52838,15 +52883,20 @@ const AU = (() => {
   function secTimes(x) { const b = S.song.beats, e = x.beat + x.beats; return { start: b[x.beat], end: e < b.length ? b[e] : S.song.meta.duration }; }
   function initSections() {
     S.secSel = -1; S.secLoop = false; S.secNames = {};
-    let base = (S.song.sections && S.song.sections.length) ? S.song.sections : null;
-    if (!base && window.CL && CL.sections) { try { base = CL.sections(S.song); } catch (e) { base = null; } }
-    S.secAuto = (base || []).map(x => ({ beat: x.beat, beats: x.beats, group: x.group }));
+    // se recalculan al abrir (así las canciones analizadas antes también usan la detección actual); lo guardado en el
+    // análisis queda de respaldo
+    let base = null;
+    if (window.CL && CL.sections) { try { base = CL.sections(S.song); } catch (e) { base = null; } }
+    if (!base || !base.length) base = (S.song.sections && S.song.sections.length) ? S.song.sections : [];
+    S.secAuto = base.map(x => ({ beat: x.beat, beats: x.beats, group: x.group, name: x.name }));
     S.secs = S.secAuto.map(x => Object.assign({}, x));
     try { const o = JSON.parse(localStorage.getItem(secKey()) || 'null'); if (o && o.secs && o.secs.length) { S.secs = o.secs; S.secNames = o.names || {}; } else if (o && o.names) S.secNames = o.names; } catch (e) {}
+    // secciones editadas antes de que hubiera nombres: toman el nombre sugerido del lugar donde empiezan
+    S.secs.forEach(x => { if (x.name) return; const a = S.secAuto.find(y => x.beat >= y.beat && x.beat < y.beat + y.beats); if (a && a.name) x.name = a.name; });
     renderSections();
   }
   function storeSections() { try { localStorage.setItem(secKey(), JSON.stringify({ secs: S.secs, names: S.secNames })); } catch (e) {} }
-  function secName(x) { const n = S.secNames[x.group]; return n ? n : 'Sección ' + LET[x.group % 26]; }
+  function secName(x) { return S.secNames[x.group] || x.name || 'Sección ' + LET[x.group % 26]; }
   function renderSections() {
     const card = $('secCard'); if (!card) return;
     card.hidden = !S.secs.length;
@@ -52899,7 +52949,9 @@ const AU = (() => {
   function closeSecSheet() { $('secSheet').classList.add('toc-hidden'); $('scrim').classList.add('toc-hidden'); }
   function renderSecSheet() {
     const groups = [...new Set(S.secs.map(x => x.group))].sort((a, b) => a - b);
-    $('secNames').innerHTML = groups.map(g => `<b>${LET[g % 26]}</b><input type="text" data-secname="${g}" value="${esc(S.secNames[g] || '')}" placeholder="Nombre (Estrofa, Coro, Puente…)" maxlength="24" aria-label="Nombre de la sección ${LET[g % 26]}">`).join('');
+    // el nombre sugerido de cada letra aparece como texto de ayuda; lo que escribas manda sobre todas las de esa letra
+    const sug = g => [...new Set(S.secs.filter(x => x.group === g && x.name).map(x => x.name))].join(' / ');
+    $('secNames').innerHTML = groups.map(g => `<b>${LET[g % 26]}</b><input type="text" data-secname="${g}" value="${esc(S.secNames[g] || '')}" placeholder="${esc(sug(g) || 'Nombre (Estrofa, Coro, Puente…)')}" maxlength="24" aria-label="Nombre de la sección ${LET[g % 26]}">`).join('');
     const opts = g => groups.concat([Math.max(-1, ...groups) + 1]).map(k => `<option value="${k}"${k === g ? ' selected' : ''}>${LET[k % 26]}${groups.includes(k) ? '' : ' (nueva)'}</option>`).join('');
     $('secList').innerHTML = S.secs.map((x, i) => {
       const t = secTimes(x);
@@ -52925,12 +52977,14 @@ const AU = (() => {
     const bi = TH.idxAt(bs.map(b => ({ s: beats[b] })), t + 0.05, o => o.s), at = bs[Math.max(0, bi)];
     const i = S.secs.findIndex(x => at > x.beat && at < x.beat + x.beats);
     if (i < 0) { toast('Pon la reproducción dentro de una sección, en un compás que no sea el primero'); return; }
-    const x = S.secs[i], nx = { beat: at, beats: x.beat + x.beats - at, group: x.group }; x.beats = at - x.beat;
+    const x = S.secs[i], nx = { beat: at, beats: x.beat + x.beats - at, group: x.group, name: x.name }; x.beats = at - x.beat;
     S.secs.splice(i + 1, 0, nx); if (S.secSel > i) S.secSel++; storeSections(); renderSections(); renderSecSheet(); toast('Sección dividida en ' + fmt(beats[at]));
   }
   document.addEventListener('change', e => {
     const g = e.target.dataset && e.target.dataset.secgroup; if (g == null) return;
-    S.secs[+g].group = +e.target.value; storeSections(); renderSections(); renderSecSheet();
+    const x = S.secs[+g]; x.group = +e.target.value;
+    const o = S.secs.find(y => y !== x && y.group === x.group); if (o) x.name = o.name; else delete x.name; // toma el nombre de su nueva letra
+    storeSections(); renderSections(); renderSecSheet();
   });
   document.addEventListener('input', e => {
     const g = e.target.dataset && e.target.dataset.secname; if (g == null) return;
