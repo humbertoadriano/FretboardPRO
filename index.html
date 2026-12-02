@@ -4459,6 +4459,8 @@ textarea.cm-input{padding:10px 12px;resize:none;min-height:64px;width:100%;}
 }
 
 /* ══ Laboratorio ══ */
+.lab-note{min-height:18px;margin:6px 2px 0;font-size:13px;line-height:1.4;color:var(--fg2)}
+.lab-note:empty{display:none}
 .lab-params-bar{gap:12px!important;padding:14px!important;}
 .lab-params-row{gap:10px!important;align-items:flex-end!important;}
 .lab-field{display:flex;flex-direction:column;gap:4px;flex:1 1 120px;min-width:0;}
@@ -5911,6 +5913,8 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
       title="Jam: improvisa sobre la progresión">Jam</button>
     <button id="lab-tools-toggle" onclick="labToggleToolsExtra()" aria-expanded="false">Herramientas</button>
   </div>
+
+  <p class="lab-note" id="lab-note" role="status" aria-live="polite"></p>
 
   <!-- ── HERRAMIENTAS SECUNDARIAS (colapsables) ── -->
   <div id="lab-tools-extra">
@@ -11880,16 +11884,16 @@ const QUICK_TAGS=[
 let _genActiveTags=new Set();
 
 const MODE_SCALE_DEGREES={
-  major:          {triads:['I','IIm','IIIm','IV','V','VIm','VII'],         seventh:['Imaj7','IIm7','IIIm7','IVmaj7','V7','VIm7','VIIm7b5']},
+  major:          {triads:['I','IIm','IIIm','IV','V','VIm','VIIdim'],         seventh:['Imaj7','IIm7','IIIm7','IVmaj7','V7','VIm7','VIIm7b5']},
   minor:          {triads:['Im','IIdim','bIII','IVm','Vm','bVI','bVII'],   seventh:['Im7','IIm7b5','bIIImaj7','IVm7','Vm7','bVImaj7','bVII7']},
-  dorian:         {triads:['Im','IIm','bIII','IV','Vm','VIm','bVII'],      seventh:['Im7','IIm7','bIIImaj7','IV7','Vm7','IIm7b5','bVIImaj7']},
-  mixolydian:     {triads:['I','IIm','IIIm','IV','Vm','VIm','bVII'],       seventh:['I7','IIm7','IIIm7','IVmaj7','Vm7','VIm7','bVIImaj7']},
-  lydian:         {triads:['I','II','IIIm','IV','V','VIm','VIIm'],         seventh:['Imaj7','II7','IIIm7','IVmaj7','Vmaj7','VIm7','VIIm7']},
-  phrygian:       {triads:['Im','bII','bIII','IVm','Vm','bVI','bVII'],     seventh:['Im7','bIImaj7','bIII7','IVm7','Vm7','bVImaj7','bVII7']},
-  locrian:        {triads:['Im','bII','bIII','IVm','Vm','bVI','bVII'],     seventh:['Im7b5','bIImaj7','bIII7','IVm7','Vm7','bVImaj7','bVII7']},
-  harmonic_minor: {triads:['Im','IIdim','bIII','IVm','V','bVI','VII'],     seventh:['Im7','IIm7b5','bIIImaj7','IVm7','V7','bVImaj7','VIIdim7']},
-  melodic_minor:  {triads:['Im','IIm','bIII','IV','V','VIm','VII'],        seventh:['Im7','IIm7','bIIImaj7','IV7','V7','IIm7b5','IIm7b5']},
-  lydian_dominant:{triads:['I','II','IIIm','IV','Vm','VIm','bVII'],        seventh:['I7','II7','IIIm7','IVmaj7','Vm7','VIm7b5','bVIImaj7']},
+  dorian:         {triads:['Im','IIm','bIII','IV','Vm','VIdim','bVII'],    seventh:['Im7','IIm7','bIIImaj7','IV7','Vm7','VIm7b5','bVIImaj7']},
+  mixolydian:     {triads:['I','IIm','IIIdim','IV','Vm','VIm','bVII'],     seventh:['I7','IIm7','IIIm7b5','IVmaj7','Vm7','VIm7','bVIImaj7']},
+  lydian:         {triads:['I','II','IIIm','#IVdim','V','VIm','VIIm'],      seventh:['Imaj7','II7','IIIm7','#IVm7b5','Vmaj7','VIm7','VIIm7']},
+  phrygian:       {triads:['Im','bII','bIII','IVm','Vdim','bVI','bVIIm'],  seventh:['Im7','bIImaj7','bIII7','IVm7','Vm7b5','bVImaj7','bVIIm7']},
+  locrian:        {triads:['Idim','bII','bIIIm','IVm','bV','bVI','bVIIm'], seventh:['Im7b5','bIImaj7','bIIIm7','IVm7','bVmaj7','bVI7','bVIIm7']},
+  harmonic_minor: {triads:['Im','IIdim','bIIIaug','IVm','V','bVI','VIIdim'],     seventh:['ImMaj7','IIm7b5','bIIIaug','IVm7','V7','bVImaj7','VIIdim7']},
+  melodic_minor:  {triads:['Im','IIm','bIIIaug','IV','V','VIdim','VIIdim'], seventh:['ImMaj7','IIm7','bIIIaug','IV7','V7','VIm7b5','VIIm7b5']},
+  lydian_dominant:{triads:['I','II','IIIdim','#IVdim','Vm','VIm','bVIIaug'], seventh:['I7','II7','IIIm7b5','#IVm7b5','Vm7','VIm7','bVIIaug']},
 };
 
 function parseDegree(deg){
@@ -11921,6 +11925,7 @@ function parseDegree(deg){
     'bVIIm7':{s:10,id:'min7'},'VIIm7b5':{s:11,id:'m7b5'},'VIIm7':{s:11,id:'min7'},
     'bVIIm':{s:10,id:'min'},'VIIdim7':{s:11,id:'dim7'},
     'V/VII':{s:7,id:'7'},
+    'IIIm':{s:4,id:'min'},'IIdim':{s:2,id:'dim'},'#IVdim':{s:6,id:'dim'},'bVIIaug':{s:10,id:'aug'},'#IVm7b5':{s:6,id:'m7b5'},'IIIm7b5':{s:4,id:'m7b5'},'Idim':{s:0,id:'dim'},'bIIIm':{s:3,id:'min'},'bIIIm7':{s:3,id:'min7'},'bV':{s:6,id:'maj'},'bVmaj7':{s:6,id:'maj7'},'VIIm':{s:11,id:'min'},'Vmaj7':{s:7,id:'maj7'},
     'bVImaj9':{s:8,id:'maj9'},'bVIImaj9':{s:10,id:'maj9'},
     'Imaj7s5':{s:0,id:'maj7s5'},'Imaj7b5':{s:0,id:'maj7b5'},
   };
@@ -16983,9 +16988,16 @@ function genSurpriseMe(){
 var _genUndoStack = [];
 var _GEN_UNDO_MAX = 20;
 
+// Deshacer del Laboratorio: guarda la cuadrícula completa (acordes, compases y divisiones de cada compás)
 function _genPushUndo(){
-  // Deep clone current chords state
-  _genUndoStack.push(JSON.parse(JSON.stringify(GEN.chords)));
+  var snap = {
+    chords: (typeof _canvasChords !== 'undefined' ? _canvasChords : []).map(function(c){
+      if(!c) return null; var o = Object.assign({}, c); delete o.chord; delete o.fn; return JSON.parse(JSON.stringify(o)); }),
+    widths: (typeof _barWidths !== 'undefined' ? _barWidths.slice() : []),
+    bars: typeof _canvasBars !== 'undefined' ? _canvasBars : 8,
+    cpc: typeof _canvasCpc !== 'undefined' ? _canvasCpc : 1
+  };
+  _genUndoStack.push(snap);
   if(_genUndoStack.length > _GEN_UNDO_MAX) _genUndoStack.shift();
   _genUpdateUndoBtn();
 }
@@ -16993,15 +17005,19 @@ function _genPushUndo(){
 function genUndo(){
   if(!_genUndoStack.length) return;
   var prev = _genUndoStack.pop();
-  var key = document.getElementById('gen-key').value || 'C';
-  GEN.chords = prev.map(function(c){
-    var chord = ALL_CHORDS.find(function(x){return x.id===c.chordId;}) || ALL_CHORDS[0];
-    var fn = getHarmonicFunction(chord.f, c.root, key);
-    return Object.assign({}, c, {chord: chord, fn: fn});
+  if(!prev || !prev.chords){ _genUpdateUndoBtn(); return; }
+  var key = (document.getElementById('canvas-key') || {}).value || 'C';
+  _canvasBars = prev.bars; _canvasCpc = prev.cpc; _barWidths = prev.widths.slice();
+  _canvasChords = prev.chords.map(function(c){
+    if(!c) return null; if(c._empty) return c;
+    var chord = ALL_CHORDS.find(function(x){ return x.id === c.chordId; }) || ALL_CHORDS[0];
+    return Object.assign({}, c, {chord: chord, fn: getHarmonicFunction(chord.f, c.root, key)});
   });
+  _canvasVoicings = new Array(_canvasChords.length).fill(null);
+  var barsEl = document.getElementById('canvas-bars'); if(barsEl && [].some.call(barsEl.options, function(o){ return +o.value === _canvasBars; })) barsEl.value = String(_canvasBars);
   _genUpdateUndoBtn();
-  renderGenTimeline();
-  renderGenAnalysis();
+  _renderCanvasGrid(); _updateTransportFromCanvas(); updateLiveAnalysis();
+  if(typeof _labNote === 'function') _labNote('Deshecho');
 }
 
 function _genUpdateUndoBtn(){
@@ -27636,6 +27652,41 @@ function cGenSection(sec, traits, prevLast, genre, retK, retM) {
   }
   return _r;
 }
+// Plantillas de estilo escritas en mayor (R&B, country, rock, cumbia, blues…) pedidas en un modo menor: se pasan a
+// su versión menor por función (I→i, IV→iv, iii→♭III, vi→♭VI, vii→♭VII, ii→ii°; V y las dominantes se conservan,
+// las dominantes secundarias se mueven con su grado). Solo si la plantilla trae la tónica mayor.
+function _cMinorize(chords, sec){
+  const mode = sec && sec.mode;
+  if(!chords || !chords.length || !/^(minor|harmonic_minor|melodic_minor|dorian|phrygian)$/.test(mode||'')) return chords;
+  const kp = cNotePC(sec.key);
+  const F = q => C_Q_FORMULA[q] || [0,4,7];
+  const tonicMajor = chords.some(c => c && ((c.root - kp + 12) % 12) === 0 && F(c.quality).includes(4));
+  if(!tonicMajor) return chords;
+  const dor = mode === 'dorian', phr = mode === 'phrygian';
+  const findQ = iv => { const t = iv.slice().sort((a,b)=>a-b).join(','); for(const k in C_Q_FORMULA){ if(C_Q_FORMULA[k].slice().sort((a,b)=>a-b).join(',') === t) return k; } return null; };
+  const toMinor = q => { const f = F(q); if(!f.includes(4)) return q; const dom = f.includes(10);
+    const iv = f.map(x => x === 4 ? 3 : (x === 11 ? 10 : x)); return findQ(iv) || (dom || f.includes(11) ? 'm7' : 'min'); };
+  const toMajor = (q, dom) => { const f = F(q); if(!f.includes(3) || f.includes(6)) return f.includes(6) ? (f.length > 3 ? (dom ? '7' : 'maj7') : 'maj') : q;
+    const iv = f.map(x => x === 3 ? 4 : (x === 10 && !dom ? 11 : x)); return findQ(iv) || (f.length > 3 ? (dom ? '7' : 'maj7') : 'maj'); };
+  const toHalfDim = q => { const f = F(q); return f.length > 3 ? 'm7b5' : 'dim'; };
+  const MOVE = {4:3, 9:dor ? 9 : 8, 11:10};
+  const ROM = {0:'i',1:'♭II',2:'ii°',3:'♭III',5:'iv',7:'V',8:'♭VI',10:'♭VII'};
+  return chords.map(c => {
+    if(!c || typeof c.root !== 'number') return c;
+    const d = ((c.root - kp) % 12 + 12) % 12, isDom = F(c.quality).includes(4) && F(c.quality).includes(10);
+    let nd = d, q = c.quality;
+    if(d === 0) q = toMinor(q);
+    else if(d === 5) q = dor ? q : (isDom ? toMinor(q) : toMinor(q));
+    else if(d === 2) q = (dor || isDom) ? q : (phr ? q : toHalfDim(q));
+    else if(MOVE[d] !== undefined){ nd = MOVE[d]; q = isDom ? q : (dor && d === 9 ? toHalfDim(q) : toMajor(q, d === 11)); }
+    if(nd === d && q === c.quality) return c;
+    const root = (kp + nd) % 12, flat = cUseFlats(sec.key, mode);
+    const out = Object.assign({}, c, {root, quality:q, display:cChordStr(root, q, flat)});
+    if(typeof c.bass === 'number'){ const bd = ((c.bass - kp) % 12 + 12) % 12; out.bass = (kp + (MOVE[bd] !== undefined && !(dor && bd === 9) ? MOVE[bd] : bd)) % 12; }
+    if(ROM[nd] && !isDom) out.roman = ROM[nd];
+    return out;
+  });
+}
 function _cGenSectionImpl(sec, traits, prevLast, genre, retK, retM) {
   const defaultBeats = (sec.ts !== undefined && sec.ts !== null) ? sec.ts : _getCompTs();
   const hasPlan = !!(sec.rhythmPlanSlots && sec.rhythmPlanSlots > 0);
@@ -27651,7 +27702,7 @@ function _cGenSectionImpl(sec, traits, prevLast, genre, retK, retM) {
   // R-3: stampar phraseArcWeight también en estos paths
   if (sec.phraseShape === '12bar_blues_strict') {
     const _blues = cGen12BarBlues(sec, traits);
-    return { chords: cApplyPhraseArc(_blues.chords, sec.bars, genre, sec) };
+    return { chords: cApplyPhraseArc(_cMinorize(_blues.chords, sec), sec.bars, genre, sec) };
   }
   if (sec.phraseShape === 'modal_vamp') {
     const _vamp = cGenModalVamp(sec, traits);
@@ -27659,7 +27710,7 @@ function _cGenSectionImpl(sec, traits, prevLast, genre, retK, retM) {
   }
   if (sec.phraseShape === '8bar_blues_strict') {
     const _b8 = cGen8BarBlues(sec, traits);
-    return { chords: cApplyPhraseArc(_b8.chords, sec.bars, genre, sec) };
+    return { chords: cApplyPhraseArc(_cMinorize(_b8.chords, sec), sec.bars, genre, sec) };
   }
   if (sec.phraseShape === 'rc_A' || sec.phraseShape === 'rc_B') {
     const _rc = cGenRhythmChanges(sec, traits);
@@ -27668,6 +27719,7 @@ function _cGenSectionImpl(sec, traits, prevLast, genre, retK, retM) {
 
   // Fase 1: especialista (solo cuando no hay splits en el plan)
   const specialist = planHasSplits ? null : _cDispatchSpecialist(sec, traits, genre, hasPlan);
+  if (specialist && specialist.chords) specialist.chords = _cMinorize(specialist.chords, sec);
 
   if (specialist && !hasPlan) {
     // DT-1 v179: Sin plan manual, el especialista ya garantiza beats correctos.
@@ -42378,16 +42430,11 @@ function _chordsToCanvas(chords, key, mode, genre, ts, bpm, voicingOffset){
   _syncKey(key || APP_STATE.key, mode || APP_STATE.mode);
   if(genre) _syncGenre(genre);
 
-  // ── Construir array de celdas (1 slot por acorde) ─────────
-  _canvasCpc = 1;
+  // ── Construir las casillas según la duración de cada acorde (dos por compás si el acorde dura medio compás) ──
   var cpcEl = document.getElementById('canvas-cpc');
   if(cpcEl) cpcEl.value = '1';
-
-  _resetBarWidths();
-  _canvasChords = new Array(_totalSlots()).fill(null);
-  chords.forEach(function(ch, i){
-    if(i < _canvasChords.length) _canvasChords[i] = ch;
-  });
+  var _lyt = _labLayout(chords, tsNum, _canvasBars, 1);
+  _labApplyLayout(_lyt);
 
   // ── v186: Transfer voicings from Composer (COMP_STATE.voicings) ──────────
   // Called from compSendAllToCanvas / compSendSectionToCanvas.
@@ -42396,9 +42443,9 @@ function _chordsToCanvas(chords, key, mode, genre, ts, bpm, voicingOffset){
   _canvasVoicings = new Array(_totalSlots()).fill(null);
   if(typeof COMP_STATE !== 'undefined' && COMP_STATE.voicings && COMP_STATE.voicings.length){
     var vOff = voicingOffset || 0;
-    chords.forEach(function(ch, i){
-      if(i >= _canvasChords.length) return;
-      var compV = COMP_STATE.voicings[vOff + i];
+    _lyt.src.forEach(function(si, i){
+      if(si < 0) return;
+      var compV = COMP_STATE.voicings[vOff + si];
       if(!compV || !compV.voicing) return;
       // Mark _manual:true so _renderCanvasGrid preserves rather than recomputes.
       // User can ↺ Reset from the drawer to revert to Lab defaults.
@@ -42736,6 +42783,7 @@ function _renderCanvasGrid(){
   var wrap = document.getElementById('canvas-grid-wrap');
   if(!wrap) return;
 
+  _labRespell(); // nombres según la tonalidad (E♭ en C menor, no D♯)
   // v186: compute voicings for all filled slots (preserve _manual)
   if(typeof window.cGetCandidates === 'function'){
     var genre = (document.getElementById('canvas-genre')||{}).value||'pop_modern';
@@ -43279,304 +43327,309 @@ function canvasSendToTimeline(){
 // ─────────────────────────────────────────────
 
 // 🎲 LLENAR — genera una progresión completa usando el motor armónico
-function labFill(){
-  // ── v89: usa el motor rico del Composer (cGenerateProgression) ──
-  // El motor viejo (generateProgression) queda como fallback de emergencia.
+// ══════════════════════════════════════════════════════════════
+//  LAB · motor (ronda 1): compases y ritmo reales, cierre en la tónica, sugerencias con el modelo de progresiones,
+//  variaciones que no desarman la progresión y nombres escritos según la tonalidad.
+// ══════════════════════════════════════════════════════════════
 
+// Aviso breve bajo la barra de acciones (qué hizo Generar / Sugerir / Variar)
+function _labNote(msg){
+  var el = document.getElementById('lab-note'); if(!el) return;
+  el.textContent = msg || '';
+  clearTimeout(_labNote._h);
+  if(msg) _labNote._h = setTimeout(function(){ el.textContent = ''; }, 6000);
+}
+
+function _labPc(r){ return typeof r === 'number' ? ((r % 12) + 12) % 12 : nIdx(String(r).replace('♯','#').replace('♭','b')); }
+// pasos de la escala del modo (los 14 del menú; Yaman = lidio, Marwa ≈ lidio con ♭2)
+function _labScale(mode){
+  var H = window.__CMH;
+  return (H && H.scales[mode]) || (typeof C_SCALES !== 'undefined' && C_SCALES[mode]) || [0,2,4,5,7,9,11];
+}
+function _labMinorish(mode){ return /^(minor|dorian|phrygian|harmonic_minor|melodic_minor|locrian|bhairavi)$/.test(mode); }
+
+// ── Nombres según la tonalidad: E♭ en C menor (no D♯), F♯ en D mayor ──
+// La tonalidad se escribe con bemoles si su relativo mayor es F, B♭, E♭, A♭ o D♭.
+function _labKeyName(key, mode){
+  var kpc = _labPc(key);
+  var sh = {major:0,lydian:7,yaman:7,marwa:7,mixolydian:5,lydian_dominant:5,dorian:10,minor:3,harmonic_minor:3,melodic_minor:3,
+            phrygian:8,phrygian_dominant:8,bhairav:8,bhairavi:8,locrian:1}[mode] || 0;
+  var rel = (kpc + sh) % 12;
+  return ([5,10,3,8,1].indexOf(rel) >= 0 ? NOTE_FLAT : NOTE_SHARP)[kpc];
+}
+// la letra sale del grado (♭VI = A♭ en C, nunca G♯); un disminuido de paso va con sostenido (♯iv°)
+function _labSpellPc(pc, keyName, f, isBass){
+  var LET = 'CDEFGAB', LPC = [0,2,4,5,7,9,11];
+  var m = String(keyName || 'C').match(/^([A-G])([#b]?)/); if(!m) return null;
+  var kIdx = LET.indexOf(m[1]), kp = _labPc(keyName), semi = ((pc - kp) % 12 + 12) % 12;
+  f = f || [0,4,7];
+  var dim = !isBass && f.indexOf(3) >= 0 && f.indexOf(6) >= 0 && f.indexOf(7) < 0;
+  var DEG = [1, dim?1:2, 2, dim?2:3, 3, 4, dim?4:5, 5, dim?5:6, 6, dim?6:7, 7];
+  var L = LET[(kIdx + DEG[semi] - 1) % 7], acc = ((pc - LPC[LET.indexOf(L)]) % 12 + 12) % 12; if(acc > 6) acc -= 12;
+  if(Math.abs(acc) > 1) return null;
+  return L + (acc === 1 ? '#' : acc === -1 ? 'b' : '');
+}
+function _labRespell(){
+  var key  = (document.getElementById('canvas-key')  || {}).value || 'C';
+  var mode = (document.getElementById('canvas-mode') || {}).value || 'major';
+  var kn = _labKeyName(key, mode);
+  _canvasChords.forEach(function(c){
+    if(!c || c._empty || typeof c.display !== 'string') return;
+    var m = c.display.match(/^([A-G][#b♯♭]?)(.*?)(?:\/([A-G][#b♯♭]?))?$/); if(!m) return;
+    var pc = _labPc(m[1]), f = c.chord && c.chord.f;
+    var r = _labSpellPc(pc, kn, f, false); if(!r || _labPc(r) !== pc) return;
+    var bass = m[3] || null;
+    if(bass){ var bp = _labPc(bass), b2 = _labSpellPc(bp, kn, f, true); if(b2 && _labPc(b2) === bp) bass = b2; }
+    c.display = r + m[2] + (bass ? '/' + bass : '');
+  });
+}
+
+// ── Acordes con duración → casillas ──
+// chords: [{…, beats}] en orden. Devuelve {widths, slots, src}: cada compás se divide en 1, 2, 4… casillas (lo mínimo
+// para que cada acorde empiece en una casilla); un acorde que cruza la barra de compás se repite en el compás siguiente.
+function _labLayout(chords, ts, bars, minW){
+  var opts = ts === 4 ? [1,2,4] : ts === 3 ? [1,3] : ts === 6 ? [1,2,3,6] : [1, ts];
+  var ev = [], t = 0;
+  chords.forEach(function(c, i){ var b = (c && c.beats > 0) ? c.beats : ts; ev.push({s:t, e:t + b, c:c, i:i}); t += b; });
+  var widths = [], slots = [], src = [];
+  for(var bar = 0; bar < bars; bar++){
+    var b0 = bar * ts, b1 = b0 + ts;
+    var inBar = ev.filter(function(x){ return x.e > b0 + 1e-9 && x.s < b1 - 1e-9; });
+    var w = opts[opts.length - 1];
+    for(var k = 0; k < opts.length; k++){
+      if(opts[k] < (minW || 1)) continue;
+      var step = ts / opts[k];
+      if(inBar.every(function(x){ var o = Math.max(x.s, b0) - b0; return Math.abs(o / step - Math.round(o / step)) < 1e-6; })){ w = opts[k]; break; }
+    }
+    widths.push(w);
+    for(var j = 0; j < w; j++){
+      var at = b0 + j * ts / w, x = ev.find(function(e){ return e.s <= at + 1e-9 && e.e > at + 1e-9; });
+      slots.push(x ? Object.assign({}, x.c, {beats: ts / w}) : null); src.push(x ? x.i : -1);
+    }
+  }
+  return {widths: widths, slots: slots, src: src};
+}
+function _labApplyLayout(L){
+  _barWidths = L.widths.slice();
+  _canvasCpc = Math.min.apply(null, L.widths);
+  _canvasChords = L.slots;
+  _canvasVoicings = new Array(_canvasChords.length).fill(null);
+}
+
+// ── Funciones para el cierre ──
+function _labIsTonic(c, kpc){ return c && _labPc(c.root) === kpc; }
+// acorde que lleva a la tónica: V, vii°, IV/iv (plagal), ♭II/subV, ♭VII (modal)
+function _labIsCadential(c, kpc, mode){
+  if(!c) return false; var d = (_labPc(c.root) - kpc + 12) % 12;
+  if(d === 7 || d === 11 || d === 1 || d === 5) return true;
+  if(d === 10 && /^(mixolydian|dorian|minor|bhairavi|phrygian)$/.test(mode)) return true;
+  if(d === 2 && /^(lydian|yaman|marwa)$/.test(mode)) return true;
+  return false;
+}
+function _labMkChord(pc, chordId, key, beats){
+  var def = ALL_CHORDS.find(function(c){ return c.id === chordId; }) || ALL_CHORDS.find(function(c){ return c.id === 'maj'; });
+  var root = NOTE_SHARP[pc];
+  return {root: root, chordId: def.id, chord: def, display: root + (def.sym || ''), fn: getHarmonicFunction(def.f, root, key), beats: beats};
+}
+// tónica con el color de la progresión (si ya aparece, la misma cualidad; si no, la del modo)
+function _labTonicChord(chords, key, mode, beats){
+  var kpc = _labPc(key), cnt = {}, minorT = _labScale(mode)[2] === 3;
+  // la tónica conserva el color del estilo, pero con la tercera del modo (Cm7 en C menor, no Cmaj7)
+  chords.forEach(function(c){ if(c && _labPc(c.root) === kpc && c.chord && c.chord.f && c.chord.f.indexOf(minorT ? 3 : 4) >= 0) cnt[c.chordId] = (cnt[c.chordId] || 0) + 1; });
+  var best = null, bc = 0; for(var k in cnt) if(cnt[k] > bc){ bc = cnt[k]; best = k; }
+  if(!best){
+    var sevens = chords.filter(function(c){ return c && c.chord && c.chord.f && c.chord.f.length >= 4; }).length > chords.length / 2;
+    var sc = _labScale(mode), third = sc[2] === 3, sev = sc[6];
+    best = third ? (sevens ? (sev === 10 ? 'min7' : 'mMaj7') : 'min') : (sevens ? (sev === 10 ? '7' : 'maj7') : 'maj');
+  }
+  return _labMkChord(kpc, best, key, beats);
+}
+// el acorde que prepara la tónica en cada modo (V7; en los modos, su cadencia propia)
+function _labCadenceChord(key, mode, beats, sevens){
+  var kpc = _labPc(key);
+  var M = {mixolydian:[10,'maj'], dorian:[5, sevens ? '7' : 'maj'], lydian:[2, sevens ? '7' : 'maj'], yaman:[2,'maj'], marwa:[1,'maj'],
+           phrygian:[1, sevens ? 'maj7' : 'maj'], phrygian_dominant:[1,'maj'], bhairav:[1,'maj'], bhairavi:[1,'maj'], locrian:[1,'maj']}[mode];
+  if(M) return _labMkChord((kpc + M[0]) % 12, M[1], key, beats);
+  return _labMkChord((kpc + 7) % 12, '7', key, beats);   // mayor y menores: V7 (en menor, la dominante de la armónica)
+}
+
+// ── GENERAR ──
+function labFill(){
   var key   = document.getElementById('canvas-key').value  || 'C';
   var mode  = document.getElementById('canvas-mode').value || 'major';
   var genre = (APP_STATE.genre && APP_STATE.genre !== 'none') ? APP_STATE.genre : 'pop_modern';
   var bars  = parseInt(document.getElementById('canvas-bars').value) || 8;
   var cpc   = parseInt(document.getElementById('canvas-cpc').value)  || 1;
   var ts    = parseInt(document.getElementById('gen-ts').value)      || 4;
+  if(!window._COMP || typeof window._COMP.generateProgression !== 'function'){ _labNote('El motor armónico no está disponible'); return; }
 
-  // Verificar que el motor rico está disponible
-  if(!window._COMP || typeof window._COMP.generateProgression !== 'function'){
-    // Fallback al motor viejo
-    _genPushUndo();
-    generateProgression();
-    if(GEN.chords && GEN.chords.length){
-      _canvasBars = bars; _canvasCpc = cpc;
-      _resetBarWidths();
-      _canvasChords = new Array(_totalSlots()).fill(null);
-      GEN.chords.slice(0, _totalSlots()).forEach(function(ch,i){ _canvasChords[i]=ch; });
-      _renderCanvasGrid(); _updateTransportFromCanvas(); updateLiveAnalysis();
-    }
-    return;
-  }
-
-  // ── Determinar la forma más adecuada para el género y número de barras ──
   var genreInfo = window.C_GENRES && window.C_GENRES[genre];
-  var preferredForm = (genreInfo && genreInfo.preferred_form) || 'verse_chorus_bridge';
+  var form = ({blues_12bar:'12bar_blues', flamenco:'compas_cyclic', samba:'choro_form', gospel:'gospel_mod', metal_prog:'through_composed'})[genre]
+          || (genreInfo && genreInfo.preferred_form) || 'verse_chorus_bridge';
+  var compTsEl = document.getElementById('comp-ts'); if(compTsEl) compTsEl.value = String(ts);
 
-  // Formas especiales por género
-  var formMap = {
-    blues_12bar:  '12bar_blues',
-    flamenco:     'compas_cyclic',
-    samba:        'choro_form',
-    gospel:       'gospel_mod',
-    metal_prog:   'through_composed',
-  };
-  var form = formMap[genre] || preferredForm;
-
-  // Sincronizar el ts del Composer con el del Lab antes de generar
-  var compTsEl = document.getElementById('comp-ts');
-  if(compTsEl) compTsEl.value = String(ts);
-
+  var prog;
+  try { prog = window._COMP.generateProgression({genre:genre, key:key, mode:mode, form:form, bars:bars, traitOverrides:{}}); }
+  catch(e){ console.warn('[labFill]', e); _labNote('No pude generar con este estilo; prueba otro'); return; }
+  if(!prog || !prog.flatChords || !prog.flatChords.length) return;
   _genPushUndo();
 
-  // ── Llamar al motor rico ──
-  var prog;
-  try {
-    prog = window._COMP.generateProgression({
-      genre:   genre,
-      key:     key,
-      mode:    mode,
-      form:    form,
-      bars:    bars,
-      traitOverrides: {},
-    });
-  } catch(e) {
-    console.warn('[labFill] Motor rico falló, usando fallback:', e);
-    generateProgression();
-    if(GEN.chords && GEN.chords.length){
-      _canvasBars = bars; _canvasCpc = cpc;
-      _resetBarWidths();
-      _canvasChords = new Array(_totalSlots()).fill(null);
-      GEN.chords.slice(0, _totalSlots()).forEach(function(ch,i){ _canvasChords[i]=ch; });
-      _renderCanvasGrid(); _updateTransportFromCanvas(); updateLiveAnalysis();
+  // el motor arma una canción completa (estrofa, coro…): se toma un tramo del largo pedido que empiece donde empieza
+  // una sección y, si se puede, que ya termine en la tónica. Con 2 o 4 acordes por compás el ritmo armónico se acelera.
+  var all = _compFlatChordsToCanvas(prog.flatChords, key, mode, genre, ts).map(function(c){ return Object.assign({}, c, {beats: (c.beats || ts) / cpc}); });
+  // a lo sumo «cpc» acordes por compás (con 1, hasta 2): un acorde más corto que la casilla cede su lugar al que suena
+  // al empezar la casilla
+  var u = ts / Math.max(cpc, 2), tq = 0, cells = [];
+  var tot0 = all.reduce(function(a, c){ return a + c.beats; }, 0);
+  for(var cs = 0; cs + 1e-9 < tot0; cs += u){ while(tq + 1 < all.length && all.slice(0, tq + 1).reduce(function(a, c){ return a + c.beats; }, 0) <= cs + 1e-9) tq++; cells.push(all[tq]); }
+  all = []; cells.forEach(function(c){ var l = all[all.length - 1]; if(l && l._srcRef === c) l.beats += u; else all.push(Object.assign({}, c, {beats: u, _srcRef: c})); });
+  all.forEach(function(c){ delete c._srcRef; });
+  var total = all.reduce(function(a, c){ return a + c.beats; }, 0), L = bars * ts, kpc = _labPc(key);
+  while(total < L && all.length){ all = all.concat(all.map(function(c){ return Object.assign({}, c); })); total *= 2; }
+  var starts = [0], acc = 0, onset = [];
+  all.forEach(function(c){ onset.push(acc); acc += c.beats; });
+  if(prog.formPlan && prog.formPlan.sections){ var o = 0; prog.formPlan.sections.forEach(function(s){ (s.chords || []).forEach(function(c){ o += (c.beats || ts) / cpc; }); if(o < total) starts.push(o); }); }
+  var at = function(t){ var i = 0; while(i + 1 < all.length && onset[i + 1] <= t + 1e-9) i++; return i; };
+  var bestS = 0, bestV = -1e9;
+  starts.forEach(function(s, si){
+    if(s + L > total + 1e-9) return;
+    var lastBar = at(s + L - ts), first = at(s), v = -0.15 * si, out = 0, sc = _labScale(mode);
+    if(_labIsTonic(all[lastBar], kpc)) v += 2;
+    if(_labIsTonic(all[first], kpc)) v += 2;
+    // un tramo que modula (raíces fuera de la escala) no sirve como progresión en esta tonalidad
+    for(var q = first; q < all.length && onset[q] < s + L - 1e-9; q++) if(sc.indexOf((_labPc(all[q].root) - kpc + 12) % 12) < 0) out += Math.min(all[q].beats, s + L - onset[q]);
+    v -= 6 * out / L;
+    if(v > bestV){ bestV = v; bestS = s; }
+  });
+  // recorte exacto [bestS, bestS + L)
+  var win = [];
+  all.forEach(function(c, i){ var s = Math.max(onset[i], bestS), e = Math.min(onset[i] + c.beats, bestS + L); if(e - s > 1e-9) win.push(Object.assign({}, c, {beats: e - s})); });
+
+  // cierre: el último compás en la tónica y, antes, un acorde que la prepare
+  var note = '';
+  var lastBarStart = L - ts, t2 = 0, li = -1;
+  win.forEach(function(c, i){ if(t2 <= lastBarStart + 1e-9 && t2 + c.beats > lastBarStart + 1e-9) li = i; t2 += c.beats; });
+  var endsTonic = li >= 0 && win.slice(li).every(function(c){ return _labIsTonic(c, kpc); });
+  if(!endsTonic && li >= 0){
+    var sevens = win.filter(function(c){ return c.chord && c.chord.f && c.chord.f.length >= 4; }).length > win.length / 2;
+    var before = 0; for(var i = 0; i < li; i++) before += win[i].beats;
+    var cut = Object.assign({}, win[li], {beats: lastBarStart - before});
+    var head = win.slice(0, li); if(cut.beats > 1e-9) head.push(cut);
+    var prev = head[head.length - 1];
+    if(!_labIsCadential(prev, kpc, mode) && !_labIsTonic(prev, kpc)){
+      var span = Math.min(prev.beats, ts) ;
+      prev.beats -= span; if(prev.beats <= 1e-9) head.pop();
+      head.push(_labCadenceChord(key, mode, span, sevens));
     }
-    return;
+    head.push(_labTonicChord(win, key, mode, ts));
+    win = head; note = 'Cierre en la tónica';
   }
 
-  if(!prog || !prog.flatChords || !prog.flatChords.length) return;
-
-  // ── Convertir flatChords al formato del canvas ──
-  var canvasChords = _compFlatChordsToCanvas(prog.flatChords, key, mode, genre);
-
-  // ── Respetar el número de barras elegido por el usuario como límite duro ──
-  // No expandir el canvas más allá de lo que pidió el usuario.
-  // Si el motor generó más acordes, truncamos.
-  var maxSlots = bars * Math.max(cpc, 1);
-  canvasChords = canvasChords.slice(0, maxSlots);
-
-  _canvasBars = bars;
-  _canvasCpc  = cpc;
-  _resetBarWidths();
-  _canvasChords = new Array(_totalSlots()).fill(null);
-  canvasChords.slice(0, _totalSlots()).forEach(function(ch, i){
-    _canvasChords[i] = ch;
-  });
-
-  // Sync canvas selectors
-  var barsEl = document.getElementById('canvas-bars');
-  if(barsEl) barsEl.value = String(bars);
-
-  _renderCanvasGrid();
-  _updateTransportFromCanvas();
-  updateLiveAnalysis();
+  var Lyt = _labLayout(win, ts, bars, cpc);
+  _canvasBars = bars; _labApplyLayout(Lyt);
+  var barsEl = document.getElementById('canvas-bars'); if(barsEl) barsEl.value = String(bars);
+  _renderCanvasGrid(); _updateTransportFromCanvas(); updateLiveAnalysis();
+  var name = (genreInfo && (genreInfo.name || genreInfo.label)) || '';
+  _labNote((name ? name + ' · ' : '') + bars + ' compases' + (note ? ' · ' + note : ''));
 }
 
-// ✨ SUGERIR — propone el siguiente acorde lógico o rellena la celda seleccionada
+// ── SUGERIR ──
+// Candidatos y transiciones de Melodía con acordes (diatónicos del modo, V7 en menor, dominantes secundarias y
+// préstamos) y el modelo de progresiones de Tocar: en la primera casilla la tónica; en la última, la tónica
+// preparada; entre medio, elige con algo de azar entre los cambios más habituales.
+function _labCand(c, C, kpc){
+  if(!c) return null; var pc = _labPc(c.root);
+  return C.find(function(x){ return x.rpc === pc && x.chordId === c.chordId; }) || window.__CMH.mk(pc, c.chordId, 'otro', '', 0);
+}
+function _suggestNextChord(key, mode, prevCh, slotIdx, nextCh){
+  var H = window.__CMH; if(!H) return null;
+  var kpc = _labPc(key), C = H.candidates(key, mode, false), total = _totalSlots();
+  var genre = (APP_STATE.genre && APP_STATE.genre !== 'none') ? APP_STATE.genre : null, ext = 0.35;
+  if(genre && typeof cBuildTraits === 'function'){ try{ var tr = cBuildTraits(genre, {}); if(tr.extension_density !== undefined) ext = tr.extension_density; }catch(e){} }
+  var p = _labCand(prevCh, C, kpc), n = _labCand(nextCh, C, kpc), isEnd = slotIdx === total - 1, isFirst = slotIdx === 0;
+  var scored = C.filter(function(c){ return (c.src === 'diat' || c.src === 'sec' || c.src === 'bor') && !(c.src === 'bor' && c.rpc === kpc); }).map(function(c){
+    var s = -c.pen + H.trans(p, c, kpc, isEnd);
+    if(n) s += H.trans(c, n, kpc, false);
+    if(p && p.rpc === c.rpc) s -= 1.2;    // Am → Am7: casi el mismo acorde
+    if(n && n.rpc === c.rpc) s -= 1.2;
+    if(isFirst) s += H.isTonic(c, kpc) ? 3 : -1.5;
+    if(slotIdx === total - 2 && !nextCh) s += H.isDominant(c, kpc) ? 1.4 : 0;
+    var four = c.pcs.length >= 4; s += four ? (ext - 0.4) * 2 : (0.4 - ext) * 2;   // cuatríadas según el estilo
+    if(c.src === 'sec' && !n && !isEnd) s += 0.3;                                    // la dominante secundaria pide resolver después
+    return {c: c, s: s};
+  }).sort(function(a, b){ return b.s - a.s; }).slice(0, 5);
+  if(!scored.length) return null;
+  var T = 0.6, w = scored.map(function(x){ return Math.exp((x.s - scored[0].s) / T); }), sum = w.reduce(function(a, b){ return a + b; }, 0), r = Math.random() * sum, k = 0;
+  while(k < w.length - 1 && r > w[k]){ r -= w[k]; k++; }
+  var ts = parseInt(document.getElementById('gen-ts').value) || 4, ch = scored[k].c;
+  var out = _labMkChord(ch.rpc, ch.chordId, key, Math.max(1, Math.round(ts / _barSlots(_slotToBar(slotIdx).barIdx))));
+  out._why = ch.note || ch.fn || '';
+  return out;
+}
 function labSuggest(){
   var key  = document.getElementById('canvas-key').value  || 'C';
   var mode = document.getElementById('canvas-mode').value || 'major';
-
-  // Encontrar primer slot vacío
-  var targetSlot = _canvasChords.indexOf(null);
-  if(targetSlot < 0){
-    // Todo lleno — sugerir sustitución para la celda "seleccionada" (última por defecto)
-    targetSlot = _canvasChords.length - 1;
-  }
-
-  // Contexto: acordes anteriores no-null
-  var prevChords = _canvasChords.slice(0, targetSlot).filter(Boolean);
-  var lastCh = prevChords.length ? prevChords[prevChords.length - 1] : null;
-
-  // Lógica de sugerencia: siguiente acorde harmónicamente lógico
-  var suggestion = _suggestNextChord(key, mode, lastCh, targetSlot);
-  if(!suggestion) return;
-
-  _canvasChords[targetSlot] = suggestion;
-  _renderCanvasGrid();
-  _updateTransportFromCanvas();
-  updateLiveAnalysis();
-
-  // Flash en la celda sugerida
+  var target = _canvasChords.findIndex(function(c){ return !c || c._empty; });
+  if(target < 0){ _labNote('No quedan casillas vacías: toca un acorde para cambiarlo o usa «Variar»'); return; }
+  var prev = null; for(var i = target - 1; i >= 0; i--) if(_canvasChords[i] && !_canvasChords[i]._empty){ prev = _canvasChords[i]; break; }
+  var next = null; for(var j = target + 1; j < _canvasChords.length; j++) if(_canvasChords[j] && !_canvasChords[j]._empty){ next = _canvasChords[j]; break; }
+  var s = _suggestNextChord(key, mode, prev, target, next); if(!s) return;
+  _genPushUndo();
+  if(_canvasChords[target] && _canvasChords[target]._empty && _canvasChords[target].beats) s.beats = _canvasChords[target].beats;
+  _canvasChords[target] = s;
+  _renderCanvasGrid(); _updateTransportFromCanvas(); updateLiveAnalysis();
+  _labNote(s.display + (s._why ? ' · ' + s._why : ''));
   setTimeout(function(){
-    var el = document.querySelector('.canvas-cell[data-slot="'+targetSlot+'"]');
+    var el = document.querySelector('.canvas-cell[data-slot="' + target + '"]');
     if(el){ el.classList.add('canvas-import-flash'); setTimeout(function(){ el.classList.remove('canvas-import-flash'); }, 600); }
   }, 40);
 }
 
-// Motor de sugerencia v2: contexto armónico real + calidad variable + variedad
-function _suggestNextChord(key, mode, lastCh, slotIdx){
-  var modeData = MODE_SCALE_DEGREES[mode] || MODE_SCALE_DEGREES.major;
-  var seventh  = modeData.seventh  || modeData.triads;
-  var triads   = modeData.triads   || seventh;
-
-  var ts           = parseInt(document.getElementById('gen-ts').value) || 4;
-  var beatsPerSlot = Math.max(1, Math.round(ts / _canvasCpc));
-  var totalSlots   = _totalSlots();
-  var pos          = slotIdx / Math.max(1, totalSlots - 1); // 0 = inicio, 1 = final
-
-  // ── Determinar calidad según posición y contexto ──
-  // Tríadas en posiciones iniciales/intermedias ligeras;
-  // séptimas en cadencias y acordes de función SD/D;
-  // extensiones solo con géneros ricos y en posiciones medias.
-  var genre  = (APP_STATE.genre && APP_STATE.genre !== 'none') ? APP_STATE.genre : null;
-  var traits = {};
-  if(genre && typeof cBuildTraits === 'function'){
-    try{ traits = cBuildTraits(genre, {}); }catch(e){}
-  }
-  var extDensity = traits.extension_density !== undefined ? traits.extension_density : 0.35;
-
-  // Calidad base según densidad de extensiones del género
-  var useExt  = extDensity > 0.65 && Math.random() < extDensity * 0.5;
-  var use7th  = useExt || extDensity > 0.3 && Math.random() < extDensity;
-  var quality = useExt ? 'extended' : use7th ? 'seventh' : 'basic';
-
-  // Cadencias finales siempre séptimas (V7 → I)
-  if(pos > 0.8) quality = 'seventh';
-  // Primer acorde siempre tríada o maj7 (no extensiones raras)
-  if(slotIdx === 0 && quality === 'extended') quality = 'seventh';
-
-  // ── Detectar función del acorde anterior ──
-  var lastRole = '';
-  if(lastCh){
-    var lastFn = lastCh.fn;
-    if(lastFn){
-      var roleStr = (typeof lastFn === 'object') ? (lastFn.role || '') : '';
-      lastRole = roleStr;
-    }
-  }
-
-  // ── Candidatos según función anterior y posición ──
-  // Índices: 0=I, 1=II, 2=III, 3=IV, 4=V, 5=VI, 6=VII
-  var degIdx = [];
-
-  if(slotIdx === 0){
-    degIdx = [0]; // I siempre al inicio
-
-  } else if(pos > 0.85){
-    // Zona de cadencia: V → I
-    degIdx = [4, 0];
-
-  } else if(pos > 0.65){
-    // Zona pre-cadencial: IV o II antes del V
-    degIdx = [3, 1, 4];
-
-  } else if(lastRole.indexOf('Rest') >= 0){
-    // Desde tónica → preferir subdominante (IV, II, VI)
-    degIdx = [3, 1, 5, 4];
-
-  } else if(lastRole.indexOf('Motion') >= 0){
-    // Desde subdominante → dominante (V, VII) o volver a tónica
-    degIdx = [4, 6, 0];
-
-  } else if(lastRole.indexOf('Tension') >= 0){
-    // Desde dominante → tónica (I, VI relativo)
-    degIdx = [0, 5];
-
-  } else if(lastRole.indexOf('Relative') >= 0){
-    // Desde VI → IV, II, V
-    degIdx = [3, 1, 4];
-
-  } else {
-    // Sin contexto claro → movimiento diatónico variado
-    degIdx = [0, 1, 3, 4, 5];
-  }
-
-  // ── Evitar repetir el acorde anterior ──
-  if(lastCh && degIdx.length > 1){
-    // Detectar qué grado es el acorde anterior por root
-    var lastRootPc = nIdx(lastCh.root);
-    var keyPc      = nIdx(key);
-    var sc         = (MODE_SCALE_DEGREES[mode] || MODE_SCALE_DEGREES.major);
-    var scDeg      = (sc.seventh || sc.triads);
-    // Encontrar el grado del lastCh
-    var lastDegIdx = -1;
-    if(typeof C_SCALES !== 'undefined' && C_SCALES[mode]){
-      C_SCALES[mode].forEach(function(semis, di){
-        if(((keyPc + semis) % 12) === (lastRootPc % 12)) lastDegIdx = di;
-      });
-    }
-    if(lastDegIdx >= 0){
-      degIdx = degIdx.filter(function(d){ return d !== lastDegIdx; });
-      if(!degIdx.length) degIdx = [0, 3, 4]; // fallback
-    }
-  }
-
-  // ── Selección probabilística ponderada (primeros candidatos tienen más peso) ──
-  // Pesos decrecientes: [4, 3, 2, 1, 1, …]
-  var weights = degIdx.map(function(_, i){ return Math.max(1, 5 - i); });
-  var totalW  = weights.reduce(function(a, b){ return a + b; }, 0);
-  var rand    = Math.random() * totalW;
-  var chosen  = degIdx[0];
-  var acc     = 0;
-  for(var i = 0; i < degIdx.length; i++){
-    acc += weights[i];
-    if(rand <= acc){ chosen = degIdx[i]; break; }
-  }
-
-  // ── Construir el acorde ──
-  var degArray = quality === 'basic' ? triads : seventh;
-  var deg = degArray[chosen];
-  if(!deg) deg = seventh[0]; // fallback a I
-
-  // Para extended: intentar subir la calidad del acorde generado
-  var ch;
-  if(quality === 'extended' && typeof cMakeDiatonic === 'function' && typeof cBuildTraits === 'function'){
-    try{
-      var tr = traits.extension_density ? traits : cBuildTraits(genre || 'jazz_standard', {});
-      var ctx = (typeof cUseFlats === 'function' && cUseFlats(key, mode)) ? 'flat' : 'sharp';
-      var cRaw = cMakeDiatonic(chosen, key, mode, tr, ctx, false);
-      // cMakeDiatonic devuelve root como pitch class (int) — convertir
-      var rootStr = typeof cRaw.root === 'number'
-        ? (typeof NOTE_SHARP !== 'undefined' ? NOTE_SHARP[((cRaw.root%12)+12)%12] : CHR[((cRaw.root%12)+12)%12])
-        : cRaw.root;
-      var chDef = ALL_CHORDS.find(function(c){ return c.id === (cRaw.quality || cRaw.chordId || 'maj'); })
-               || ALL_CHORDS.find(function(c){ return c.id === 'maj'; });
-      ch = { root: rootStr, chordId: chDef.id, chord: chDef,
-             display: rootStr + chDef.sym, degree: deg };
-    }catch(e){ ch = degreeToChord(key, deg, 'seventh'); }
-  } else {
-    ch = degreeToChord(key, deg, quality);
-  }
-
-  var fn = getHarmonicFunction(ch.chord ? ch.chord.f : [0,4,7], ch.root, key);
-  return { root: ch.root, chordId: ch.chordId, chord: ch.chord,
-           display: ch.display, fn: fn, beats: beatsPerSlot };
-}
-
-// 🔀 VARIAR — reharmoniza la progresión actual
+// ── VARIAR ──
+// Aplica una técnica de rearmonización sin cambiar el largo: los acordes que la técnica agrega (aproximaciones)
+// toman la segunda mitad (o los últimos tiempos) del acorde anterior. Se descartan las técnicas que cambiarían un
+// principio o un final en la tónica.
 function labVary(){
-  var filled = _canvasChords.filter(Boolean);
-  if(!filled.length) return;
-  var key = document.getElementById('canvas-key').value || 'C';
-
-  // Usar el motor de reharmonización existente
-  var techs = (typeof reharmonize === 'function') ? reharmonize(filled, key) : [];
-  if(!techs || !techs.length){
-    // Fallback: transponer aleatoriamente un acorde
-    var idx = Math.floor(Math.random() * _canvasChords.length);
-    if(_canvasChords[idx]) openCPicker(idx);
-    return;
-  }
-
-  // Elegir una técnica aleatoria de las disponibles
-  var tech = techs[Math.floor(Math.random() * Math.min(3, techs.length))];
-  if(!tech || !tech.chords) return;
-
+  var slots = _canvasChords.map(function(c){ return c && !c._empty ? c : null; });
+  var filled = slots.filter(Boolean); if(!filled.length) return;
+  var key = document.getElementById('canvas-key').value || 'C', mode = document.getElementById('canvas-mode').value || 'major';
+  var ts = parseInt(document.getElementById('gen-ts').value) || 4, kpc = _labPc(key);
+  var techs = (typeof reharmonize === 'function') ? (reharmonize(filled, key) || []) : [];
+  var orig = filled.map(function(c){ return c.beats > 0 ? c.beats : ts; }), totalB = orig.reduce(function(a, b){ return a + b; }, 0);
+  var firstT = _labIsTonic(filled[0], kpc), lastT = _labIsTonic(filled[filled.length - 1], kpc);
+  var fit = function(t){
+    var ch = t.chords || []; if(!ch.length) return null;
+    var units = [], lead = true;
+    ch.forEach(function(c){
+      var ins = !(c.beats > 0);
+      if(ins && lead) return;                    // aproximación antes del primer acorde: no cabe
+      lead = false;
+      if(!ins) units.push({base: c, add: []}); else if(units.length) units[units.length - 1].add.push(c);
+    });
+    if(units.length !== filled.length) return null;
+    var out = [];
+    units.forEach(function(u, i){
+      var B = orig[i], k = u.add.length;
+      if(!k){ out.push(Object.assign({}, u.base, {beats: B})); return; }
+      var part = k === 1 ? [B / 2, B / 2] : k === 2 ? [B / 2, B / 4, B / 4] : [B / 4].concat(u.add.map(function(){ return 3 * B / 4 / k; }));
+      if(part.some(function(x){ return x < 1 - 1e-9; })) part = [B].concat(u.add.map(function(){ return 0; }));
+      out.push(Object.assign({}, u.base, {beats: part[0]}));
+      u.add.forEach(function(c, j){ if(part[j + 1] > 0) out.push(Object.assign({}, c, {beats: part[j + 1]})); });
+    });
+    if(firstT && !_labIsTonic(out[0], kpc)) return null;
+    if(lastT && !_labIsTonic(out[out.length - 1], kpc)) return null;
+    var same = out.length === filled.length && out.every(function(c, i){ return c.display === filled[i].display; });
+    return same ? null : out;
+  };
+  var order = techs.map(function(t, i){ return i; }).sort(function(){ return Math.random() - 0.5; }), pick = null, res = null;
+  for(var oi = 0; oi < order.length && !res; oi++){ res = fit(techs[order[oi]]); if(res) pick = techs[order[oi]]; }
+  if(!res){ _labNote('No encontré una variación que conserve el principio y el final'); return; }
   _genPushUndo();
-  var ts = parseInt(document.getElementById('gen-ts').value) || 4;
-  var beatsPerSlot = Math.max(1, Math.round(ts / _canvasCpc));
-  var newChords = tech.chords.slice(0, _canvasBars * _canvasCpc);
-  _canvasChords = new Array(_canvasBars * _canvasCpc).fill(null);
-  newChords.forEach(function(ch, i){ _canvasChords[i] = Object.assign({}, ch, {beats:beatsPerSlot}); });
-  _renderCanvasGrid();
-  _updateTransportFromCanvas();
-  updateLiveAnalysis();
+  var bars = _canvasBars, need = Math.ceil(totalB / ts);
+  var Lyt = _labLayout(res, ts, Math.max(bars, need));
+  _canvasBars = Math.max(bars, need); _labApplyLayout(Lyt);
+  _renderCanvasGrid(); _updateTransportFromCanvas(); updateLiveAnalysis();
+  _labNote('Variación: ' + (pick.name || 'rearmonización'));
 }
 
 // ✕ LIMPIAR
@@ -46039,6 +46092,11 @@ var CM_SCALES={
   harmonic_minor: [0,2,3,5,7,8,11],
   melodic_minor:  [0,2,3,5,7,9,11],
   lydian_dominant:[0,2,4,6,7,9,10],
+  phrygian_dominant:[0,1,4,5,7,8,10],
+  bhairav:        [0,1,4,5,7,8,11],
+  bhairavi:       [0,1,3,5,7,8,10],
+  yaman:          [0,2,4,6,7,9,11],   // = lidio
+  marwa:          [0,1,4,6,7,9,11],   // Marwa casi no usa la 5.ª; aquí, lidio con ♭2
 };
 
 // Rol de la nota en el acorde (intervalo → nombre)
@@ -46403,6 +46461,8 @@ function _cmRun(opts){
 }
 function _cmGenerateImpl(){_cmRun({});}
 // para pruebas desde la consola (como __TOCAR en Tocar)
+// el Laboratorio usa los mismos candidatos y transiciones para «Sugerir»
+window.__CMH={candidates:_cmCandidates,mk:_cmMk,trans:_cmTrans,isTonic:_cmIsTonic,isDominant:_cmIsDominant,scales:CM_SCALES};
 window.__CM={state:CM,harmonize:function(){return cmHarmonize.apply(null,arguments);},voicings:function(){return cmMelodyVoicings.apply(null,arguments);},trace:function(){return _cmTraceMelody.apply(null,arguments);}};
 
 // ─── MINI FRETBOARD ────────────────────────────────────────────────────────
