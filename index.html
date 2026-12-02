@@ -4999,6 +4999,15 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
 #lab-tab-panel [style*="font-size:9px"],#lab-tab-panel [style*="font-size:10px"],
 #imp-panel [style*="font-size:8px"],#imp-panel [style*="font-size:10px"],#lab-saved-section [style*="font-size:9px"]{font-size:12px!important}
 #lab-tab-panel button,#imp-panel button{min-height:44px}
+
+/* continuación: el acorde de la casilla anterior sigue sonando */
+#panel-generator .canvas-cell.lab-tie{background:transparent!important;border-style:dashed!important;justify-content:center}
+#panel-generator .lab-tie-mark{font-size:20px;line-height:1;color:var(--fg3)}
+#panel-generator .lab-tie-name{font:600 15px Inter,sans-serif;color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#panel-generator .lab-tie-txt{font-size:12px;color:var(--fg3)}
+#panel-generator .lab-bar-dense .canvas-cell-name{font-size:13px!important;white-space:normal;word-break:break-all;line-height:1.1}
+#panel-generator .lab-bar-dense .canvas-cell-fn{font-size:12px!important}
+#panel-generator .lab-bar-dense .lab-tie-name{font-size:12px;white-space:normal;word-break:break-all}
 </style>
 </head>
 <body>
@@ -42547,12 +42556,13 @@ function _chordsToCanvas(chords, key, mode, genre, ts, bpm, voicingOffset){
   var totalBeats = chords.reduce(function(acc, ch){
     return acc + (ch.beats && ch.beats > 0 ? ch.beats : tsNum);
   }, 0);
-  var barsNeeded = Math.ceil(totalBeats / tsNum);
-  barsNeeded = Math.max(4, Math.ceil(barsNeeded / 4) * 4);
+  // los compases que dura lo recibido (una sección de 6 compases queda en 6, no en 8)
+  var barsNeeded = Math.max(1, Math.ceil(totalBeats / tsNum - 1e-9));
 
   // ── Sincronizar gen-ts y gen-bpm si vienen del Composer ────
   if(ts){
     var tsEl = document.getElementById('gen-ts');
+    if(tsEl && ![].some.call(tsEl.options, function(o){ return +o.value === tsNum; })){ var _o = document.createElement('option'); _o.value = String(tsNum); _o.textContent = tsNum + '/4'; tsEl.appendChild(_o); }
     if(tsEl) tsEl.value = String(tsNum);
     GEN.ts = String(tsNum);
     var tsDisp = document.getElementById('gen-ts-display');
@@ -42576,13 +42586,13 @@ function _chordsToCanvas(chords, key, mode, genre, ts, bpm, voicingOffset){
     // Ampliar opciones dinámicamente si la composición lo requiere
     var opts = [4,8,12,16,24,32,48,64];
     // Asegurar que la opción exacta (o la más cercana mayor) exista en el selector
-    var best = opts.find(function(o){ return o >= barsNeeded; }) || opts[opts.length-1];
+    var best = barsNeeded <= opts[opts.length-1] ? barsNeeded : opts[opts.length-1];
     // Añadir la opción al selector si no existe
     var optExists = Array.from(barsEl.options).some(function(o){ return parseInt(o.value)===best; });
     if(!optExists){
       var newOpt = document.createElement('option');
       newOpt.value = String(best);
-      newOpt.textContent = best + ' bars';
+      newOpt.textContent = best + (best === 1 ? ' compás' : ' compases');
       // Insertar en posición correcta (ordenado)
       var inserted = false;
       for(var oi=0; oi<barsEl.options.length; oi++){
@@ -43029,7 +43039,7 @@ function _labChainVoicings(genre){
   var N = _canvasChords.length, cand = [], K = 10;
   for(var i = 0; i < N; i++){
     var ch = _canvasChords[i];
-    if(!ch || ch._empty){ cand.push(null); continue; }
+    if(!ch || ch._empty || ch._tie){ cand.push(null); continue; }
     if(_canvasVoicings[i] && _canvasVoicings[i]._manual){ cand.push([_canvasVoicings[i]]); continue; }
     var cs = []; try { cs = window.cGetCandidates(_cvNorm(ch), genre) || []; } catch(e){}
     cand.push(cs.slice(0, K));
@@ -43066,6 +43076,7 @@ function _renderCanvasGrid(){
   var wrap = document.getElementById('canvas-grid-wrap');
   if(!wrap) return;
 
+  _labFixTies();
   _labRespell(); // nombres según la tonalidad (E♭ en C menor, no D♯)
   window._labKeyNow = (document.getElementById('canvas-key') || {}).value || 'C';
   // v186: compute voicings for all filled slots (preserve _manual)
@@ -43086,7 +43097,7 @@ function _renderCanvasGrid(){
     for(var b3 = firstBar; b3 < firstBar + BARS_PER_ROW; b3++){
       if(b3 >= lastBar){ html += '<div class="lab-bar lab-bar-pad" aria-hidden="true"></div>'; continue; }
       var bw = _barSlots(b3), bStart = _barStart(b3);
-      html += '<div class="lab-bar' + (bw > 1 ? ' lab-bar-split' : '') + '">';
+      html += '<div class="lab-bar' + (bw > 1 ? ' lab-bar-split' : '') + (bw > 2 ? ' lab-bar-dense' : '') + '">';
       for(var p = 0; p < bw; p++) html += _renderCanvasCell(bStart + p, _canvasChords[bStart + p] || null, b3 + 1, bw > 1 ? ' · ' + (p + 1) : '', bw);
       html += '</div>';
     }
@@ -43140,6 +43151,11 @@ function _renderCanvasCell(slotIdx, ch, barNum, beatLabel, barSlots){
       + '<button type="button" class="lab-cell-add" data-labact="add" data-slot="' + slotIdx + '" aria-label="Agregar un acorde en el compás ' + barNum + '">+</button>'
       + (bw <= 2 ? '<button type="button" class="lab-cell-sug" data-labact="sug" data-slot="' + slotIdx + '">Sugerir</button>' : '')
       + '</div>';
+  }
+  if(ch._tie){
+    var head = slotIdx; while(head > 0 && _canvasChords[head] && _canvasChords[head]._tie) head--;
+    return '<div data-slot="' + head + '" class="canvas-cell filled lab-tie" role="button" tabindex="0" data-labact="open" aria-label="' + ch.display + ' sigue sonando, compás ' + barNum + '">'
+      + lbl + '<span class="lab-tie-mark" aria-hidden="true">⌒</span><span class="lab-tie-name">' + ch.display + '</span><span class="lab-tie-txt">sigue</span></div>';
   }
   var key = (document.getElementById('canvas-key') || {}).value || 'C', mode = (document.getElementById('canvas-mode') || {}).value || 'major';
   var _cfn = (ch.chord && ch.root) ? getHarmonicFunction(ch.chord.f || [0,4,7], ch.root, key, mode) : ch.fn;
@@ -43656,10 +43672,32 @@ function _labLayout(chords, ts, bars, minW){
     widths.push(w);
     for(var j = 0; j < w; j++){
       var at = b0 + j * ts / w, x = ev.find(function(e){ return e.s <= at + 1e-9 && e.e > at + 1e-9; });
-      slots.push(x ? Object.assign({}, x.c, {beats: ts / w}) : null); src.push(x ? x.i : -1);
+      // si el acorde empezó antes (en esta casilla sigue sonando) la casilla es una continuación, no un acorde nuevo
+      var tie = x && x.s < at - 1e-9;
+      slots.push(x ? Object.assign({}, x.c, {beats: ts / w}, tie ? {_tie: true} : {}) : null); src.push(x ? x.i : -1);
     }
   }
   return {widths: widths, slots: slots, src: src};
+}
+// Acordes como suenan: cada continuación suma su duración al acorde anterior
+function _labEvents(){
+  var out = [];
+  _canvasChords.forEach(function(c){
+    if(!c || c._empty) return;
+    var last = out[out.length - 1];
+    if(c._tie && last){ last.beats += (c.beats || 0); return; }
+    var o = Object.assign({}, c); delete o._tie; out.push(o);
+  });
+  return out;
+}
+// una continuación copia el acorde que continúa; sin acorde antes, desaparece
+function _labFixTies(){
+  for(var i = 0; i < _canvasChords.length; i++){
+    var c = _canvasChords[i]; if(!c || !c._tie) continue;
+    var prev = i > 0 ? _canvasChords[i - 1] : null;
+    if(!prev || prev._empty){ _canvasChords[i] = null; continue; }
+    _canvasChords[i] = Object.assign({}, prev, {beats: c.beats, _tie: true, _lock: prev._lock});
+  }
 }
 function _labApplyLayout(L){
   _barWidths = L.widths.slice();
@@ -43863,7 +43901,7 @@ function labSuggest(at){
 function _labSlotPos(slot){ var b = _slotToBar(slot), ts = parseInt((document.getElementById('gen-ts') || {}).value) || 4; return {bar: b.barIdx, off: b.posInBar * ts / b.barSlots}; }
 function _labCollectLocks(){
   var out = [];
-  _canvasChords.forEach(function(c, i){ if(c && !c._empty && c._lock){ var p = _labSlotPos(i); out.push({bar: p.bar, off: p.off, chord: Object.assign({}, c)}); } });
+  _canvasChords.forEach(function(c, i){ if(c && !c._empty && !c._tie && c._lock){ var p = _labSlotPos(i); out.push({bar: p.bar, off: p.off, chord: Object.assign({}, c)}); } });
   return out;
 }
 function _labApplyLocks(locks){
@@ -43937,7 +43975,7 @@ function _labVaryFit(t, filled, orig, kpc, firstT, lastT){
   return same ? null : out;
 }
 function labVary(){
-  var filled = _canvasChords.filter(function(c){ return c && !c._empty; });
+  var filled = _labEvents();
   if(!filled.length){ _labNote('Primero arma o genera una progresión'); return; }
   var key = document.getElementById('canvas-key').value || 'C', mode = document.getElementById('canvas-mode').value || 'major';
   var ts = parseInt(document.getElementById('gen-ts').value) || 4, kpc = _labPc(key);
@@ -44026,7 +44064,9 @@ window._labReceive = function(o){
   var chords = o.chords.map(function(c){
     var id = _LAB_Q[c.quality] || c.quality || 'maj';
     if(!ALL_CHORDS.find(function(x){ return x.id === id; })) id = /^min|^m/.test(c.quality || '') ? 'min' : 'maj';
-    return _labMkChord(((c.pc % 12) + 12) % 12, id, keyName, c.beats);
+    var ch = _labMkChord(((c.pc % 12) + 12) % 12, id, keyName, c.beats);
+    if(c.bass != null) ch.display += '/' + NOTE_SHARP[((c.bass % 12) + 12) % 12];   // acorde con bajo (Dm7♭5/F)
+    return ch;
   });
   try { _genPushUndo(); } catch(e){}
   window._labNoCompVoicings = true;
@@ -44034,11 +44074,11 @@ window._labReceive = function(o){
   if(window.setMode) window.setMode('generator');
   window._labKeyNow = keyName;
   _labAddVersion(o.label || 'Recibida');
-  _labNote((o.label || 'Progresión recibida') + ' · ' + chords.length + ' acordes');
+  _labNote((o.label || 'Progresión recibida') + ' · ' + chords.length + ' acordes · ' + (o.ts || 4) + '/4 · ' + (o.bpm || 100) + ' bpm, como en Tocar');
 };
 // Envía la progresión a Componer como una sección más (o como una obra nueva si no hay ninguna)
 window.labSendToComposer = function(){
-  var filled = _canvasChords.filter(function(c){ return c && !c._empty; });
+  var filled = _labEvents();
   if(!filled.length){ _labNote('No hay progresión para enviar'); return; }
   if(typeof COMP_STATE === 'undefined' || typeof compRenderSections !== 'function'){ _labNote('Componer no está disponible'); return; }
   var key = document.getElementById('canvas-key').value || 'C', mode = document.getElementById('canvas-mode').value || 'major';
@@ -44207,12 +44247,13 @@ function _updateTransportFromCanvas(){
     GEN.ts = String(ts);
     var tsDisp = document.getElementById('gen-ts-display');
     if(tsDisp) tsDisp.textContent = ts + '/4';
-    GEN.chords = filled.map(function(c){
+    GEN.chords = [];
+    filled.forEach(function(c){
       // Respect beats already set on the chord (e.g. from applySplit).
       // Only fall back to the uniform default if the chord has no beat info.
       var beats = (c.beats && c.beats > 0) ? c.beats : defaultBeatsPerSlot;
-      return { root:c.root, chordId:c.chordId, chord:c.chord,
-               display:c.display, fn:c.fn, beats:beats };
+      if(c._tie && GEN.chords.length){ GEN.chords[GEN.chords.length - 1].beats += beats; return; }   // sigue sonando
+      GEN.chords.push({ root:c.root, chordId:c.chordId, chord:c.chord, display:c.display, fn:c.fn, beats:beats });
     });
     // Sync hidden gen-key/gen-mode for compatibility
     var gk = document.getElementById('gen-key');
@@ -44845,7 +44886,7 @@ function cpickerSelectChord(root, chordId){
 
 // ── LIVE ANALYSIS ──
 function _getActiveChords(){
-  if(_labMode==='canvas') return _canvasChords.filter(function(c){return c!==null;});
+  if(_labMode==='canvas') return (typeof _labEvents === 'function') ? _labEvents() : _canvasChords.filter(function(c){return c!==null && !c._empty;});
   return GEN.chords||[];
 }
 
@@ -45000,7 +45041,7 @@ function _canvasUpdatePlayCursor(genIdx){
   var slot = -1;
   var genPos = 0;
   for(var i = 0; i < _canvasChords.length; i++){
-    if(_canvasChords[i] !== null && !_canvasChords[i]._empty){
+    if(_canvasChords[i] !== null && !_canvasChords[i]._empty && !_canvasChords[i]._tie){
       if(genPos === genIdx){ slot = i; break; }
       genPos++;
     }
@@ -53436,6 +53477,8 @@ const AU = (() => {
     const p = AU.playing, b = $('secPlay'); if (b && b.dataset.p !== String(p)) { b.dataset.p = String(p); b.textContent = p ? '❚❚' : '▶'; b.setAttribute('aria-label', p ? 'Pausa' : 'Reproducir'); }
     const tt = $('secTime'); if (tt) { const v = fmt(t == null ? AU.time() : t); if (tt.textContent !== v) tt.textContent = v; }
     const l = $('secLoop2'); if (l) l.setAttribute('aria-pressed', String(S.secLoop));
+    const tl = $('sec2lab'), ti = sec2labIdx(), tv = ti >= 0 ? 'Llevar «' + LET[S.secs[ti].group % 26] + ' · ' + secName(S.secs[ti]) + '» al Laboratorio' : 'Llevar al Laboratorio';
+    if (tl && tl.textContent !== tv) tl.textContent = tv;
     const a = $('secAll2'); if (a) a.hidden = S.secSel < 0;
     document.querySelectorAll('#toc-secList .toc-secitem').forEach((r, i) => r.classList.toggle('toc-sel', i === S.secSel));
   }
@@ -53466,24 +53509,30 @@ const AU = (() => {
   // si la sección elegida cambió de límites y la reproducción quedó fuera, vuelve a su inicio (para seguir ajustando con el bucle)
   function keepInSel() { if (S.secSel < 0 || !AU.playing) return; const r = secTimes(S.secs[S.secSel]), t = AU.time(); if (t < r.start || t > r.end - 0.1) { AU.seek(r.start); S.cur = -2; S.stepArm = true; } }
   function secMerge(i) { const a = S.secs[i - 1], x = S.secs[i]; if (!a || !x) return; a.beats += x.beats; S.secs.splice(i, 1); if (S.secSel >= i) S.secSel--; storeSections(); renderSections(); renderSecSheet(); }
-  // la sección elegida (o la que suena) va al Laboratorio con sus acordes y duraciones, en la tonalidad que suena
+  // la sección resaltada (donde está la reproducción; si no, la elegida) va al Laboratorio con sus acordes y
+  // duraciones, en el tono, el compás y el tempo que suenan en Tocar
+  function sec2labIdx() {
+    const i = (S.secNow != null && S.secNow >= 0 && S.secs[S.secNow]) ? S.secNow : S.secSel;
+    return (i != null && i >= 0 && S.secs[i]) ? i : -1;
+  }
   function sendSectionToLab() {
-    let i = S.secSel >= 0 ? S.secSel : S.secNow;
-    if (i == null || i < 0 || !S.secs[i]) { toast('Toca ▶ en una sección para elegirla'); return; }
+    const i = sec2labIdx();
+    if (i < 0) { toast('Toca ▶ en una sección para elegirla'); return; }
     if (typeof window._labReceive !== 'function') { toast('El Laboratorio no está disponible'); return; }
     const x = S.secs[i], a = x.beat, b = x.beat + x.beats, tr = S.tr || 0, out = [];
     S.song.chords.map(chordOf).forEach(c => {
       const s0 = Math.max(a, c.beat), s1 = Math.min(b, c.beat + (c.beats || 1)); if (s1 <= s0) return;
       if (c.root == null || c.quality === 'N' || c.label === 'N') { if (out.length) out[out.length - 1].beats += s1 - s0; return; }
       const prev = out[out.length - 1];
-      if (prev && prev.pc === (c.root + tr + 12) % 12 && prev.quality === c.quality) prev.beats += s1 - s0;
-      else out.push({ pc: (c.root + tr + 12) % 12, quality: c.quality, beats: s1 - s0 });
+      const bass = (c.bass != null && c.bass !== c.root) ? (c.bass + tr + 12) % 12 : null;
+      if (prev && prev.pc === (c.root + tr + 12) % 12 && prev.quality === c.quality && prev.bass === bass) prev.beats += s1 - s0;
+      else out.push({ pc: (c.root + tr + 12) % 12, quality: c.quality, bass: bass, beats: s1 - s0 });
     });
     if (!out.length) { toast('Esta sección no tiene acordes'); return; }
     if (AU.playing) { AU.pause(); const pb = $('playBtn'); pb.textContent = '▶'; pb.setAttribute('aria-label', 'Reproducir'); }
     closeSecSheet();
     const k = S.song.key || {}, m = (S.song.tempo && S.song.tempo.meter) || 4;
-    window._labReceive({ chords: out, keyPc: ((k.tonic || 0) + tr + 12) % 12, mode: k.mode === 'minor' ? 'minor' : 'major', ts: m, bpm: Math.round((S.song.tempo && S.song.tempo.bpm) || 100),
+    window._labReceive({ chords: out, keyPc: ((k.tonic || 0) + tr + 12) % 12, mode: k.mode === 'minor' ? 'minor' : 'major', ts: m, bpm: Math.round(((S.song.tempo && S.song.tempo.bpm) || 100) * (S.rate || 1)),
       label: (S.song.meta.title || 'Canción') + ' · ' + secName(x) });
   }
   function secSplit() {
