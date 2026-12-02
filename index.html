@@ -4894,7 +4894,7 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
 #panel-generator .canvas-cell-fn{background:none!important;border:0!important;padding:0!important;font:500 13px Inter,sans-serif!important;color:var(--fg2)!important}
 #panel-generator .lab-cell-manual{margin-left:4px;font-size:13px;color:var(--gold)}
 #panel-generator .lab-cell-badges{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
-#panel-generator .lab-cell-badges .rhythm-badge{font-size:11px!important}
+#panel-generator .lab-cell-badges .rhythm-badge{font-size:12px!important}
 #panel-generator .lab-cell-fb{display:block;width:100%;max-width:150px;pointer-events:none}
 #panel-generator .lab-cell-fb svg{display:block;width:100%;height:auto}
 #panel-generator .canvas-cell-beats{display:flex;gap:4px;justify-content:center;margin-top:auto}
@@ -4965,6 +4965,40 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
 #panel-generator .lab-views button[data-labextra]{border-left:1px solid var(--ink4)}
 #panel-generator .lab-acts2 > button:disabled{opacity:.45}
 #lab-transport #sm-toggle-btn-lab.on,#lab-transport #sm-toggle-btn-lab[aria-pressed="true"]{border-color:var(--gold)!important;color:var(--gold)!important;background:rgba(240,180,41,.1)!important}
+
+/* ══ Laboratorio · rondas 4b–4d ══ */
+#panel-generator .canvas-cell.lab-locked{border-color:var(--fg2)!important}
+#panel-generator .lab-cell-lock{position:absolute;top:5px;right:8px;font-size:13px}
+#panel-generator .lab-versions{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+#panel-generator .lab-versions[hidden]{display:none}
+#panel-generator .lab-ver-lbl{flex:none;font-size:13px;color:var(--fg2)}
+#panel-generator .lab-ver-list{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+#panel-generator .lab-ver{flex:none;display:flex;align-items:center;gap:6px;min-height:44px;max-width:180px;padding:0 12px;border-radius:999px;border:1px solid var(--ink4);background:var(--ink2);color:var(--fg2);font:500 13px Inter,sans-serif;cursor:pointer}
+#panel-generator .lab-ver span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#panel-generator .lab-ver[aria-pressed="true"]{border-color:var(--gold);color:var(--fg)}
+#panel-generator .lab-ver[aria-pressed="true"] b{color:var(--gold)}
+.lab-vary-seq{display:block;margin-top:6px;font:600 16px/1.5 Inter,sans-serif;color:var(--fg);word-spacing:4px}
+#panel-generator .lab-start{margin:0 0 12px;padding:14px;border:1px solid var(--ink4);border-radius:12px;background:var(--ink2)}
+#panel-generator .lab-start-h{margin:0 0 10px;font:600 16px Inter,sans-serif;color:var(--fg)}
+#panel-generator .lab-start-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#panel-generator .lab-start-grid button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:64px;padding:10px 12px;border-radius:10px;border:1px solid var(--ink4);background:var(--ink3);color:var(--fg);text-align:left;cursor:pointer}
+#panel-generator .lab-start-grid button b{font:600 15px Inter,sans-serif}
+#panel-generator .lab-start-grid button span{font-size:13px;color:var(--fg2)}
+#panel-generator .lab-start-grid button[data-labstart="gen"]{border-color:var(--gold)}
+.lab-vary{max-height:62vh}
+.lab-vary-state{margin:0 0 10px;font-size:14px;color:var(--fg)}
+.lab-vary-help{margin:10px 0;font-size:13px;color:var(--fg2)}
+.lab-vary-list{display:flex;flex-direction:column;gap:8px}
+.lab-vary-item{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:56px;padding:10px 12px;border-radius:10px;border:1px solid var(--ink4);background:var(--ink3);color:var(--fg);text-align:left;cursor:pointer}
+.lab-vary-item b{font:600 15px Inter,sans-serif}
+.lab-vary-item span{font-size:13px;line-height:1.4;color:var(--fg2)}
+.lab-vary-item[aria-pressed="true"]{border-color:var(--gold)}
+.lab-vary-item:disabled{opacity:.5;cursor:default}
+/* paneles heredados (Por zona, Tablatura, Importar, Guardadas): letra mínima de 12 px */
+#lv-panel [style*="font-size:6px"],#lv-panel [style*="font-size:7px"],#lv-panel [style*="font-size:8px"],#lv-panel [style*="font-size:9px"],#lv-panel [style*="font-size:10px"],#lv-panel [style*="font-size:11px"],
+#lab-tab-panel [style*="font-size:9px"],#lab-tab-panel [style*="font-size:10px"],
+#imp-panel [style*="font-size:8px"],#imp-panel [style*="font-size:10px"],#lab-saved-section [style*="font-size:9px"]{font-size:12px!important}
+#lab-tab-panel button,#imp-panel button{min-height:44px}
 </style>
 </head>
 <body>
@@ -5459,7 +5493,7 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
 
   <div class="reharm-header">
     <h2>Rearmonizar</h2>
-    <p class="mod-sub">Elige o escribe una progresión y compara técnicas de rearmonización del jazz y la armonía moderna. Lo que cambia queda marcado en dorado.</p>
+    <p class="mod-sub">Guía de técnicas de rearmonización del jazz y la armonía moderna: qué hace cada una y cómo suena (lo que cambia queda en dorado). Para probarlas sobre tu propia progresión, usa «Variar» en el Laboratorio.</p>
   </div>
 
   <div class="row" style="margin-bottom:10px;">
@@ -7191,12 +7225,29 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
     <button type="button" id="gen-drawer-play" class="lab-btn lab-btn-main">▶ Escuchar</button>
     <button type="button" id="gen-drawer-explorer" class="lab-btn">Cambiar acorde</button>
     <button type="button" id="gen-drawer-remove" class="lab-btn">Quitar</button>
+    <button type="button" id="gen-drawer-lock" class="lab-btn" hidden>🔒 Fijar</button>
   </div>
   <h3 class="lab-drawer-h">Digitación</h3>
   <div id="gen-voicing-panel" class="lab-vpanel"></div>
   <div id="gen-drawer-extra" class="lab-drawer-extra"></div>
   <h3 class="lab-drawer-h">Sustituciones</h3>
   <div id="gen-drawer-subs" class="lab-subs"></div>
+</div>
+
+<div id="lab-vary-sheet" class="lab-drawer lab-vary" role="dialog" aria-modal="true" aria-labelledby="lab-vary-h" hidden>
+  <div class="lab-drawer-grip" aria-hidden="true"></div>
+  <div class="lab-drawer-head">
+    <span class="lab-drawer-name" id="lab-vary-h">Variar</span>
+    <button type="button" class="lab-icon-btn" data-labvaryact="close" aria-label="Cerrar sin cambiar">×</button>
+  </div>
+  <p class="lab-vary-state" role="status"></p>
+  <div class="lab-drawer-actions">
+    <button type="button" class="lab-btn lab-btn-main" data-labvaryact="play">▶ Escuchar / parar</button>
+    <button type="button" class="lab-btn" data-labvaryact="orig">Original</button>
+    <button type="button" class="lab-btn" data-labvaryact="keep">Quedarme con esta</button>
+  </div>
+  <p class="lab-vary-help">Cada técnica se prueba sobre el original; los acordes fijados (🔒) no cambian.</p>
+  <div class="lab-vary-list"></div>
 </div>
 
 <!-- ══════════════════════════════════════════
@@ -42563,7 +42614,7 @@ function _chordsToCanvas(chords, key, mode, genre, ts, bpm, voicingOffset){
   // voicingOffset allows section transfers to read the correct slice.
   // We always reset _canvasVoicings here so stale voicings don't linger.
   _canvasVoicings = new Array(_totalSlots()).fill(null);
-  if(typeof COMP_STATE !== 'undefined' && COMP_STATE.voicings && COMP_STATE.voicings.length){
+  if(!window._labNoCompVoicings && typeof COMP_STATE !== 'undefined' && COMP_STATE.voicings && COMP_STATE.voicings.length && ts !== undefined){   // solo lo que viene de Componer trae sus digitaciones
     var vOff = voicingOffset || 0;
     _lyt.src.forEach(function(si, i){
       if(si < 0) return;
@@ -42584,6 +42635,7 @@ function _chordsToCanvas(chords, key, mode, genre, ts, bpm, voicingOffset){
   _updateTransportFromCanvas();
   updateLiveAnalysis();
   setMode('generator');
+  if(!window._labNoCompVoicings && typeof _labAddVersion === 'function') _labAddVersion('Recibida');
 
   setTimeout(function(){
     var first = document.querySelector('.canvas-cell.filled');
@@ -42916,6 +42968,7 @@ function labOnGenreChange(){
   if(gEl){
     APP_STATE.genre = gEl.value;
     _labRebuildModes();
+    if(!_canvasChords.some(function(c){ return c && !c._empty; })) _renderCanvasGrid();   // «Generar en <estilo>»
     var own = _labStyleModes(gEl.value), mEl = document.getElementById('canvas-mode');
     if(own && mEl && own.indexOf(mEl.value) < 0){
       mEl.value = own[0]; labOnKeyChange();
@@ -43039,6 +43092,16 @@ function _renderCanvasGrid(){
     }
     html += '</div>';
   }
+  var _hasAny = _canvasChords.some(function(c){ return c && !c._empty; });
+  if(!_hasAny && !window._labBlank){
+    var _g = document.getElementById('canvas-genre'), _gl = _g && _g.value !== 'none' ? _g.options[_g.selectedIndex].textContent : 'un estilo';
+    html = '<div class="lab-start"><p class="lab-start-h">¿Cómo quieres empezar?</p><div class="lab-start-grid">'
+      + '<button type="button" data-labstart="gen"><b>Generar</b><span>en ' + _gl + '</span></button>'
+      + '<button type="button" data-labstart="prog"><b>Una progresión conocida</b><span>del catálogo de Progresiones</span></button>'
+      + '<button type="button" data-labstart="paste"><b>Pegar un cifrado</b><span>de una canción o tuyo</span></button>'
+      + '<button type="button" data-labstart="blank"><b>En blanco</b><span>acorde por acorde</span></button>'
+      + '</div></div>' + html;
+  }
   wrap.innerHTML = html;
   _labWireGrid(wrap);
 }
@@ -43090,8 +43153,8 @@ function _renderCanvasCell(slotIdx, ch, barNum, beatLabel, barSlots){
   var vObj = _canvasVoicings[slotIdx], cifra = _labViewMode() === 'cifra';
   var fbHtml = (!cifra && vObj && typeof window.cRenderMiniFretboard === 'function') ? window.cRenderMiniFretboard(vObj.voicing, vObj.chord) : '';
   var manual = (vObj && vObj._manual) ? '<span class="lab-cell-manual" title="Digitación elegida a mano">✎</span>' : '';
-  return '<div data-slot="' + slotIdx + '" class="canvas-cell filled" role="button" tabindex="0" data-labact="open" aria-label="' + ch.display + ', compás ' + barNum + '">'
-    + lbl
+  return '<div data-slot="' + slotIdx + '" class="canvas-cell filled' + (ch._lock ? ' lab-locked' : '') + '" role="button" tabindex="0" data-labact="open" aria-label="' + ch.display + ', compás ' + barNum + (ch._lock ? ', fijado' : '') + '">'
+    + lbl + (ch._lock ? '<span class="lab-cell-lock" aria-hidden="true">🔒</span>' : '')
     + '<span class="canvas-cell-name">' + ch.display + manual + '</span>'
     + '<span class="canvas-cell-fn">' + fnLabel + '</span>'
     + (rBadge ? '<span class="lab-cell-badges">' + rBadge + '</span>' : '')
@@ -43148,6 +43211,13 @@ function openCanvasChordDrawer(slotIdx){
     editBtn.onclick = function(){ _cvCloseDrawer(); openCPicker(slotIdx); };
   }
   if(removeBtn) removeBtn.onclick = function(){ _cvCloseDrawer(); removeCanvasCell(slotIdx); };
+  var lockBtn = document.getElementById('gen-drawer-lock');
+  if(lockBtn){
+    lockBtn.hidden = false;
+    lockBtn.textContent = ch._lock ? '🔓 Soltar' : '🔒 Fijar';
+    lockBtn.setAttribute('aria-pressed', String(!!ch._lock));
+    lockBtn.onclick = function(){ labToggleLock(slotIdx); _cvCloseDrawer(); };
+  }
   if(closeBtn)  closeBtn.onclick  = function(){ _cvCloseDrawer(); };
 
   // Extra actions (beats, split) — uses pre-existing placeholder in drawer HTML
@@ -43666,6 +43736,7 @@ function labFill(){
   try { prog = window._COMP.generateProgression({genre:genre, key:key, mode:mode, form:form, bars:bars, traitOverrides:{}}); }
   catch(e){ console.warn('[labFill]', e); _labNote('No pude generar con este estilo; prueba otro'); return; }
   if(!prog || !prog.flatChords || !prog.flatChords.length) return;
+  var _locks = _labCollectLocks();
   _genPushUndo();
 
   // el motor arma una canción completa (estrofa, coro…): se toma un tramo del largo pedido que empiece donde empieza
@@ -43721,10 +43792,13 @@ function labFill(){
 
   var Lyt = _labLayout(win, ts, bars, cpc);
   _canvasBars = bars; _labApplyLayout(Lyt);
+  var _nl = _labApplyLocks(_locks);
+  if(_nl) note = (note ? note + ' · ' : '') + _nl + (_nl === 1 ? ' acorde fijado' : ' acordes fijados') + ' sin cambiar';
   var barsEl = document.getElementById('canvas-bars'); if(barsEl) barsEl.value = String(bars);
   _renderCanvasGrid(); _updateTransportFromCanvas(); updateLiveAnalysis();
   var name = (genreInfo && (genreInfo.name || genreInfo.label)) || '';
   _labNote((name ? name + ' · ' : '') + bars + ' compases' + (note ? ' · ' + note : ''));
+  _labAddVersion(name || 'Generada');
 }
 
 // ── SUGERIR ──
@@ -43780,52 +43854,214 @@ function labSuggest(at){
   }, 40);
 }
 
-// ── VARIAR ──
-// Aplica una técnica de rearmonización sin cambiar el largo: los acordes que la técnica agrega (aproximaciones)
-// toman la segunda mitad (o los últimos tiempos) del acorde anterior. Se descartan las técnicas que cambiarían un
-// principio o un final en la tónica.
+// ══════════════════════════════════════════════════════════════
+//  LAB · experimentar (ronda 4b): fijar acordes, versiones y «Variar» con comparación
+// ══════════════════════════════════════════════════════════════
+
+// ── Fijar acordes 🔒 ──
+// Lo fijado se recuerda por compás y tiempo dentro del compás, para sobrevivir a un Generar con otra división
+function _labSlotPos(slot){ var b = _slotToBar(slot), ts = parseInt((document.getElementById('gen-ts') || {}).value) || 4; return {bar: b.barIdx, off: b.posInBar * ts / b.barSlots}; }
+function _labCollectLocks(){
+  var out = [];
+  _canvasChords.forEach(function(c, i){ if(c && !c._empty && c._lock){ var p = _labSlotPos(i); out.push({bar: p.bar, off: p.off, chord: Object.assign({}, c)}); } });
+  return out;
+}
+function _labApplyLocks(locks){
+  var ts = parseInt((document.getElementById('gen-ts') || {}).value) || 4, n = 0;
+  locks.forEach(function(L){
+    if(L.bar >= _canvasBars) return;
+    var w = _barSlots(L.bar), st = _barStart(L.bar), k = Math.min(w - 1, Math.floor(L.off * w / ts + 1e-6));
+    var cur = _canvasChords[st + k];
+    _canvasChords[st + k] = Object.assign({}, L.chord, {beats: cur && cur.beats ? cur.beats : ts / w, _lock: true});
+    n++;
+  });
+  return n;
+}
+function labToggleLock(slot){
+  var c = _canvasChords[slot]; if(!c || c._empty) return;
+  _genPushUndo();
+  c._lock = !c._lock;
+  _renderCanvasGrid();
+  _labNote(c._lock ? c.display + ' fijado: Generar y Variar no lo cambian' : c.display + ' ya no está fijado');
+}
+
+// ── Versiones ──
+var _labVersions = [], _labVerCur = -1;
+function _labAddVersion(label){
+  if(!_canvasChords.some(function(c){ return c && !c._empty; })) return;
+  _labVersions.push({snap: _labSnap(), label: label || 'Versión'});
+  if(_labVersions.length > 12) _labVersions.shift();
+  _labVerCur = _labVersions.length - 1;
+  _labRenderVersions();
+}
+function _labRenderVersions(){
+  var el = document.getElementById('lab-versions'); if(!el) return;
+  if(!_labVersions.length){ el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  el.innerHTML = '<span class="lab-ver-lbl">Versiones</span><div class="lab-ver-list">' + _labVersions.map(function(v, i){
+    return '<button type="button" class="lab-ver" data-labver="' + i + '" aria-pressed="' + (i === _labVerCur) + '" title="' + String(v.label).replace(/"/g, '') + '">'
+      + '<b>' + (i + 1) + '</b><span>' + v.label + '</span></button>';
+  }).join('') + '</div>';
+}
+function labLoadVersion(i){
+  var v = _labVersions[i]; if(!v) return;
+  _genPushUndo(); _labRestore(v.snap); _labVerCur = i; _labRenderVersions();
+  _labNote('Versión ' + (i + 1) + ': ' + v.label);
+}
+
+// ── Variar: una hoja con las técnicas; cada una se prueba sobre el original y se escucha ──
+var _labVary = null;   // {orig: snap, filled, techs, pick}
+function _labVaryFit(t, filled, orig, kpc, firstT, lastT){
+  var ch = t.chords || []; if(!ch.length) return null;
+  var units = [], lead = true;
+  ch.forEach(function(c){
+    var ins = !(c.beats > 0);
+    if(ins && lead) return;
+    lead = false;
+    if(!ins) units.push({base: c, add: []}); else if(units.length) units[units.length - 1].add.push(c);
+  });
+  if(units.length !== filled.length) return null;
+  var out = [];
+  units.forEach(function(u, i){
+    var B = orig[i], k = u.add.length;
+    if(filled[i]._lock){ out.push(Object.assign({}, filled[i], {beats: B})); return; }   // lo fijado no cambia
+    if(!k){ out.push(Object.assign({}, u.base, {beats: B})); return; }
+    var part = k === 1 ? [B / 2, B / 2] : k === 2 ? [B / 2, B / 4, B / 4] : [B / 4].concat(u.add.map(function(){ return 3 * B / 4 / k; }));
+    if(part.some(function(x){ return x < 1 - 1e-9; })) part = [B].concat(u.add.map(function(){ return 0; }));
+    out.push(Object.assign({}, u.base, {beats: part[0]}));
+    u.add.forEach(function(c, j){ if(part[j + 1] > 0) out.push(Object.assign({}, c, {beats: part[j + 1]})); });
+  });
+  if(firstT && !_labIsTonic(out[0], kpc)) return null;
+  if(lastT && !_labIsTonic(out[out.length - 1], kpc)) return null;
+  var same = out.length === filled.length && out.every(function(c, i){ return c.display === filled[i].display; });
+  return same ? null : out;
+}
 function labVary(){
-  var slots = _canvasChords.map(function(c){ return c && !c._empty ? c : null; });
-  var filled = slots.filter(Boolean); if(!filled.length) return;
+  var filled = _canvasChords.filter(function(c){ return c && !c._empty; });
+  if(!filled.length){ _labNote('Primero arma o genera una progresión'); return; }
   var key = document.getElementById('canvas-key').value || 'C', mode = document.getElementById('canvas-mode').value || 'major';
   var ts = parseInt(document.getElementById('gen-ts').value) || 4, kpc = _labPc(key);
-  var techs = (typeof reharmonize === 'function') ? (reharmonize(filled, key) || []) : [];
-  var orig = filled.map(function(c){ return c.beats > 0 ? c.beats : ts; }), totalB = orig.reduce(function(a, b){ return a + b; }, 0);
+  var orig = filled.map(function(c){ return c.beats > 0 ? c.beats : ts; });
   var firstT = _labIsTonic(filled[0], kpc), lastT = _labIsTonic(filled[filled.length - 1], kpc);
-  var fit = function(t){
-    var ch = t.chords || []; if(!ch.length) return null;
-    var units = [], lead = true;
-    ch.forEach(function(c){
-      var ins = !(c.beats > 0);
-      if(ins && lead) return;                    // aproximación antes del primer acorde: no cabe
-      lead = false;
-      if(!ins) units.push({base: c, add: []}); else if(units.length) units[units.length - 1].add.push(c);
-    });
-    if(units.length !== filled.length) return null;
-    var out = [];
-    units.forEach(function(u, i){
-      var B = orig[i], k = u.add.length;
-      if(!k){ out.push(Object.assign({}, u.base, {beats: B})); return; }
-      var part = k === 1 ? [B / 2, B / 2] : k === 2 ? [B / 2, B / 4, B / 4] : [B / 4].concat(u.add.map(function(){ return 3 * B / 4 / k; }));
-      if(part.some(function(x){ return x < 1 - 1e-9; })) part = [B].concat(u.add.map(function(){ return 0; }));
-      out.push(Object.assign({}, u.base, {beats: part[0]}));
-      u.add.forEach(function(c, j){ if(part[j + 1] > 0) out.push(Object.assign({}, c, {beats: part[j + 1]})); });
-    });
-    if(firstT && !_labIsTonic(out[0], kpc)) return null;
-    if(lastT && !_labIsTonic(out[out.length - 1], kpc)) return null;
-    var same = out.length === filled.length && out.every(function(c, i){ return c.display === filled[i].display; });
-    return same ? null : out;
-  };
-  var order = techs.map(function(t, i){ return i; }).sort(function(){ return Math.random() - 0.5; }), pick = null, res = null;
-  for(var oi = 0; oi < order.length && !res; oi++){ res = fit(techs[order[oi]]); if(res) pick = techs[order[oi]]; }
-  if(!res){ _labNote('No encontré una variación que conserve el principio y el final'); return; }
+  var techs = [];
+  try { techs = (typeof reharmonize === 'function') ? (reharmonize(filled, key, mode) || []) : []; } catch(e){ techs = []; }
+  var list = techs.map(function(t){ return {kind: 'reharm', name: t.name, why: (String(t.theory || '').split('. ')[0].replace(/\.?$/, '.')), res: _labVaryFit(t, filled, orig, kpc, firstT, lastT)}; });
+  var g = (document.getElementById('canvas-genre') || {}).value, gl = (window.C_GENRES && C_GENRES[g] && C_GENRES[g].label) || '';
+  if(typeof trfApply === 'function' && g && g !== 'none'){
+    list.unshift({kind: 'trf', level: 'reinvent', name: 'Reinventar (' + gl + ')', why: 'Rearmoniza a fondo con el lenguaje del estilo, conservando el ritmo.'});
+    list.unshift({kind: 'trf', level: 'style', name: 'Sustituciones del estilo (' + gl + ')', why: 'Cambia algunos acordes por los típicos del estilo.'});
+    list.unshift({kind: 'trf', level: 'color', name: 'Color del estilo (' + gl + ')', why: 'Mismas fundamentales; cambia solo la cualidad (7.ª, 9.ª…).'});
+  }
   _genPushUndo();
-  var bars = _canvasBars, need = Math.ceil(totalB / ts);
-  var Lyt = _labLayout(res, ts, Math.max(bars, need));
-  _canvasBars = Math.max(bars, need); _labApplyLayout(Lyt);
-  _renderCanvasGrid(); _updateTransportFromCanvas(); updateLiveAnalysis();
-  _labNote('Variación: ' + (pick.name || 'rearmonización'));
+  _labVary = {orig: _labSnap(), list: list, pick: -1};
+  _labVaryRender();
+  var sh = document.getElementById('lab-vary-sheet'); if(sh){ sh.hidden = false; sh.scrollTop = 0; }
 }
+function _labVaryRender(){
+  var sh = document.getElementById('lab-vary-sheet'); if(!sh || !_labVary) return;
+  var L = _labVary.list;
+  sh.querySelector('.lab-vary-list').innerHTML = L.length ? L.map(function(t, i){
+    var off = t.kind === 'reharm' && !t.res;
+    return '<button type="button" class="lab-vary-item" data-labvary="' + i + '" aria-pressed="' + (i === _labVary.pick) + '"' + (off ? ' disabled' : '') + '>'
+      + '<b>' + t.name + '</b><span>' + (off ? 'No se puede aquí: cambiaría el principio o el final, o no hay acordes donde aplicarla.' : t.why) + '</span></button>';
+  }).join('') : '<p class="lab-empty-msg">No hay técnicas para esta progresión.</p>';
+  var st = sh.querySelector('.lab-vary-state');
+  var seq = _canvasChords.filter(function(c){ return c && !c._empty; }).map(function(c){ return String(c.display).replace(/([A-G])b/g, '$1♭').replace(/([A-G])#/g, '$1♯'); }).join('  ');
+  st.innerHTML = (_labVary.pick < 0 ? 'Ahora: <b>el original</b>. Toca una técnica para probarla.' : 'Probando: <b>' + L[_labVary.pick].name + '</b>')
+    + '<span class="lab-vary-seq">' + seq + '</span>';
+}
+function labVaryPick(i){
+  if(!_labVary) return; var t = _labVary.list[i]; if(!t) return;
+  var locks = _labCollectLocks();
+  _labRestore(_labVary.orig);
+  if(t.kind === 'reharm'){
+    if(!t.res) return;
+    var ts = parseInt(document.getElementById('gen-ts').value) || 4, totalB = t.res.reduce(function(a, c){ return a + c.beats; }, 0);
+    var bars = Math.max(_canvasBars, Math.ceil(totalB / ts));
+    _canvasBars = bars; _labApplyLayout(_labLayout(t.res, ts, bars));
+  } else {
+    try { trfReset(); var r = trfApply(t.level); if(r && r.error){ _labNote(r.error); return; } } catch(e){ _labNote('No pude aplicar esta variación'); return; }
+    _labApplyLocks(locks);
+  }
+  _renderCanvasGrid(); _updateTransportFromCanvas(); updateLiveAnalysis();
+  _labVary.pick = i; _labVaryRender();
+}
+function labVaryOriginal(){ if(!_labVary) return; _labRestore(_labVary.orig); _labVary.pick = -1; _labVaryRender(); }
+function labVaryClose(keep){
+  var sh = document.getElementById('lab-vary-sheet'); if(sh) sh.hidden = true;
+  if(!_labVary) return;
+  if(keep && _labVary.pick >= 0){ _labAddVersion(_labVary.list[_labVary.pick].name); _labNote('Variación: ' + _labVary.list[_labVary.pick].name); }
+  else { _labRestore(_labVary.orig); if(_genUndoStack.length) _genUndoStack.pop(); _genUpdateUndoBtn(); }
+  if(typeof _genPlaying !== 'undefined' && _genPlaying) _stopGenPlayback();
+  _labVary = null;
+}
+document.addEventListener('click', function(e){
+  var b = e.target.closest && e.target.closest('[data-labvary],[data-labvaryact],[data-labver],[data-labstart]');
+  if(!b) return;
+  if(b.hasAttribute('data-labvary')) labVaryPick(parseInt(b.getAttribute('data-labvary'), 10));
+  else if(b.hasAttribute('data-labver')) labLoadVersion(parseInt(b.getAttribute('data-labver'), 10));
+  else if(b.hasAttribute('data-labstart')){
+    var a = b.getAttribute('data-labstart');
+    if(a === 'gen') labFill();
+    else if(a === 'prog' && window.setMode) window.setMode('progressions');
+    else if(a === 'paste' && window.labImportOpen) window.labImportOpen(true);
+    else if(a === 'blank'){ window._labBlank = true; _renderCanvasGrid(); }
+  } else {
+    var act = b.getAttribute('data-labvaryact');
+    if(act === 'play') togglePlayGen();
+    else if(act === 'orig') labVaryOriginal();
+    else if(act === 'keep') labVaryClose(true);
+    else if(act === 'close') labVaryClose(false);
+  }
+});
+
+// ══════════════════════════════════════════════════════════════
+//  LAB · con el resto de la app (ronda 4d)
+// ══════════════════════════════════════════════════════════════
+// Recibe acordes de otro módulo (Tocar): [{pc, chordId, beats}] + tonalidad, modo, compás y tempo
+var _LAB_Q = {maj:'maj', min:'min', '7':'7', maj7:'maj7', min7:'min7', hdim7:'m7b5', dim:'dim', dim7:'dim7', minmaj7:'mMaj7', aug:'aug', sus2:'sus2', sus4:'sus4', maj6:'6', min6:'min6', '6':'6'};
+window._labReceive = function(o){
+  if(!o || !o.chords || !o.chords.length) return;
+  var keyName = NOTE_SHARP[((o.keyPc % 12) + 12) % 12], mode = o.mode || 'major';
+  var chords = o.chords.map(function(c){
+    var id = _LAB_Q[c.quality] || c.quality || 'maj';
+    if(!ALL_CHORDS.find(function(x){ return x.id === id; })) id = /^min|^m/.test(c.quality || '') ? 'min' : 'maj';
+    return _labMkChord(((c.pc % 12) + 12) % 12, id, keyName, c.beats);
+  });
+  try { _genPushUndo(); } catch(e){}
+  window._labNoCompVoicings = true;
+  try { _chordsToCanvas(chords, keyName, mode, 'none', o.ts || 4, o.bpm || 100); } finally { window._labNoCompVoicings = false; }
+  if(window.setMode) window.setMode('generator');
+  window._labKeyNow = keyName;
+  _labAddVersion(o.label || 'Recibida');
+  _labNote((o.label || 'Progresión recibida') + ' · ' + chords.length + ' acordes');
+};
+// Envía la progresión a Componer como una sección más (o como una obra nueva si no hay ninguna)
+window.labSendToComposer = function(){
+  var filled = _canvasChords.filter(function(c){ return c && !c._empty; });
+  if(!filled.length){ _labNote('No hay progresión para enviar'); return; }
+  if(typeof COMP_STATE === 'undefined' || typeof compRenderSections !== 'function'){ _labNote('Componer no está disponible'); return; }
+  var key = document.getElementById('canvas-key').value || 'C', mode = document.getElementById('canvas-mode').value || 'major';
+  var g = (document.getElementById('canvas-genre') || {}).value; var genre = (g && g !== 'none') ? g : 'pop_modern';
+  var ts = parseInt(document.getElementById('gen-ts').value) || 4;
+  var chords = filled.map(function(c){
+    var q = (typeof _cvGetQualityKey === 'function') ? _cvGetQualityKey(c.chordId) : c.chordId;
+    return {root: _labPc(c.root), quality: q, display: c.display, beats: c.beats || ts, degree: null, roman: (c.fn && c.fn.fn) || '', tag: 'diatonic', explain: 'Desde el Laboratorio'};
+  });
+  var prog = COMP_STATE.progression, n = prog && prog.formPlan && prog.formPlan.sections ? prog.formPlan.sections.length : 0;
+  var sec = {id: 'LAB' + (n + 1), label: 'Laboratorio', bars: _canvasBars, key: key, mode: mode, ts: ts, chords: chords, arc: 'free', sectionRole: 'development'};
+  if(prog && prog.formPlan && prog.formPlan.sections){
+    prog.formPlan.sections.push(sec);
+  } else {
+    prog = {genre: genre, key: key, mode: mode, ts: ts, formPlan: {formKey: 'Desde el Laboratorio', sections: [sec], primaryKey: key, primaryMode: mode}};
+  }
+  prog.flatChords = prog.formPlan.sections.reduce(function(a, s){ return a.concat(s.chords || []); }, []);
+  prog.totalBars = prog.formPlan.sections.reduce(function(a, s){ return a + (s.bars || 0); }, 0);
+  COMP_STATE.progression = prog;
+  try { COMP_STATE.voicings = window.cApplyVoicings(prog.flatChords, prog.genre || genre); } catch(e){ COMP_STATE.voicings = null; }
+  try { compRenderSections(); if(typeof compUpdateSummary === 'function') compUpdateSummary(); } catch(e){ console.warn('[labSendToComposer]', e); }
+  if(window.setMode) window.setMode('composer');
+};
 
 // ✕ LIMPIAR
 // ── UI de importacion ────────────────────────────────────────────────────
@@ -43909,11 +44145,13 @@ window.labImportLoad = function(){
   try{ trfReset(); }catch(err){}
   labLoadProg(e);                       // misma ruta que una progresion guardada
   labImportOpen(false);
+  try{ _labAddVersion('Importada'); }catch(err){}
   try{ if(typeof showToast === 'function') showToast('Importados ' + e.chords.length + ' acordes en ' + e.key + ' ' + e.mode); }catch(err){}
 };
 
 
 function labClear(){
+  window._labBlank = false;
   try{ trfReset(); }catch(e){}
   _genPushUndo();
   // Detener playback
@@ -50168,6 +50406,7 @@ window.fmDeleteSection = fmDeleteSection;
       <span class="toc-time" id="toc-secTime">0:00</span>
       <button class="toc-btn" data-tact="secloop" id="toc-secLoop2" aria-pressed="false">Repetir la sección</button>
       <button class="toc-btn" data-tact="secall" id="toc-secAll2" hidden>Toda la canción</button>
+      <button class="toc-btn" data-tact="sec2lab" id="toc-sec2lab">Llevar al Laboratorio</button>
     </div>
     <div class="toc-seclist" id="toc-secList"></div>
     <div class="toc-lbl toc-secnlbl">Nombres de las letras</div>
@@ -53227,6 +53466,26 @@ const AU = (() => {
   // si la sección elegida cambió de límites y la reproducción quedó fuera, vuelve a su inicio (para seguir ajustando con el bucle)
   function keepInSel() { if (S.secSel < 0 || !AU.playing) return; const r = secTimes(S.secs[S.secSel]), t = AU.time(); if (t < r.start || t > r.end - 0.1) { AU.seek(r.start); S.cur = -2; S.stepArm = true; } }
   function secMerge(i) { const a = S.secs[i - 1], x = S.secs[i]; if (!a || !x) return; a.beats += x.beats; S.secs.splice(i, 1); if (S.secSel >= i) S.secSel--; storeSections(); renderSections(); renderSecSheet(); }
+  // la sección elegida (o la que suena) va al Laboratorio con sus acordes y duraciones, en la tonalidad que suena
+  function sendSectionToLab() {
+    let i = S.secSel >= 0 ? S.secSel : S.secNow;
+    if (i == null || i < 0 || !S.secs[i]) { toast('Toca ▶ en una sección para elegirla'); return; }
+    if (typeof window._labReceive !== 'function') { toast('El Laboratorio no está disponible'); return; }
+    const x = S.secs[i], a = x.beat, b = x.beat + x.beats, tr = S.tr || 0, out = [];
+    S.song.chords.map(chordOf).forEach(c => {
+      const s0 = Math.max(a, c.beat), s1 = Math.min(b, c.beat + (c.beats || 1)); if (s1 <= s0) return;
+      if (c.root == null || c.quality === 'N' || c.label === 'N') { if (out.length) out[out.length - 1].beats += s1 - s0; return; }
+      const prev = out[out.length - 1];
+      if (prev && prev.pc === (c.root + tr + 12) % 12 && prev.quality === c.quality) prev.beats += s1 - s0;
+      else out.push({ pc: (c.root + tr + 12) % 12, quality: c.quality, beats: s1 - s0 });
+    });
+    if (!out.length) { toast('Esta sección no tiene acordes'); return; }
+    if (AU.playing) { AU.pause(); const pb = $('playBtn'); pb.textContent = '▶'; pb.setAttribute('aria-label', 'Reproducir'); }
+    closeSecSheet();
+    const k = S.song.key || {}, m = (S.song.tempo && S.song.tempo.meter) || 4;
+    window._labReceive({ chords: out, keyPc: ((k.tonic || 0) + tr + 12) % 12, mode: k.mode === 'minor' ? 'minor' : 'major', ts: m, bpm: Math.round((S.song.tempo && S.song.tempo.bpm) || 100),
+      label: (S.song.meta.title || 'Canción') + ' · ' + secName(x) });
+  }
   function secSplit() {
     const t = AU.time(), bs = barStarts(), beats = S.song.beats;
     const bi = TH.idxAt(bs.map(b => ({ s: beats[b] })), t + 0.05, o => o.s), at = bs[Math.max(0, bi)];
@@ -53751,6 +54010,7 @@ const AU = (() => {
     if (act === 'secmove') return secMove(+b.dataset.i, +v);
     if (act === 'secmerge') return secMerge(+b.dataset.i);
     if (act === 'secsplit') return secSplit();
+    if (act === 'sec2lab') { sendSectionToLab(); return; }
     if (act === 'secreset') { S.secs = S.secAuto.map(x => Object.assign({}, x)); S.secSel = -1; storeSections(); renderSections(); renderSecSheet(); toast('Secciones como las detectó el análisis'); return; }
     if (act === 'seek') { if (longFired) { longFired = false; return; } const c = S.song.chords[+b.dataset.ci]; const bar = b.closest('.toc-bar'); const bb = S.bars[+bar.dataset.bar]; AU.seek(b.dataset.cont === '1' ? S.song.beats[bb.start] : c.start); S.cur = -2; S.stepArm = true; S.stepNext = -1; return; }
     if (act === 'pick') return pick(+b.dataset.k);
@@ -55093,15 +55353,21 @@ const AU = (() => {
       if (sec && sec.style.display !== 'none'){ sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
       else if (typeof _labNote === 'function') _labNote('Aún no guardaste progresiones: usa «Guardar»');
     });
-    // lo que ya no va en «Más» queda guardado fuera de la vista (Transponer: ahora lo hace la tonalidad)
+    var toComp = el('button', { type: 'button', 'class': 'comp-action-btn' }, 'Enviar a Componer');
+    toComp.addEventListener('click', function(){ if (window.labSendToComposer) window.labSendToComposer(); });
+    var progBtn = el('button', { type: 'button', 'class': 'comp-action-btn' }, 'Una progresión conocida');
+    progBtn.addEventListener('click', function(){ if (window.setMode) window.setMode('progressions'); });
+    // lo que ya no va en «Más» queda guardado fuera de la vista: Transponer (lo hace la tonalidad), Transformar y
+    // Rearmonizar (ahora están dentro de «Variar»)
     if (tp) hold.appendChild(tp);
+    if (ex){ [ex.querySelector('button[onclick="labTransformOpen()"]'), ex.querySelector('button[onclick="sendGenToReharm()"]')].forEach(function(b){ if (b) hold.appendChild(b); }); }
     [document.getElementById('lv-toggle-btn'), document.getElementById('lab-tab-btn')].forEach(function(b){ if (b) hold.appendChild(b); });
     if (ex){
       var pick = function(s){ return ex.querySelector(s); };
       var G = [
-        ['Editar', [pick('button[onclick="labTransformOpen()"]'), pick('button[onclick="labImportOpen()"]')]],
+        ['Empezar desde', [pick('button[onclick="labImportOpen()"]'), progBtn]],
         ['Practicar', [jam, subRow]],
-        ['Guardar y enviar', [save, mine, st, pick('button[onclick="sendGenToReharm()"]'), pick('button[onclick="labOpenPDFModal()"]')]]
+        ['Guardar y enviar', [save, mine, st, toComp, pick('button[onclick="labOpenPDFModal()"]')]]
       ];
       Array.prototype.slice.call(ex.childNodes).forEach(function(c){ if (c.nodeType !== 1) ex.removeChild(c); });
       G.forEach(function(g){
@@ -55116,6 +55382,8 @@ const AU = (() => {
       bar.parentNode.insertBefore(ex, bar.nextSibling);
     }
     var note = document.getElementById('lab-note'); if (note && ex) ex.parentNode.insertBefore(note, ex.nextSibling);
+    var vers = el('div', { id: 'lab-versions', 'class': 'lab-versions', role: 'group', 'aria-label': 'Versiones' }); vers.hidden = true;
+    if (note) note.parentNode.insertBefore(vers, note.nextSibling);
     if (tools) new MutationObserver(function(){
       var open = !!(ex && ex.classList.contains('open'));
       if (tools.textContent !== '⋯') tools.textContent = '⋯';
