@@ -5008,6 +5008,44 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
 #panel-generator .lab-bar-dense .canvas-cell-name{font-size:13px!important;white-space:normal;word-break:break-all;line-height:1.1}
 #panel-generator .lab-bar-dense .canvas-cell-fn{font-size:12px!important}
 #panel-generator .lab-bar-dense .lab-tie-name{font-size:12px;white-space:normal;word-break:break-all}
+
+/* ══ Rearmonizar (como un músico) ══ */
+#panel-reharmonize .rh2{margin:0 0 16px;padding:14px;border:1px solid var(--ink4);border-radius:14px;background:var(--ink2)}
+#panel-reharmonize .rh2-src{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+#panel-reharmonize .rh2-src b{display:block;font:600 16px Inter,sans-serif;color:var(--fg)}
+#panel-reharmonize .rh2-src span{font-size:13px;color:var(--fg2)}
+#panel-reharmonize .rh2-empty{margin:0;font-size:14px;color:var(--fg2)}
+#panel-reharmonize .rh2-opts{display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:10px}
+#panel-reharmonize .rh2-fld{display:flex;flex-direction:column;gap:4px}
+#panel-reharmonize .rh2-fld > span{font-size:13px;color:var(--fg2)}
+#panel-reharmonize #rh2-style{min-height:44px;font-size:15px;background:var(--ink3);color:var(--fg);border:1px solid var(--ink4);border-radius:10px;padding:0 12px}
+#panel-reharmonize .reharm-add{min-height:44px}
+#panel-reharmonize .rh2-seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--ink4);border-radius:12px;overflow:hidden}
+#panel-reharmonize .rh2-seg button{min-height:44px;border:0;background:var(--ink3);color:var(--fg2);font:600 14px Inter,sans-serif;cursor:pointer}
+#panel-reharmonize .rh2-seg button[aria-pressed="true"]{background:var(--ink5);color:var(--fg)}
+#panel-reharmonize .rh2-acts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+#panel-reharmonize .rh2-acts[hidden]{display:none}
+#panel-reharmonize .rh2-note{margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--fg2)}
+#panel-reharmonize .rh2-sum{margin:6px 0 10px;font-size:14px;color:var(--fg)}
+#panel-reharmonize .rh2-sec{margin:14px 0 6px;font:600 14px Inter,sans-serif;color:var(--fg2)}
+#panel-reharmonize .rh2-row{display:grid;grid-template-columns:minmax(0,1fr) 20px minmax(0,1.4fr) auto;align-items:center;gap:6px 8px;padding:8px 0;border-top:1px solid var(--ink3)}
+#panel-reharmonize .rh2-o,#panel-reharmonize .rh2-n{font:600 16px Inter,sans-serif;color:var(--fg)}
+#panel-reharmonize .rh2-o small,#panel-reharmonize .rh2-ch small{display:block;font:400 12px Inter,sans-serif;color:var(--fg3)}
+#panel-reharmonize .rh2-n{display:flex;flex-wrap:wrap;gap:4px 10px}
+#panel-reharmonize .rh2-chg .rh2-n{color:var(--gold)}
+#panel-reharmonize .rh2-off .rh2-n{color:var(--fg3);text-decoration:line-through}
+#panel-reharmonize .rh2-same .rh2-o,#panel-reharmonize .rh2-same .rh2-n{color:var(--fg2);font-weight:500}
+#panel-reharmonize .rh2-arrow{color:var(--fg3);text-align:center}
+#panel-reharmonize .rh2-use{display:flex;align-items:center;gap:6px;min-height:44px;font-size:13px;color:var(--fg2)}
+#panel-reharmonize .rh2-use input{width:20px;height:20px}
+#panel-reharmonize .rh2-why{grid-column:1/-1;font-size:13px;line-height:1.45;color:var(--fg2)}
+#panel-reharmonize .rh2-why b{color:var(--fg)}
+#panel-reharmonize .rh2-risk{font-style:normal;margin-left:4px;padding:1px 8px;border-radius:999px;border:1px solid var(--ink5);font-size:12px;white-space:nowrap}
+#panel-reharmonize .rh2-r1,#panel-reharmonize .rh2-r2{border-color:var(--gold);color:var(--gold)}
+#panel-reharmonize .rh2-h{margin:4px 0 8px;font:600 15px Inter,sans-serif;color:var(--fg)}
+#panel-reharmonize #rh2-builder[hidden]{display:none}
+#panel-reharmonize .rh2-old{margin-top:16px}
+#panel-reharmonize .rh2-old summary{min-height:44px;display:flex;align-items:center;font:600 14px Inter,sans-serif;color:var(--fg2);cursor:pointer}
 </style>
 </head>
 <body>
@@ -5502,9 +5540,40 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
 
   <div class="reharm-header">
     <h2>Rearmonizar</h2>
-    <p class="mod-sub">Guía de técnicas de rearmonización del jazz y la armonía moderna: qué hace cada una y cómo suena (lo que cambia queda en dorado). Para probarlas sobre tu propia progresión, usa «Variar» en el Laboratorio.</p>
+    <p class="mod-sub">Rearmoniza una canción o una progresión como lo haría un músico: elige el estilo y cuánto cambiar, escucha la propuesta, quédate con los cambios que te gusten y tócala sobre tu canción en Tocar.</p>
   </div>
 
+  <section id="rh2" class="rh2" aria-label="Rearmonizar">
+    <div class="rh2-src" id="rh2-src"></div>
+    <div class="rh2-opts">
+      <label class="rh2-fld"><span>Estilo</span>
+        <select id="rh2-style">
+          <option value="jazz">Jazz</option><option value="bossa">Bossa nova</option><option value="neosoul">Neo-soul / R&amp;B</option>
+          <option value="gospel">Gospel</option><option value="pop">Pop moderno</option><option value="rock">Rock</option>
+        </select></label>
+      <div class="rh2-fld"><span>Cuánto cambiar</span>
+        <div class="rh2-seg" role="group" aria-label="Cuánto cambiar">
+          <button type="button" data-rhint="sutil" aria-pressed="false">Sutil</button>
+          <button type="button" data-rhint="moderada" aria-pressed="true">Moderada</button>
+          <button type="button" data-rhint="audaz" aria-pressed="false">Audaz</button>
+        </div></div>
+    </div>
+    <div class="rh2-acts">
+      <button type="button" class="lab-btn lab-btn-main" data-rh2="go">Rearmonizar</button>
+      <button type="button" class="lab-btn" data-rh2="again">Otra propuesta</button>
+    </div>
+    <p class="rh2-note">Sin la melodía, cada cambio conserva la 3.ª y otra nota del acorde original; los que no, se marcan para revisarlos de oído.</p>
+    <div id="rh2-res" class="rh2-res"></div>
+    <div id="rh2-acts2" class="rh2-acts" hidden>
+      <button type="button" class="lab-btn" data-rh2play="orig">▶ Original</button>
+      <button type="button" class="lab-btn lab-btn-main" data-rh2play="new">▶ Rearmonizada</button>
+      <button type="button" class="lab-btn" id="rh2-tocar" data-rh2="tocar" hidden>Tocar con estos acordes</button>
+      <button type="button" class="lab-btn" data-rh2="lab">Llevar al Laboratorio</button>
+    </div>
+  </section>
+
+  <div id="rh2-builder">
+  <h3 class="rh2-h">Progresión de partida</h3>
   <div class="row" style="margin-bottom:10px;">
     <span class="ctrl-lbl">Tonalidad</span>
     <select class="key-sel" id="reharm-key-sel" onchange="renderReharm()" aria-label="Tonalidad">
@@ -5544,6 +5613,9 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
     </div>
   </div>
 
+  </div>
+
+  <details class="rh2-old"><summary>Técnicas una por una (para estudiarlas)</summary>
   <div id="reharm-result">
     <div class="row" style="margin-bottom:8px;flex-wrap:wrap;gap:6px;">
       <button class="play-btn" id="play-reharm-btn" onclick="togglePlayReharm()">▶ Original</button>
@@ -5574,24 +5646,7 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
     <div id="reharm-techs"></div>
   </div>
 
-  <!-- ── Reharmonización completa con motor ── -->
-  <div id="reharm-motor-section" style="margin-top:12px;padding:10px;background:var(--ink3);border:1.5px solid rgba(155,110,243,.3);border-radius:8px;display:none;">
-    <div class="rh-motor-t">Rearmonización completa con el motor del Compositor</div>
-    <div class="rh-motor-d">Regenera toda la progresión con distintos énfasis armónicos.</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
-      <button class="pill" onclick="reharmWithMotor('modal')">Modal</button>
-      <button class="pill" onclick="reharmWithMotor('jazz')">Jazz</button>
-      <button class="pill" onclick="reharmWithMotor('gospel')">Gospel</button>
-      <button class="pill" onclick="reharmWithMotor('chromatic')">Cromático</button>
-    </div>
-    <div id="reharm-motor-result" style="display:none;">
-      <div id="reharm-motor-chips" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;"></div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="play-btn rh-motor-play" onclick="playMotorReharm()">▶ Escuchar</button>
-        <button class="action-btn" onclick="sendMotorReharmToCanvas()">Llevar al Laboratorio</button>
-      </div>
-    </div>
-  </div>
+  </details>
 
 </div><!-- end reharmonize -->
 
@@ -5686,6 +5741,8 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
       <div class="toc-secrow">
         <button class="toc-btn" data-tact="secloop" id="toc-secLoop" aria-pressed="false">Repetir la sección</button>
         <button class="toc-btn" data-tact="secall" id="toc-secAll" hidden>Toda la canción</button>
+        <button class="toc-btn" data-tact="song2rh">Rearmonizar</button>
+        <button class="toc-btn" data-tact="rhtoggle" id="toc-rhToggle" hidden>Ver los originales</button>
       </div>
       <p class="toc-sechint" id="toc-secHint">Toca una sección para escucharla sola. Las secciones con la misma letra suenan igual. Los nombres son una sugerencia: cámbialos en Editar.</p>
     </div>
@@ -11715,7 +11772,7 @@ function reharmonize(chords, key, mode){
 
   // 1. Tritone Substitution — only on real dominants
   const tritSub = chords.map(ch => {
-    if(_isDom(ch.chordId)){
+    if(_isDom(ch.chordId) && _ni2(ch.root) !== _ni2(key)){
       const nr=_np2((_ni2(ch.root)+6)%12);
       return Object.assign({},ch,{root:nr,chordId:'7',display:nr+'7',label:'♭II7',changed:true,sp:[_ni2(ch.root),4]});
     }
@@ -43990,6 +44047,13 @@ function labVary(){
     list.unshift({kind: 'trf', level: 'style', name: 'Sustituciones del estilo (' + gl + ')', why: 'Cambia algunos acordes por los típicos del estilo.'});
     list.unshift({kind: 'trf', level: 'color', name: 'Color del estilo (' + gl + ')', why: 'Mismas fundamentales; cambia solo la cualidad (7.ª, 9.ª…).'});
   }
+  if(window.RH){
+    var _st = (window.RH_STYLE_OF ? window.RH_STYLE_OF(g) : 'pop');
+    ['moderada', 'audaz'].forEach(function(it){
+      list.unshift({kind: 'rh', intensity: it, style: _st, name: 'Rearmonizar todo (' + (it === 'audaz' ? 'audaz' : 'moderada') + ')',
+        why: 'Como un músico: elige dónde cambiar y combina técnicas del estilo; conserva la 3.ª de cada acorde siempre que puede.'});
+    });
+  }
   _genPushUndo();
   _labVary = {orig: _labSnap(), list: list, pick: -1};
   _labVaryRender();
@@ -44012,7 +44076,15 @@ function labVaryPick(i){
   if(!_labVary) return; var t = _labVary.list[i]; if(!t) return;
   var locks = _labCollectLocks();
   _labRestore(_labVary.orig);
-  if(t.kind === 'reharm'){
+  if(t.kind === 'rh'){
+    var key0 = document.getElementById('canvas-key').value || 'C', mode0 = document.getElementById('canvas-mode').value || 'major', ts0 = parseInt(document.getElementById('gen-ts').value) || 4;
+    var evs = _labEvents().map(function(c){ var bm = /\/([A-G][#b♯♭]?)$/.exec(c.display || ''); return {pc: _labPc(c.root), id: c.chordId, bass: bm ? _labPc(bm[1]) : null, beats: c.beats || ts0, sec: 0, _lock: c._lock}; });
+    var r = RH.reharm({events: evs, keyPc: _labPc(key0), mode: /minor|dorian|phrygian/.test(mode0) ? 'minor' : 'major', ts: ts0}, {style: t.style, intensity: t.intensity, seed: (t._seed = (t._seed || 0) + 1)});
+    var seq = [];
+    r.forEach(function(x, j){ (x.tech && !evs[j]._lock ? x.chords : [x.orig]).forEach(function(c){ var ch = _labMkChord(c.pc, c.id, key0, c.beats); if(c.bass != null) ch.display += '/' + NOTE_SHARP[c.bass]; if(evs[j]._lock && !x.tech) ch._lock = true; if(evs[j]._lock) ch._lock = true; seq.push(ch); }); });
+    var tb = seq.reduce(function(a, c){ return a + c.beats; }, 0);
+    _canvasBars = Math.max(_canvasBars, Math.ceil(tb / ts0)); _labApplyLayout(_labLayout(seq, ts0, _canvasBars));
+  } else if(t.kind === 'reharm'){
     if(!t.res) return;
     var ts = parseInt(document.getElementById('gen-ts').value) || 4, totalB = t.res.reduce(function(a, c){ return a + c.beats; }, 0);
     var bars = Math.max(_canvasBars, Math.ceil(totalB / ts));
@@ -50448,6 +50520,8 @@ window.fmDeleteSection = fmDeleteSection;
       <button class="toc-btn" data-tact="secloop" id="toc-secLoop2" aria-pressed="false">Repetir la sección</button>
       <button class="toc-btn" data-tact="secall" id="toc-secAll2" hidden>Toda la canción</button>
       <button class="toc-btn" data-tact="sec2lab" id="toc-sec2lab">Llevar al Laboratorio</button>
+      <button class="toc-btn" data-tact="sec2rh" id="toc-sec2rh">Rearmonizar esta sección</button>
+      <button class="toc-btn" data-tact="song2rh">Rearmonizar la canción</button>
     </div>
     <div class="toc-seclist" id="toc-secList"></div>
     <div class="toc-lbl toc-secnlbl">Nombres de las letras</div>
@@ -53289,7 +53363,7 @@ const AU = (() => {
   try { S.step = localStorage.getItem('toc:step') === '1'; } catch (e) {}
   const storeKey = () => 'tocar:' + S.song.meta.title + ':' + Math.round(S.song.meta.duration);
   const fixKey = () => storeKey() + (S.chartOn ? ':fix-cifra' : ':fix');
-  const chordOf = (c) => S.fixes[c.beat] ? Object.assign({}, c, S.fixes[c.beat]) : c;
+  const chordOf = (c) => (S.fixes[c.beat] && !c._rh) ? Object.assign({}, c, S.fixes[c.beat]) : c;   // los acordes rearmonizados no toman las correcciones
   const key = () => S.song.key;
   const flatsFor = shift => TH.useFlats(key().tonic + shift, key().mode);
   const nm = (c, shift) => TH.name(chordOf(c), shift, flatsFor(shift), S.level);
@@ -53398,7 +53472,7 @@ const AU = (() => {
       else await AU.load(await S.audioFile.arrayBuffer());
     }
     catch (e) { toast('No pude leer ese audio'); ready(); return; }
-    restore(); S.cur = -2; S.curBar = -1;
+    restore(); S.cur = -2; S.curBar = -1; S.rh = null;
     S.audioChords = S.song.chords;
     try { const ct = localStorage.getItem(storeKey() + ':cifra'); if (ct) { const o = JSON.parse(ct); S.abbr = !!o.abbr; $('chartIn').value = o.text; applyChart(o.text, true); } } catch (e) {}
     S.capo = TH.bestCapo(S.song.chords.map(chordOf), S.tr);
@@ -53479,6 +53553,8 @@ const AU = (() => {
     const l = $('secLoop2'); if (l) l.setAttribute('aria-pressed', String(S.secLoop));
     const tl = $('sec2lab'), ti = sec2labIdx(), tv = ti >= 0 ? 'Llevar «' + LET[S.secs[ti].group % 26] + ' · ' + secName(S.secs[ti]) + '» al Laboratorio' : 'Llevar al Laboratorio';
     if (tl && tl.textContent !== tv) tl.textContent = tv;
+    const tr2 = $('sec2rh'), tv2 = ti >= 0 ? 'Rearmonizar «' + LET[S.secs[ti].group % 26] + ' · ' + secName(S.secs[ti]) + '»' : 'Rearmonizar esta sección';
+    if (tr2 && tr2.textContent !== tv2) tr2.textContent = tv2;
     const a = $('secAll2'); if (a) a.hidden = S.secSel < 0;
     document.querySelectorAll('#toc-secList .toc-secitem').forEach((r, i) => r.classList.toggle('toc-sel', i === S.secSel));
   }
@@ -53534,6 +53610,75 @@ const AU = (() => {
     const k = S.song.key || {}, m = (S.song.tempo && S.song.tempo.meter) || 4;
     window._labReceive({ chords: out, keyPc: ((k.tonic || 0) + tr + 12) % 12, mode: k.mode === 'minor' ? 'minor' : 'major', ts: m, bpm: Math.round(((S.song.tempo && S.song.tempo.bpm) || 100) * (S.rate || 1)),
       label: (S.song.meta.title || 'Canción') + ' · ' + secName(x) });
+  }
+  // ── Rearmonizar: manda la canción (o un tramo) con sus acordes, duraciones y secciones, en el tono que suena ──
+  const RHQ = { maj:'maj', min:'min', '7':'7', maj7:'maj7', min7:'min7', hdim7:'m7b5', dim:'dim', dim7:'dim7', minmaj7:'mMaj7', aug:'aug', sus2:'sus2', sus4:'sus4', maj6:'6', min6:'min6' };
+  function sendToReharm(a, b, label) {
+    if (typeof window._rhReceive !== 'function') { toast('Rearmonizar no está disponible'); return; }
+    const tr = S.tr || 0, ev = [], secs = [], src = (S.rh && S.rh.on) ? S.rh.orig : S.song.chords;
+    const secAt = beat => { const k = (S.secs || []).findIndex(x => beat >= x.beat && beat < x.beat + x.beats); return k; };
+    src.map(chordOf).forEach(c => {
+      const s0 = Math.max(a, c.beat), s1 = Math.min(b, c.beat + (c.beats || 1)); if (s1 <= s0) return;
+      const k = secAt(s0), si = k < 0 ? 0 : k;
+      if (c.root == null || c.quality === 'N') { if (ev.length) ev[ev.length - 1].beats += s1 - s0; return; }
+      const pc = (c.root + tr + 120) % 12, id = RHQ[c.quality] || 'maj', bass = (c.bass != null && c.bass !== c.root) ? (c.bass + tr + 120) % 12 : null;
+      const p = ev[ev.length - 1];
+      if (p && p.pc === pc && p.id === id && p.bass === bass && p.secIdx === si) p.beats += s1 - s0;
+      else ev.push({ pc, id, bass, beats: s1 - s0, secIdx: si });
+    });
+    if (!ev.length) { toast('No hay acordes en ese tramo'); return; }
+    // secciones del tramo, en orden, con su letra para repetir igual lo que se repite
+    const order = [];
+    ev.forEach(e => { if (order.indexOf(e.secIdx) < 0) order.push(e.secIdx); });
+    ev.forEach(e => { e.sec = order.indexOf(e.secIdx); const x = S.secs && S.secs[e.secIdx]; e.group = x ? x.group : null; });
+    order.forEach(k => { const x = S.secs && S.secs[k]; secs.push({ name: x ? LET[x.group % 26] + ' · ' + secName(x) : 'Canción' }); });
+    if (AU.playing) { AU.pause(); const pb = $('playBtn'); pb.textContent = '▶'; pb.setAttribute('aria-label', 'Reproducir'); }
+    const k = S.song.key || {};
+    window._rhReceive({ events: ev, keyPc: ((k.tonic || 0) + tr + 12) % 12, mode: k.mode === 'minor' ? 'minor' : 'major',
+      ts: (S.song.tempo && S.song.tempo.meter) || 4, bpm: Math.round(((S.song.tempo && S.song.tempo.bpm) || 90) * (S.rate || 1)),
+      sections: secs, source: 'tocar', range: { a, b }, tr, label: (S.song.meta.title || 'Canción') + ' · ' + label });
+  }
+  // vuelve con los acordes rearmonizados: reemplazan a los originales en ese tramo (en los mismos tiempos)
+  const SUF = id => { const d = (typeof ALL_CHORDS !== 'undefined') && ALL_CHORDS.find(x => x.id === id); return d ? d.sym : ''; };
+  const TQ = id => { const d = (typeof ALL_CHORDS !== 'undefined') && ALL_CHORDS.find(x => x.id === id), f = d ? d.f : [0,4,7], h = x => f.indexOf(x) >= 0;
+    if (h(3) && h(6)) return h(10) ? 'hdim7' : (h(9) ? 'dim7' : 'dim');
+    if (h(4) && h(8)) return 'aug';
+    if (h(4)) return h(10) ? '7' : h(11) ? 'maj7' : h(9) ? 'maj6' : 'maj';
+    if (h(3)) return h(10) ? 'min7' : h(11) ? 'minmaj7' : h(9) ? 'min6' : 'min';
+    return h(5) ? 'sus4' : 'sus2'; };
+  function useReharm(o) {
+    if (!S.started || !o || !o.range) return;
+    if (!S.rh) S.rh = { orig: S.song.chords.slice(), chords: null, on: true };
+    const base = (S.rh.chords || S.rh.orig).slice(), a = o.range.a, b = o.range.b, tr = o.tr || 0, B = S.song.beats, dur = S.song.meta.duration;
+    const tm = beat => beat < B.length ? B[beat] : dur;
+    const out = [];
+    base.forEach(c => {
+      const e = c.beat + (c.beats || 1);
+      if (e <= a || c.beat >= b) { out.push(c); return; }
+      if (c.beat < a) out.push(Object.assign({}, c, { beats: a - c.beat, end: tm(a) }));
+      if (e > b) out.push(Object.assign({}, c, { beat: b, beats: e - b, start: tm(b) }));
+    });
+    o.events.forEach(ev => {
+      const beat = Math.round(a + ev.off), beats = Math.max(1, Math.round(ev.beats));
+      const root = (ev.pc - tr + 120) % 12, bass = ev.bass != null ? (ev.bass - tr + 120) % 12 : null, q = TQ(ev.id);
+      out.push({ beat, beats, start: tm(beat), end: tm(beat + beats), root, quality: q, suffix: SUF(ev.id), bass, _rh: true,
+        label: TH.name({ root, quality: q, bass }, 0, false, 'full'), tier: 'seguro', conf: 1, p: 1, alts: [] });
+    });
+    out.sort((x, y) => x.beat - y.beat);
+    S.rh.chords = out; S.rh.on = true; S.song.chords = out;
+    if (window.setMode) window.setMode('tocar');
+    S.cur = -2; buildBars(); renderControls(); syncRhToggle(); tick(true);
+    toast('Tocando con los acordes rearmonizados');
+  }
+  function toggleReharm() {
+    if (!S.rh || !S.rh.chords) return;
+    S.rh.on = !S.rh.on; S.song.chords = S.rh.on ? S.rh.chords : S.rh.orig;
+    S.cur = -2; buildBars(); renderControls(); syncRhToggle(); tick(true);
+    toast(S.rh.on ? 'Acordes rearmonizados' : 'Acordes originales');
+  }
+  function syncRhToggle() {
+    const b = $('rhToggle'); if (!b) return;
+    b.hidden = !(S.rh && S.rh.chords); b.textContent = S.rh && S.rh.on ? 'Ver los originales' : 'Ver los rearmonizados';
   }
   function secSplit() {
     const t = AU.time(), bs = barStarts(), beats = S.song.beats;
@@ -54060,6 +54205,9 @@ const AU = (() => {
     if (act === 'secmerge') return secMerge(+b.dataset.i);
     if (act === 'secsplit') return secSplit();
     if (act === 'sec2lab') { sendSectionToLab(); return; }
+    if (act === 'sec2rh') { const i = sec2labIdx(); if (i < 0) { toast('Toca ▶ en una sección para elegirla'); return; } const x = S.secs[i]; closeSecSheet(); sendToReharm(x.beat, x.beat + x.beats, secName(x)); return; }
+    if (act === 'song2rh') { if ($('secSheet') && !$('secSheet').classList.contains('toc-hidden')) closeSecSheet(); sendToReharm(0, S.song.beats.length, 'Toda la canción'); return; }
+    if (act === 'rhtoggle') { toggleReharm(); return; }
     if (act === 'secreset') { S.secs = S.secAuto.map(x => Object.assign({}, x)); S.secSel = -1; storeSections(); renderSections(); renderSecSheet(); toast('Secciones como las detectó el análisis'); return; }
     if (act === 'seek') { if (longFired) { longFired = false; return; } const c = S.song.chords[+b.dataset.ci]; const bar = b.closest('.toc-bar'); const bb = S.bars[+bar.dataset.bar]; AU.seek(b.dataset.cont === '1' ? S.song.beats[bb.start] : c.start); S.cur = -2; S.stepArm = true; S.stepNext = -1; return; }
     if (act === 'pick') return pick(+b.dataset.k);
@@ -54079,7 +54227,7 @@ const AU = (() => {
   seek.addEventListener('change', () => { S.dragging = false; AU.seek(seek.value / 1000 * AU.duration); S.cur = -2; S.stepArm = true; S.stepNext = -1; S.secSel = -1; renderSections(); });
   AU.onEnd = () => { $('playBtn').textContent = '▶'; };
   window.__TOCAR = { get started() { return !!S.started; }, pauseIfPlaying() { if (AU.playing) { AU.pause(); $('playBtn').textContent = '▶'; } }, setView, setStep, propagateFix, toast,  S, AU, start, openFix, tick, applyChart,
-    TH, chordOf, flatsFor, shapeShift, storeKey, store, renderBars, closeSheet, playSection, renderSections, redraw() { S.cur = -2; tick(true); } }; // ganchos de prueba
+    TH, chordOf, flatsFor, shapeShift, storeKey, store, renderBars, closeSheet, playSection, renderSections, useReharm, redraw() { S.cur = -2; tick(true); } }; // ganchos de prueba
 })();
 
 })();
@@ -56012,6 +56160,380 @@ const AU = (() => {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   window.__tocStage = { enter: enterStage, exit: exitStage, get on(){ return stageOn; }, openSheet: openSheet, openExplorer: openExplorer };
+})();
+
+</script>
+<script id="rh-engine">
+// ══════════════════════════════════════════════════════════════
+//  REARMONIZADOR — actúa como un músico: mira toda la progresión, decide dónde cambiar, combina técnicas según el
+//  estilo, cuida la melodía (sin melodía: conserva la 3.ª y otra nota del original) y repite igual lo que se repite.
+//  Entrada: eventos [{pc, id, bass, beats, sec}] (id = ALL_CHORDS) · tonalidad · modo · compás · secciones.
+// ══════════════════════════════════════════════════════════════
+(function(){
+'use strict';
+var mod = function(n){ return ((n % 12) + 12) % 12; };
+var defOf = function(id){ return ALL_CHORDS.find(function(c){ return c.id === id; }) || ALL_CHORDS[0]; };
+var pcsOf = function(pc, id){ return defOf(id).f.map(function(i){ return mod(pc + i); }); };
+function fam(id){
+  var f = defOf(id).f;
+  var has = function(x){ return f.indexOf(x) >= 0; };
+  if(has(3) && has(6)) return has(10) ? 'hdim' : 'dim';
+  if(has(4) && has(10)) return 'dom';
+  if(has(4)) return 'maj';
+  if(has(3)) return 'min';
+  return 'sus';
+}
+// la 3.ª (o la nota que hace de ella en un sus) y la nota más característica
+function thirdOf(pc, id){ var f = defOf(id).f; var t = f.indexOf(4) >= 0 ? 4 : f.indexOf(3) >= 0 ? 3 : (f.indexOf(5) >= 0 ? 5 : 2); return mod(pc + t); }
+// riesgo melódico sin melodía: 0 = conserva la 3.ª y otra nota; 1 = conserva al menos la fundamental o la 3.ª; 2 = casi nada en común
+function riskVs(o, n){
+  var A = pcsOf(o.pc, o.id), B = pcsOf(n.pc, n.id), common = A.filter(function(x){ return B.indexOf(x) >= 0; }).length;
+  var t = thirdOf(o.pc, o.id);
+  if(B.indexOf(t) >= 0 && common >= 2) return 0;
+  if(common >= 2 || B.indexOf(t) >= 0 || B.indexOf(o.pc) >= 0) return 1;
+  return 2;
+}
+// estilos: colores por familia y cuánto le gusta cada técnica
+var STY = {
+  jazz:   { label:'Jazz',            color:{maj:'maj7', min:'min7', dom:'9',     hdim:'m7b5', sus:'7sus4'}, w:{color:1,   tritone:1,   iiV:1,   secdom:.8, dimpass:.5, borrow:.4, relative:.5, backdoor:.6} },
+  bossa:  { label:'Bossa nova',      color:{maj:'maj7', min:'min7', dom:'9',     hdim:'m7b5', sus:'7sus4'}, w:{color:1,   tritone:.6,  iiV:.8,  secdom:.7, dimpass:.5, borrow:.5, relative:.5, backdoor:.4} },
+  neosoul:{ label:'Neo-soul / R&B',  color:{maj:'maj9', min:'min9', dom:'9',     hdim:'m7b5', sus:'9sus4'}, w:{color:1,   tritone:.5,  iiV:.5,  secdom:.5, dimpass:.2, borrow:.9, relative:.6, backdoor:.7} },
+  gospel: { label:'Gospel',          color:{maj:'maj7', min:'min7', dom:'9',     hdim:'m7b5', sus:'7sus4'}, w:{color:.7,  tritone:.4,  iiV:.6,  secdom:.9, dimpass:1,  borrow:.8, relative:.5, backdoor:.5} },
+  pop:    { label:'Pop moderno',     color:{maj:'add9', min:'min7', dom:'7sus4', hdim:'m7b5', sus:'sus2'},  w:{color:.6,  tritone:.1,  iiV:.3,  secdom:.5, dimpass:.2, borrow:.9, relative:.8, backdoor:.6} },
+  rock:   { label:'Rock',            color:{maj:'sus2', min:'min7', dom:'7',     hdim:'m7b5', sus:'sus4'},  w:{color:.3,  tritone:0,   iiV:.1,  secdom:.4, dimpass:.1, borrow:1,  relative:.6, backdoor:.8} }
+};
+var INT = {
+  sutil:    { gain:.9,  change:.45, risk:2.5, maxRisk:0, maxFrac:.25, minFrac:.1,  tw:.35 },
+  moderada: { gain:1.2, change:.25, risk:.8,  maxRisk:1, maxFrac:.5,  minFrac:.25, tw:.5 },
+  audaz:    { gain:1.5, change:.05, risk:.35, maxRisk:2, maxFrac:.85, minFrac:.45, tw:.6 }
+};
+var Q = { pc:0 };
+function name(c, kn){
+  var sp = (typeof _labSpellPc === 'function' && _labSpellPc(c.pc, kn, defOf(c.id).f, false)) || NOTE_SHARP[c.pc];
+  var s = sp + (defOf(c.id).sym || '');
+  if(c.bass != null){ var b = (typeof _labSpellPc === 'function' && _labSpellPc(c.bass, kn, null, true)) || NOTE_SHARP[c.bass]; s += '/' + b; }
+  return s.replace(/([A-G])b/g, '$1♭').replace(/([A-G])#/g, '$1♯');
+}
+function btcOf(c){
+  if(!window.__CMH) return -1;
+  var base = {maj:'maj', min:'min', dom:'7', hdim:'m7b5', dim:'dim7', sus:'maj'}[fam(c.id)];
+  var id = defOf(c.id).f.length >= 4 ? ({maj:'maj7', min:'min7', dom:'7', hdim:'m7b5', dim:'dim7', sus:'7'}[fam(c.id)]) : base;
+  try { return window.__CMH.mk(c.pc, id, 'x', '', 0).btc; } catch(e){ return -1; }
+}
+function trans(a, b){
+  var s = 0, x = btcOf(a), y = btcOf(b);
+  if(typeof CL !== 'undefined' && CL.progLogP && x >= 0 && y >= 0) s += .5 * (CL.progLogP(-1, x, y) + 2);
+  if(fam(a.id) === 'dom' && (mod(b.pc - a.pc) === 5 || mod(b.pc - a.pc) === 11)) s += .6;   // la dominante resuelve (por 5.ª o por semitono)
+  if(a.pc === b.pc && a.id === b.id) s -= .3;
+  return s;
+}
+// diatónicos del modo (tríadas y cuatríadas) para las sustituciones de la misma función
+function diatonic(kpc, mode){
+  var sc = (window.__CMH && window.__CMH.scales[mode]) || [0,2,4,5,7,9,11], out = [];
+  for(var d = 0; d < 7; d++){
+    var r = sc[d], iv = function(k){ return mod(sc[(d + k) % 7] - r); };
+    var t = [iv(2), iv(4)].join(','), s7 = [iv(2), iv(4), iv(6)].join(',');
+    var tri = {'4,7':'maj','3,7':'min','3,6':'dim'}[t], sev = {'4,7,11':'maj7','4,7,10':'7','3,7,10':'min7','3,6,10':'m7b5'}[s7];
+    if(sev) out.push({pc: mod(kpc + r), id: sev, deg: d}); else if(tri) out.push({pc: mod(kpc + r), id: tri, deg: d});
+  }
+  return out;
+}
+// candidatos para un acorde (o = original, n = el siguiente, p = el anterior)
+function candidates(o, n, ctx, anchor, p){
+  var S = STY[ctx.style] || STY.jazz, out = [], kpc = ctx.kpc, ts = ctx.ts, B = o.beats;
+  var keep = {chords:[o], tech:null, risk:0, w:0};
+  out.push(keep);
+  var add = function(chords, tech, w, why, riskOverride){
+    var r = riskOverride != null ? riskOverride : Math.max.apply(null, chords.map(function(c){ return riskVs(o, c); }));
+    out.push({chords: chords, tech: tech, risk: r, w: w, why: why});
+  };
+  var F = fam(o.id);
+  // 1. color del estilo (la misma fundamental; agrega 7.ª / 9.ª…)
+  // la nota que se agrega tiene que estar en la escala (o ya en el acorde): Amaj7 en Si menor pondría un G♯ contra el G
+  var scale = ((window.__CMH && window.__CMH.scales[ctx.mode]) || [0,2,4,5,7,9,11]).map(function(x){ return mod(kpc + x); });
+  var inKey = function(id){ var orig = pcsOf(o.pc, o.id); return pcsOf(o.pc, id).every(function(x){ return orig.indexOf(x) >= 0 || scale.indexOf(x) >= 0; }); };
+  var cid = S.color[F];
+  if(cid && !inKey(cid)){ var dia = diatonic(kpc, ctx.mode).find(function(d){ return d.pc === o.pc && defOf(d.id).f.length >= 4; }); cid = dia ? dia.id : null; }
+  if(cid && cid !== o.id && defOf(cid).f.length >= defOf(o.id).f.length && inKey(cid)){
+    var c1 = {pc:o.pc, id:cid, bass:o.bass, beats:B};
+    var sup = pcsOf(o.pc, o.id).every(function(x){ return pcsOf(o.pc, cid).indexOf(x) >= 0; });
+    add([c1], 'color', S.w.color * .45, 'color del estilo: las mismas notas y una más', sup ? 0 : 1);
+  }
+  if(anchor) return out;        // en los finales de sección y al empezar solo se colorea
+  var hasBass = o.bass != null && o.bass !== o.pc;   // un acorde con el bajo indicado es parte de una línea de bajo: solo se colorea o se prepara
+  // 2. sustituto diatónico de la misma función: relación de 3.ª (I↔vi↔iii, IV↔ii), comparte la 3.ª y otra nota.
+  //    A una dominante no se la sustituye así (pierde su tensión): para eso están el tritono y el disminuido.
+  if(F !== 'dom' && !hasBass) diatonic(kpc, ctx.mode).forEach(function(d){
+    if(d.pc === o.pc) return;
+    var iv = mod(d.pc - o.pc); if([3, 4, 8, 9].indexOf(iv) < 0) return;
+    if(d.pc === kpc) return;                                     // cambiar un acorde por la tónica le quita el movimiento
+    if((p && p.pc === d.pc) || (n && n.pc === d.pc)) return;     // ni repetir el vecino
+    var c = {pc:d.pc, id:d.id, beats:B};
+    if(riskVs(o, c) === 0) add([c], 'relative', S.w.relative * .6, 'sustituto diatónico: comparte la 3.ª y otra nota con el original');
+  });
+  // 3. sustituto de tritono de una dominante que resuelve (no la tónica de un blues)
+  if(F === 'dom' && n && mod(n.pc - o.pc) === 5 && o.pc !== kpc)
+    add([{pc:mod(o.pc + 6), id: S.color.dom === '9' ? '9' : '7', beats:B}], 'tritone', S.w.tritone, 'sustituto de tritono: comparte la 3.ª y la 7.ª y llega a ' + name(n, ctx.kn) + ' por semitono');
+  // 4. dominante secundaria en lugar del acorde, si el siguiente está una 4.ª arriba
+  if(!hasBass && n && mod(n.pc - o.pc) === 5 && F !== 'dom' && n.pc !== o.pc && fam(n.id) !== 'dim')
+    add([{pc:o.pc, id:'7', beats:B}], 'secdom', S.w.secdom * .8, 'dominante secundaria: ' + name({pc:o.pc, id:'7'}, ctx.kn) + ' prepara ' + name(n, ctx.kn));
+  // 5. backdoor: ♭VII7 antes de la tónica, en lugar de V o IV
+  if(n && n.pc === kpc && (o.pc === mod(kpc + 7) || o.pc === mod(kpc + 5)) && /major|mixolydian|lydian/.test(ctx.mode))
+    add([{pc:mod(kpc + 10), id:'7', beats:B}], 'backdoor', S.w.backdoor * .8, 'dominante backdoor (♭VII7): llega a la tónica desde abajo');
+  // 6. préstamo del menor: iv por IV
+  if(/major|mixolydian|lydian/.test(ctx.mode) && o.pc === mod(kpc + 5) && F === 'maj')
+    add([{pc:o.pc, id: defOf(o.id).f.length >= 4 ? 'min7' : 'min', beats:B}], 'borrow', S.w.borrow * .9, 'préstamo del menor: iv en lugar de IV');
+  if(/major|mixolydian|lydian/.test(ctx.mode) && o.pc === mod(kpc + 9) && F === 'min')
+    add([{pc:mod(kpc + 8), id:'maj7', beats:B}], 'borrow', S.w.borrow * .6, 'préstamo del menor: ♭VI en lugar de vi');
+  // 7. inserciones en un acorde de un compás o más: la segunda parte prepara el siguiente
+  // (en tiempos enteros: en 3/4 un compás se parte 2 + 1; la preparación nunca va hacia un disminuido)
+  if(n && B >= ts && n.pc !== o.pc && B >= 2 && fam(n.id) !== 'hdim' && fam(n.id) !== 'dim'){
+    var A = B >= 2 * ts ? ts : Math.floor(B / 2), head = {pc:o.pc, id:o.id, bass:o.bass, beats:B - A};
+    var nMin = fam(n.id) === 'min' || fam(n.id) === 'hdim';
+    var V = {pc:mod(n.pc + 7), id:'7', beats:A};
+    var risk2 = function(c){ return Math.min(riskVs(o, c), riskVs(n, c)); };     // al final del compás la melodía suele ir hacia el siguiente
+    if(o.pc !== V.pc) out.push({chords:[head, V], tech:'secdom', risk:risk2(V), w:S.w.secdom * .7, why:'dominante secundaria hacia ' + name(n, ctx.kn) + ' en la segunda parte'});
+    if(A >= 2 && o.pc !== mod(n.pc + 2) && o.pc !== V.pc){
+      var a1 = Math.ceil(A / 2), ii = {pc:mod(n.pc + 2), id: nMin ? 'm7b5' : 'min7', beats:a1}, V2 = {pc:V.pc, id: nMin ? '7b9' : '7', beats:A - a1};
+      out.push({chords:[head, ii, V2], tech:'iiV', risk:Math.max(risk2(ii), risk2(V2)), w:S.w.iiV * .8, why:'ii–V hacia ' + name(n, ctx.kn) + ' en la segunda parte'});
+    }
+    var sub = {pc:mod(n.pc + 1), id:'7', beats:A};
+    if(o.pc !== sub.pc) out.push({chords:[head, sub], tech:'tritone', risk:risk2(sub), w:S.w.tritone * .6, why:'aproximación por semitono: ' + name(sub, ctx.kn) + ' cae en ' + name(n, ctx.kn)});
+    if(mod(n.pc - o.pc) === 2){
+      var dm = {pc:mod(o.pc + 1), id:'dim7', beats:A};
+      out.push({chords:[head, dm], tech:'dimpass', risk:risk2(dm), w:S.w.dimpass * .8, why:'disminuido de paso: el bajo sube por semitono hacia ' + name(n, ctx.kn)});
+    }
+  }
+  return out;
+}
+function noise(seed, i, k){ if(!seed) return 0; var x = Math.sin(seed * 12.9898 + i * 78.233 + k * 37.719) * 43758.5453; return x - Math.floor(x); }
+// mejor camino sobre los acordes de un tramo
+function solveRun(ev, ctx, prevChord){
+  var I = INT[ctx.intensity] || INT.moderada, N = ev.length;
+  var C = ev.map(function(o, i){
+    var anchor = (i === 0 && ctx.anchorStart) || (o.secEnd && o.pc === ctx.kpc);
+    return candidates(o, ev[i + 1] || ctx.next || null, ctx, anchor, ev[i - 1] || null).filter(function(c){ return c.risk <= I.maxRisk; });
+  });
+  var best = [], back = [];
+  C.forEach(function(cs, i){
+    var B = [], P = [];
+    cs.forEach(function(c, k){
+      var base = (c.tech ? I.gain * c.w - I.change - I.risk * c.risk : 0) + .9 * noise(ctx.seed, i, k);
+      // dentro de la propuesta, las transiciones internas también cuentan
+      for(var z = 1; z < c.chords.length; z++) base += I.tw * trans(c.chords[z - 1], c.chords[z]) - (c.tech ? 0 : 0);
+      if(i === 0){ B.push(base + (prevChord ? I.tw * trans(prevChord, c.chords[0]) : 0)); P.push(-1); return; }
+      var bv = -1e9, bp = 0;
+      C[i - 1].forEach(function(pc, q){ var v = best[i - 1][q] + I.tw * trans(pc.chords[pc.chords.length - 1], c.chords[0]); if(v > bv){ bv = v; bp = q; } });
+      B.push(bv + base); P.push(bp);
+    });
+    best.push(B); back.push(P);
+  });
+  var pick = new Array(N), k = best[N - 1].indexOf(Math.max.apply(null, best[N - 1]));
+  for(var i = N - 1; i >= 0; i--){ pick[i] = C[i][k]; k = back[i][k]; }
+  // tope de cambios según la intensidad: se deshacen los de menor ganancia
+  var changed = pick.map(function(c, i){ return c.tech ? i : -1; }).filter(function(i){ return i >= 0; });
+  var cap = Math.max(1, Math.round(I.maxFrac * N));
+  if(changed.length > cap){
+    changed.sort(function(a, b){ return (I.gain * pick[a].w - I.risk * pick[a].risk) - (I.gain * pick[b].w - I.risk * pick[b].risk); });
+    changed.slice(0, changed.length - cap).forEach(function(i){ pick[i] = C[i][0]; });
+  }
+  // y un mínimo: si propuso muy poco, agrega las mejores opciones que quedan (las de más recurso primero)
+  var need = Math.round(I.minFrac * N) - pick.filter(function(c){ return c.tech; }).length;
+  if(need > 0){
+    var pool = [];
+    C.forEach(function(cs, i){ if(pick[i].tech) return; cs.forEach(function(c){ if(c.tech) pool.push({i: i, c: c, v: I.gain * c.w - I.risk * c.risk + (c.tech === 'color' ? -.3 : 0)}); }); });
+    pool.sort(function(a, b){ return b.v - a.v; });
+    var used = {};
+    pool.forEach(function(x){ if(need > 0 && !used[x.i]){ pick[x.i] = x.c; used[x.i] = 1; need--; } });
+  }
+  return pick;
+}
+// API: rearmoniza; devuelve [{orig, chords:[{pc,id,bass,beats}], tech, why, risk}] por acorde original
+window.RH = {
+  STY: STY, INT: INT, name: name, fam: fam,
+  reharm: function(input, opts){
+    opts = opts || {};
+    var kpc = input.keyPc, mode = input.mode || 'major', ts = input.ts || 4;
+    var kn = (typeof _labKeyName === 'function') ? _labKeyName(NOTE_SHARP[kpc], mode) : NOTE_SHARP[kpc];
+    var ev = input.events.map(function(e, i){ return Object.assign({}, e, {i: i}); });
+    // tramos = secciones (si no hay, todo es un tramo); el último acorde de cada tramo es «final de sección»
+    var runs = [], cur = [];
+    ev.forEach(function(e, i){ if(cur.length && e.sec !== ev[i - 1].sec){ runs.push(cur); cur = []; } cur.push(e); });
+    if(cur.length) runs.push(cur);
+    runs.forEach(function(r){ r[r.length - 1].secEnd = true; });
+    var cache = {}, out = new Array(ev.length), prev = null;
+    runs.forEach(function(r, ri){
+      var sig = (r[0].group != null ? r[0].group : 'x') + '|' + r.map(function(e){ return e.pc + e.id + ':' + e.beats; }).join(',');
+      var ctx = {kpc:kpc, mode:mode, ts:ts, kn:kn, style:opts.style || 'jazz', intensity:opts.intensity || 'moderada', seed:opts.seed || 0,
+                 anchorStart: ri === 0, next: runs[ri + 1] ? runs[ri + 1][0] : null};
+      var pick = cache[sig] || solveRun(r, ctx, prev);
+      if(r[0].group != null) cache[sig] = pick;                              // lo que se repite, igual
+      // una repetición con pequeñas diferencias (el análisis no siempre oye igual cada estrofa): donde el acorde y su
+      // lugar coinciden con la primera vez, se usa la misma decisión
+      var g = r[0].group;
+      if(g != null){
+        var memo = cache['g' + g], off = 0, offs = r.map(function(e){ var o = off; off += e.beats; return o; });
+        if(!memo){ cache['g' + g] = r.map(function(e, j){ return {off: offs[j], pc: e.pc, id: e.id, beats: e.beats, c: pick[j]}; }); }
+        else pick = pick.map(function(c, j){
+          var m = memo.find(function(x){ return x.off === offs[j] && x.pc === r[j].pc && x.id === r[j].id && x.beats === r[j].beats; });
+          if(!m) return c;
+          if(!m.c.tech) return {chords:[r[j]], tech:null, risk:0, w:0};
+          var to = m.c.chords.map(function(x){ return Object.assign({}, x); });
+          return {chords: to, tech: m.c.tech, risk: m.c.risk, w: m.c.w, why: m.c.why};
+        });
+      }
+      pick.forEach(function(c, j){
+        out[r[j].i] = {orig: r[j], chords: c.chords.map(function(x){ return Object.assign({}, x); }), tech: c.tech, why: c.why || '', risk: c.risk};
+      });
+      var last = pick[pick.length - 1]; prev = last.chords[last.chords.length - 1];
+    });
+    out.kn = kn;
+    return out;
+  }
+};
+})();
+
+</script>
+<script id="rh-ui">
+// ══════════════════════════════════════════════════════════════
+//  REARMONIZAR · pantalla: entrada (Tocar, Laboratorio o la progresión de partida) → estilo + intensidad →
+//  propuesta al lado del original, con cada cambio explicado y aceptable uno por uno → escuchar, tocar, llevar.
+// ══════════════════════════════════════════════════════════════
+(function(){
+'use strict';
+var ST = { src: null, res: null, use: [], seed: 0, style: 'jazz', intensity: 'moderada', playT: [], playing: null };
+var $ = function(id){ return document.getElementById(id); };
+var TECH = {color:'Color', relative:'Sustituto diatónico', tritone:'Tritono', secdom:'Dominante secundaria', backdoor:'Backdoor', borrow:'Préstamo', iiV:'ii–V', dimpass:'Disminuido de paso'};
+var RISK = ['seguro', 'revisa con la melodía', 'arriesgado'];
+var STYLE_OF = function(g){
+  g = g || '';
+  if(/bossa|samba|latin|son_|salsa|choro/.test(g)) return 'bossa';
+  if(/jazz|bebop|modal/.test(g)) return 'jazz';
+  if(/rnb|neo_soul|funk/.test(g)) return 'neosoul';
+  if(/gospel/.test(g)) return 'gospel';
+  if(/rock|grunge|punk|metal|indie|blues/.test(g)) return 'rock';
+  return 'pop';
+};
+window.RH_STYLE_OF = STYLE_OF;
+
+// entrada desde otro módulo: {events:[{pc,id,bass,beats,sec,group,off}], keyPc, mode, ts, bpm, sections:[{name}], source:'tocar'|'lab', label, range}
+window._rhReceive = function(o){
+  ST.src = o; ST.res = null; ST.use = []; ST.seed = 0;
+  if(window.setMode) window.setMode('reharmonize');
+  setTimeout(function(){ render(); go(); }, 60);
+};
+function inputFromBuilder(){
+  if(typeof RS === 'undefined' || !RS.chords || !RS.chords.length) return null;
+  var key = ($('reharm-key-sel') || {}).value || RS.key || 'C', mode = RS.mode || 'major';
+  return { events: RS.chords.map(function(c){ return { pc: nIdx(c.root), id: c.chordId, bass: null, beats: 4, sec: 0 }; }),
+           keyPc: nIdx(key), mode: /minor|dorian|phrygian/.test(mode) ? 'minor' : 'major', ts: 4, bpm: 90, source: 'builder', label: 'Progresión de partida' };
+}
+function input(){ return ST.src || inputFromBuilder(); }
+function finalEvents(){
+  if(!ST.res) return [];
+  var out = [];
+  ST.res.forEach(function(x, i){ (ST.use[i] && x.tech ? x.chords : [Object.assign({}, x.orig)]).forEach(function(c){ out.push(c); }); });
+  return out;
+}
+function go(again){
+  var inp = input(); if(!inp){ render(); return; }
+  if(again) ST.seed = (ST.seed || 0) + 1 + Math.floor(Math.random() * 97);
+  ST.res = RH.reharm(inp, { style: ST.style, intensity: ST.intensity, seed: ST.seed });
+  ST.use = ST.res.map(function(x){ return !!x.tech; });
+  render();
+}
+function nm(c){ return RH.name(c, ST.res ? ST.res.kn : 'C'); }
+function beatsTxt(b, ts){ return b === ts ? '' : '<small>' + (b % 1 ? b.toFixed(1) : b) + (b === 1 ? ' tiempo' : ' tiempos') + '</small>'; }
+function render(){
+  var box = $('rh2'); if(!box) return;
+  var inp = input();
+  var bld = $('rh2-builder'); if(bld) bld.hidden = !!ST.src;
+  var src = $('rh2-src');
+  if(src){
+    if(!inp) src.innerHTML = '<p class="rh2-empty">Trae una canción desde Tocar (o una sección), una progresión del Laboratorio, o arma una abajo.</p>';
+    else {
+      var n = inp.events.length, bars = Math.round(inp.events.reduce(function(a, e){ return a + e.beats; }, 0) / (inp.ts || 4));
+      src.innerHTML = '<div><b>' + (inp.label || 'Progresión') + '</b><span>' + n + ' acordes · ' + bars + ' compases · ' + (inp.ts || 4) + '/4</span></div>'
+        + (ST.src ? '<button type="button" class="lab-btn" data-rh2="clear">Usar otra</button>' : '');
+    }
+  }
+  [].forEach.call(document.querySelectorAll('[data-rhint]'), function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-rhint') === ST.intensity)); });
+  var sel = $('rh2-style'); if(sel && sel.value !== ST.style) sel.value = ST.style;
+  var res = $('rh2-res'), acts = $('rh2-acts2');
+  if(!ST.res || !inp){ if(res) res.innerHTML = ''; if(acts) acts.hidden = true; return; }
+  acts.hidden = false;
+  var tocarBtn = $('rh2-tocar'); if(tocarBtn) tocarBtn.hidden = !(ST.src && ST.src.source === 'tocar');
+  var ts = inp.ts || 4, changes = ST.res.filter(function(x){ return x.tech; }), safe = changes.filter(function(x){ return x.risk === 0; }).length;
+  var pl = function(n, a, b){ return n + ' ' + (n === 1 ? a : b); };
+  var html = '<p class="rh2-sum"><b>' + pl(changes.length, 'cambio', 'cambios') + '</b> de ' + pl(ST.res.length, 'acorde', 'acordes')
+    + (changes.length ? ' · ' + pl(safe, 'seguro', 'seguros') : ' · nada que cambiar con esta intensidad; prueba «Otra propuesta» o más intensidad')
+    + (changes.length - safe ? ', ' + (changes.length - safe) + ' para revisar con la melodía' : '') + '</p>';
+  var lastSec = null;
+  ST.res.forEach(function(x, i){
+    var sec = x.orig.sec;
+    if(inp.sections && sec !== lastSec){ html += '<h4 class="rh2-sec">' + ((inp.sections[sec] && inp.sections[sec].name) || 'Sección') + '</h4>'; lastSec = sec; }
+    var orig = nm(x.orig) + beatsTxt(x.orig.beats, ts);
+    if(!x.tech){ html += '<div class="rh2-row rh2-same"><span class="rh2-o">' + orig + '</span><span class="rh2-arrow" aria-hidden="true">=</span><span class="rh2-n">' + nm(x.orig) + '</span></div>'; return; }
+    var nw = x.chords.map(function(c){ return '<span class="rh2-ch">' + nm(c) + beatsTxt(c.beats, ts) + '</span>'; }).join('');
+    html += '<div class="rh2-row rh2-chg' + (ST.use[i] ? '' : ' rh2-off') + '">'
+      + '<span class="rh2-o">' + orig + '</span><span class="rh2-arrow" aria-hidden="true">→</span><span class="rh2-n">' + nw + '</span>'
+      + '<label class="rh2-use"><input type="checkbox" data-rh2use="' + i + '"' + (ST.use[i] ? ' checked' : '') + '> Usar</label>'
+      + '<span class="rh2-why"><b>' + (TECH[x.tech] || x.tech) + '</b> · ' + x.why + ' <i class="rh2-risk rh2-r' + x.risk + '">' + RISK[x.risk] + '</i></span></div>';
+  });
+  res.innerHTML = html;
+}
+// ── escuchar: los acordes en su duración, al tempo de la entrada ──
+function stop(){ ST.playT.forEach(clearTimeout); ST.playT = []; ST.playing = null; [].forEach.call(document.querySelectorAll('[data-rh2play]'), function(b){ b.textContent = b.getAttribute('data-rh2play') === 'orig' ? '▶ Original' : '▶ Rearmonizada'; }); }
+function play(which){
+  if(ST.playing === which){ stop(); return; }
+  stop();
+  var inp = input(); if(!inp || !ST.res) return;
+  var list = which === 'orig' ? ST.res.map(function(x){ return x.orig; }) : finalEvents();
+  var spb = 60 / (inp.bpm || 90), t = 0;
+  var go1 = function(){
+    list.forEach(function(c){
+      ST.playT.push(setTimeout(function(){ try { playChordAudio(NOTE_SHARP[c.pc], c.id, 'standard', 0).catch(function(){}); } catch(e){} }, t * 1000));
+      t += c.beats * spb;
+    });
+    ST.playT.push(setTimeout(stop, t * 1000 + 300));
+  };
+  ST.playing = which;
+  var b = document.querySelector('[data-rh2play="' + which + '"]'); if(b) b.textContent = '❚❚ Parar';
+  if(typeof _ensureAudio === 'function') _ensureAudio().then(go1).catch(go1); else go1();
+}
+// ── llevar el resultado ──
+function toTocar(){
+  var inp = input(); if(!inp || inp.source !== 'tocar' || !window.__TOCAR || !window.__TOCAR.useReharm) return;
+  stop();
+  var off = 0, evs = finalEvents().map(function(c){ var e = { off: off, beats: c.beats, pc: c.pc, id: c.id, bass: c.bass }; off += c.beats; return e; });
+  window.__TOCAR.useReharm({ range: inp.range, tr: inp.tr || 0, events: evs, label: inp.label });
+}
+function toLab(){
+  var inp = input(); if(!inp || typeof window._labReceive !== 'function') return;
+  stop();
+  window._labReceive({ chords: finalEvents().map(function(c){ return { pc: c.pc, quality: c.id, bass: c.bass, beats: c.beats }; }),
+    keyPc: inp.keyPc, mode: inp.mode, ts: inp.ts || 4, bpm: inp.bpm || 90, label: 'Rearmonizada · ' + (inp.label || '') });
+}
+document.addEventListener('click', function(e){
+  var t = e.target.closest && e.target.closest('[data-rhint],[data-rh2],[data-rh2play]');
+  if(!t || !$('rh2') || !$('rh2').contains(t)) return;
+  if(t.hasAttribute('data-rhint')){ ST.intensity = t.getAttribute('data-rhint'); if(input()) go(); else render(); return; }
+  if(t.hasAttribute('data-rh2play')){ play(t.getAttribute('data-rh2play')); return; }
+  var a = t.getAttribute('data-rh2');
+  if(a === 'go') go(); else if(a === 'again') go(true); else if(a === 'tocar') toTocar(); else if(a === 'lab') toLab();
+  else if(a === 'clear'){ ST.src = null; ST.res = null; stop(); render(); }
+});
+document.addEventListener('change', function(e){
+  if(e.target.id === 'rh2-style'){ ST.style = e.target.value; if(input()) go(); return; }
+  var u = e.target.getAttribute && e.target.getAttribute('data-rh2use');
+  if(u != null){ ST.use[+u] = e.target.checked; stop(); render(); }
+});
+// la progresión de partida (sin entrada de otro módulo): al cambiarla se vuelve a proponer
+if(typeof window.renderReharm === 'function'){
+  var _rr = window.renderReharm;
+  window.renderReharm = function(){ var r = _rr.apply(this, arguments); if(!ST.src && $('rh2')){ if(ST.res) go(); else render(); } return r; };
+}
+window.RH2 = { state: ST, go: go, render: render, finalEvents: finalEvents };
 })();
 
 </script>
