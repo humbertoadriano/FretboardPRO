@@ -53642,6 +53642,17 @@ const LYR = (() => {
         ls[k].ch.push(ci); used.add(ci);
       });
     });
+    // un cambio en un hueco corto entre dos líneas (la última sílaba sostenida, una respiración) no es un pasaje
+    // instrumental: si se muestra como fila aparte, la pantalla deja la línea que aún se canta. Va al final de la línea
+    // anterior o, si está a punto de empezar la siguiente, sobre su primera sílaba. Solo un hueco de 3 s o más es fila aparte.
+    if (!fixed) chords.forEach((c, ci) => {
+      if (used.has(ci) || c.name == null) return;
+      const p = idxAt(L, c.start, ls => ls[0].t); if (p < 0) return;
+      const A = L[p], B = L[p + 1], aEnd = A[A.length - 1].t + A[A.length - 1].d;
+      if (!B || B[0].t - aEnd >= 3) return;
+      if (c.start < B[0].t - 0.8) { const z = A[A.length - 1]; (z.tail = z.tail || []).push(ci); } else B[0].ch.unshift(ci);
+      used.add(ci);
+    });
     // acorde de cada sílaba (para repartirla en su compás): el que se le puso encima o el que sigue sonando
     let last = -1;
     syl.forEach(s => {
@@ -53669,6 +53680,8 @@ const LYR = (() => {
     ls.forEach((s, k) => {
       if (!cur || (s.ch && s.ch.length)) { cur = { chords: (s.ch || []).map(ci => ({ ci, name: chords[ci].name })), text: '', t: s.t, mid: !s.ws, endMid: false }; out.push(cur); }
       cur.text += s.text; cur.endMid = !s.we;
+      // acordes que suenan mientras se sostiene la última sílaba: van después de ella, sin texto
+      if (s.tail && s.tail.length) { cur = { chords: s.tail.map(ci => ({ ci, name: chords[ci].name })), text: '', t: s.t + s.d, mid: false, endMid: false }; out.push(cur); }
     });
     return out;
   }
