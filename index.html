@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<meta name="fb-build" content="2026-12-30.5">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Fretboard Pro v211</title>
@@ -3519,6 +3520,8 @@ header{
 #panel-tocar .toc-ctrl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
 #panel-tocar .toc-chartstate{font-size:12px;color:var(--fg2)}
 #panel-tocar .toc-foot{font-size:11px;color:var(--fg3);line-height:1.5}
+#panel-tocar .toc-upd{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:10px 12px;border:1px solid var(--gold);border-radius:12px;font-size:14px}
+#panel-tocar .toc-upd.toc-hidden{display:none}
 
 /* transporte */
 #toc-transport{position:fixed;left:0;right:0;bottom:0;z-index:900;background:rgba(14,12,11,.96);backdrop-filter:blur(8px);border-top:1px solid var(--ink4);
@@ -5673,6 +5676,7 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
      PANEL: ANÁLISIS & IMPROVISACIÓN (v97)
 ══════════════════════════════════════════ -->
 <div class="panel" id="panel-tocar">
+  <div class="toc-upd toc-hidden" id="toc-upd" role="status"><span>Hay una versión nueva de la app.</span><button class="toc-btn toc-pdfgo" data-tact="reload">Actualizar</button></div>
   <div class="card" id="toc-head">
     <h2>Tocar</h2>
     <div class="toc-sub">Elige una canción de tu dispositivo: la app saca sus acordes y te los muestra mientras suena, con el que sigue, en el tono y con el capo que te queden cómodos.</div>
@@ -53620,7 +53624,11 @@ const LYR = (() => {
     let second = -9; const far = Math.round(1.5 / hop);
     sc.forEach((x, i) => { if (Math.abs(x[0] - best) > far && i > 0 && i < sc.length - 1 && x[1] >= sc[i - 1][1] && x[1] >= sc[i + 1][1]) second = Math.max(second, x[1]); });
     const base = score(0), off = Math.round(best * hop * 100) / 100;
-    return { off, score: bs, base, second, apply: Math.abs(off) >= 1 && Math.abs(best) < M - 6 && bs >= 0.2 && bs - base >= 0.1 && bs - second >= 0.03 };
+    // un desfase de más de un segundo exige además ganarle claramente al desfase cero; uno menor (letra unas décimas
+    // adelantada, lo más común) solo tiene que ser el pico claro
+    const edge = Math.abs(best) >= M - 6, clear = bs >= 0.2 && bs - second >= 0.03;
+    const apply = !edge && clear && (Math.abs(off) >= 1 ? bs - base >= 0.1 : Math.abs(off) >= 0.25);
+    return { off, score: bs, base, second, apply };
   }
   const idxAt = (arr, t, get) => { let lo = 0, hi = arr.length - 1, ans = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (get(arr[m]) <= t) { ans = m; lo = m + 1; } else hi = m - 1; } return ans; };
   // pone cada cambio de acorde sobre la sílaba que se canta en ese momento y arma las filas de la hoja
@@ -53701,6 +53709,8 @@ const AU = (() => {
   let ctx = null, buffer = null, sh = null, gain = null, playing = false, onEnd = () => {};
   let semis = 0, rate = 1, lastPos = 0, lastWall = 0, shown = 0;
   const LAT = 0.12; // s: búfer del ScriptProcessor + latencia de SoundTouch
+  // más lo que tarda la salida del sistema en sonar (audífonos Bluetooth en iPhone: 0,1–0,3 s): lo que se muestra va con lo que se oye
+  const lat = () => LAT + (ctx ? Math.min(0.4, Math.max(0, ctx.outputLatency || ctx.baseLatency || 0)) : 0);
   let stale = false;
   // tras bloquear la pantalla el contexto puede quedar mudo aunque diga «running»: se rehace en el siguiente toque
   window._tocAudioStale = () => { stale = true; };
@@ -53731,7 +53741,7 @@ const AU = (() => {
     sh.pitchSemitones = semis; sh.tempo = rate;
     sh.on('play', d => { lastPos = d.timePlayed; lastWall = performance.now(); });
     if (at) sh.percentagePlayed = at / buffer.duration;
-    lastPos = at || 0; lastWall = performance.now(); shown = Math.max(0, lastPos - LAT * rate);
+    lastPos = at || 0; lastWall = performance.now(); shown = Math.max(0, lastPos - lat() * rate);
   }
   async function load(arr) { const b = await decode(arr); pause(); buffer = b; sh = null; lastPos = 0; return b.duration; }
   function loadBuffer(b) { pause(); buffer = b; sh = null; lastPos = 0; return b.duration; }
@@ -53778,7 +53788,7 @@ const AU = (() => {
   function time() {
     if (!buffer) return 0;
     if (!playing) return lastPos;
-    const raw = Math.max(0, Math.min(buffer.duration, lastPos + (performance.now() - lastWall) / 1000 * rate - LAT * rate));
+    const raw = Math.max(0, Math.min(buffer.duration, lastPos + (performance.now() - lastWall) / 1000 * rate - lat() * rate));
     // El reloj de SoundTouch avanza a saltos (un bloque de 4096 muestras): al corregirse podía retroceder
     // unas décimas de segundo y el acorde en pantalla iba y volvía en cada cambio (parpadeo). Durante la
     // reproducción el tiempo mostrado nunca retrocede; un salto atrás de verdad pasa por seek()/build().
@@ -54674,9 +54684,22 @@ const AU = (() => {
     $('chartState').textContent = 'Sin cifra: acordes detectados solo por el audio.';
     buildBars(); renderControls(); renderFoot(); if (S.secs && !S.secEdited) initSections(); closeChart(); toast('Cifra quitada');
   }
+  // versión de la app: la que se ve en el pie de Tocar y la que se compara con el servidor para avisar si hay otra
+  const BUILD = (document.querySelector('meta[name="fb-build"]') || {}).content || '?';
+  let updAt = 0;
+  async function checkUpdate() {
+    if (Date.now() - updAt < 10 * 60e3 || !navigator.onLine) return; updAt = Date.now();
+    try {
+      const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store', headers: { Range: 'bytes=0-2047' } });
+      const m = /name="fb-build" content="([^"]+)"/.exec((await r.text()).slice(0, 4096));
+      if (m && m[1] !== BUILD) { const u = document.getElementById('toc-upd'); if (u) u.classList.remove('toc-hidden'); }
+    } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+  setTimeout(checkUpdate, 4000);
   function renderFoot() {
     const m = S.song.meta, c = S.song.confidence && S.song.confidence.tiers;
-    $('foot').textContent = 'Analizador ' + (m.analyzer ? m.analyzer.version : '?') + '. Precisión medida en un corpus académico de 12 grabaciones: ' +
+    $('foot').textContent = 'Versión ' + BUILD + '. Analizador ' + (m.analyzer ? m.analyzer.version : '?') + '. Precisión medida en un corpus académico de 12 grabaciones: ' +
       (S.chartOn ? 'con cifra, 85 % de los tiempos con el acorde correcto (94 % en pop, 71 % en jazz); los errores que quedan son sobre todo del momento exacto del cambio.'
         : (c ? `solo audio, seguro ${Math.round(c.seguro.precision * 100)} %, probable ${Math.round(c.probable.precision * 100)} %, dudoso ${Math.round(c.dudoso.precision * 100)} %.` : ''));
   }
@@ -54887,7 +54910,7 @@ const AU = (() => {
     const ly = S.song.lyrics, src = S.lyrAt ? 'de la cifra pegada' : ly && ly.source === 'archivo' ? 'del archivo de audio' : ly && ly.source === 'lrclib' ? 'de LRCLIB' + (ly.match ? ' (' + ly.match + ')' : '') : 'pegada';
     const n = S.lyrLines.length, how = S.lyrAt ? 'cada acorde sobre la sílaba que marca la cifra'
       : S.lyrWordSync ? `acordes sobre la sílaba con el tiempo de cada palabra (${S.lyrWordSync} de ${S.lyrLineCount} líneas; las demás, sílaba por corchea)` : 'acordes sobre la sílaba estimada a una por corchea dentro de cada línea';
-    const auto = !S.lyrAt && S.lyrAuto ? ` Venía de otra versión: la corrí ${S.lyrAuto > 0 ? '+' : '−'}${Math.abs(S.lyrAuto).toFixed(1).replace('.', ',')} s para que caiga con tu grabación.` : '';
+    const auto = !S.lyrAt && S.lyrAuto ? ` Ajustada a la voz de tu grabación: ${S.lyrAuto > 0 ? 'atrasada' : 'adelantada'} ${Math.abs(S.lyrAuto).toFixed(1).replace('.', ',')} s.` : '';
     st.textContent = S.lyrBusy ? 'Buscando la letra…'
       : S.lyrBeat ? `Letra ${src}: ${n} líneas, ${how}.${auto}`
       : ly && ly.instrumental ? 'LRCLIB la marca como instrumental: sin letra.'
@@ -54918,7 +54941,7 @@ const AU = (() => {
   }
   function lyrTick(t) {
     if (!S.lyrBeat || !S.sheet) return;
-    const rows = S.sheet, i = TH.idxAt(rows, t + 0.15, r => r.t);
+    const rows = S.sheet, i = TH.idxAt(rows, t + 0.03, r => r.t);
     if (i !== S.lyrIdx) {
       S.lyrIdx = i; S.lyrSeg = null;
       const cur = i >= 0 ? rows[i] : null;
@@ -55355,6 +55378,7 @@ const AU = (() => {
     if (act === 'lyrmark') return lyrMark();
     if (act === 'pdflyr') { if (!hasLyr()) { toast('Busca o pega la letra para incluirla'); return; } S.pdfLyr = !S.pdfLyr; try { localStorage.setItem('toc:pdfLyr', S.pdfLyr ? '1' : '0'); } catch (e) {} renderPdfOpts(); return; }
     if (act === 'pdf') return exportPdf();
+    if (act === 'reload') { location.reload(); return; }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeSecSheet(); } });
   const seek = $('seek');
