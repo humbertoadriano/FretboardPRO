@@ -53510,29 +53510,52 @@ const LYR = (() => {
   }
   const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ ]+/g, ' ').trim().split(/\s+/).filter(Boolean);
   const sim = (a, b) => { const A = new Set(norm(a)), B = new Set(norm(b)); if (!A.size || !B.size) return 0; let n = 0; A.forEach(x => { if (B.has(x)) n++; }); return n / Math.max(A.size, B.size); };
-  // da a cada línea con tiempo sus palabras con tiempo, cuando la fuente las trae (se respeta el inicio de la línea sincronizada)
+  // da a cada línea con tiempo sus palabras con tiempo, cuando la fuente las trae.
+  // El «lyricsfile» de LRCLIB puede partir la letra en otras líneas que syncedLyrics («Me quedé en tus pupilas, mi bien»
+  // contra «Me quede en tus pupilas» + «Mi bien») y venir con otro cero de tiempo: se aplanan sus palabras en una sola
+  // secuencia, se busca en ella cada línea palabra por palabra (exacta, sin tildes ni signos) y se usa un solo desfase para
+  // toda la letra (la mediana). Una línea que no aparece exacta, o cuyo inicio no cuadra con su marca, se estima.
   function attachWords(lines, lf) {
     if (!lf) return lines;
-    let j = 0;
-    return lines.map(l => {
-      if (!l.text) return l;
-      for (let k = j; k < Math.min(lf.length, j + 4); k++) {
-        if (sim(l.text, lf[k].text) >= 0.6) {
-          j = k + 1; const d = l.t - lf[k].start;
-          // solo si las palabras cubren la línea completa; si no, se estima
-          if (norm(lf[k].words.map(w => w.text).join(' ')).join(' ') !== norm(lf[k].text).join(' ')) return l;
-          return Object.assign({}, l, { words: lf[k].words.map(w => ({ t: w.t + d, text: w.text })), wordsText: lf[k].text });
-        }
+    const st = []; lf.forEach(x => x.words.forEach(w => { const k = norm(w.text); if (k.length) st.push({ k, t: w.t, text: w.text }); }));
+    if (!st.length) return lines;
+    const toks = []; st.forEach((w, i) => w.k.forEach(k => toks.push({ k, i })));
+    let p = 0; const hit = [];
+    lines.forEach((l, li) => {
+      if (!l.text) return;
+      const T = norm(l.text); if (!T.length) return;
+      for (let s0 = p; s0 < Math.min(toks.length, p + 80); s0++) {
+        if (toks[s0].k !== T[0] || (s0 > 0 && toks[s0 - 1].i === toks[s0].i)) continue;
+        let ok = s0 + T.length <= toks.length;
+        for (let k = 1; ok && k < T.length; k++) ok = toks[s0 + k].k === T[k];
+        const e = s0 + T.length - 1;
+        if (ok && (e + 1 >= toks.length || toks[e + 1].i !== toks[e].i)) { hit.push({ li, a: toks[s0].i, z: toks[e].i, d: l.t - st[toks[s0].i].t }); p = e + 1; break; }
       }
-      return l;
     });
+    if (hit.length < Math.max(2, lines.filter(l => l.text).length * 0.3)) return lines;
+    const ds = hit.map(h => h.d).sort((x, y) => x - y), D = ds[ds.length >> 1];
+    const out = lines.slice();
+    hit.forEach(h => {
+      if (Math.abs(h.d - D) > 0.8) return;
+      out[h.li] = Object.assign({}, lines[h.li], { words: st.slice(h.a, h.z + 1).map(w => ({ t: w.t + D, text: w.text })) });
+    });
+    return out;
   }
-  // sílabas con tiempo de toda la letra. lines: [{ t, text, words? }]; off: ajuste de sincronía en segundos
-  function timeSyllables(lines, off, lg) {
-    const out = [], L = lines.filter(l => l && l.text != null);
+  // rejilla de corcheas (medio tiempo) para estimar cuándo se canta cada sílaba cuando no hay tiempo por palabra:
+  // en una canción las sílabas caen en la subdivisión del pulso, y los cambios de acorde caen en el pulso.
+  function halfGrid(beats) {
+    if (!beats || beats.length < 4) return null;
+    const out = []; for (let i = 0; i + 1 < beats.length; i++) { out.push(beats[i], (beats[i] + beats[i + 1]) / 2); }
+    out.push(beats[beats.length - 1]); return out;
+  }
+  // sílabas con tiempo de toda la letra. lines: [{ t, text, words? }]; off: desfase total en segundos; beats: pulsos del audio
+  function timeSyllables(lines, off, lg, beats) {
+    const out = [], L = lines.filter(l => l && l.text != null), G = halfGrid(beats);
+    const step = G ? (() => { const d = []; for (let i = 1; i < beats.length; i++) d.push(beats[i] - beats[i - 1]); d.sort((a, b) => a - b); let h = d[d.length >> 1] / 2; while (h < 0.16) h *= 2; while (h > 0.42) h /= 2; return h; })() : 0.25;
+    const snap = t => { if (!G) return t; const k = idxAt(G, t, x => x); let best = t, bd = 0.13; [k, k + 1].forEach(j => { if (j >= 0 && j < G.length && Math.abs(G[j] - t) < bd) { bd = Math.abs(G[j] - t); best = G[j]; } }); return best; };
     L.forEach((l, li) => {
       if (!l.text || !l.text.trim()) return;
-      const t0 = l.t + off, tn = (L.slice(li + 1).find(x => x) || { t: l.t + 6 }).t + off;
+      const t0 = l.t + off, tn = (L.slice(li + 1).find(x => x && x.text != null) || { t: l.t + 6 }).t + off;
       const add = (s, t, d) => out.push({ text: s.text, ws: s.ws, we: s.we, t, d, line: li });
       if (l.words && l.words.length) {
         const ws = l.words.map((w, k) => ({ w, sy: syllables(w.text.trim() + ' ', lg), t: w.t + off, tn: k + 1 < l.words.length ? l.words[k + 1].t + off : Math.min(tn, w.t + off + 1.2) }));
@@ -53540,13 +53563,64 @@ const LYR = (() => {
         ws.forEach(({ sy, t, tn: e }) => { const n = sy.length, d = Math.max(0.08, Math.min(e - t, n * 0.45)) / n; sy.forEach((s, k) => add(s, t + k * d, d)); });
         return;
       }
+      // sin tiempo por palabra: una sílaba por corchea desde el inicio de la línea (pegado a la rejilla), la última se
+      // sostiene; si no caben, se comprimen dentro de la línea
       const sy = syllables(l.text.trim() + ' ', lg); if (!sy.length) return;
-      const gap = Math.max(0.6, tn - t0), n = sy.length;
-      const span = Math.min(gap * 0.86, Math.max(n * 0.17, Math.min(gap * 0.8, n * 0.42 + 0.3)));
-      const wts = sy.map((s, k) => (k === n - 1 ? 1.8 : s.we ? 1.2 : 1)), W = wts.reduce((a, b) => a + b, 0);
-      let t = t0; sy.forEach((s, k) => { const d = span * wts[k] / W; add(s, t, d); t += d; });
+      const n = sy.length, room = Math.max(0.5, tn - t0 - 0.08);
+      let h = step, a = snap(t0);
+      if (n * h > room * 0.92) { h = room * 0.92 / n; a = t0; }
+      sy.forEach((s, k) => {
+        const t = a + k * h, last = k === n - 1;
+        add(s, t, last ? Math.max(h, Math.min(1.4, tn - 0.08 - t)) : h);
+      });
     });
     return out;
+  }
+  // voz principal de la grabación: casi siempre va al centro de la mezcla, así que la energía de 250–3500 Hz del canal
+  // central contra la de los lados sube cuando se canta. chs: canales (Float32Array), sr: frecuencia de muestreo.
+  // Devuelve { hop, z } (z: esa relación suavizada y normalizada por cuadro) o null si el audio es mono.
+  function voice(chs, sr) {
+    if (!chs || chs.length < 2 || !sr) return null;
+    const A = chs[0], B = chs[1], n = Math.min(A.length, B.length), hop = 0.05, F = Math.max(1, Math.round(hop * sr)), nf = Math.floor(n / F);
+    if (nf < 40) return null;
+    const bq = (type, f0) => { const w = 2 * Math.PI * f0 / sr, c = Math.cos(w), al = Math.sin(w) / (2 * 0.707), a0 = 1 + al;
+      const b = type === 'hp' ? [(1 + c) / 2, -(1 + c), (1 + c) / 2] : [(1 - c) / 2, 1 - c, (1 - c) / 2];
+      return { b0: b[0] / a0, b1: b[1] / a0, b2: b[2] / a0, a1: -2 * c / a0, a2: (1 - al) / a0, x1: 0, x2: 0, y1: 0, y2: 0 }; };
+    const run = (f, x) => { const y = f.b0 * x + f.b1 * f.x1 + f.b2 * f.x2 - f.a1 * f.y1 - f.a2 * f.y2; f.x2 = f.x1; f.x1 = x; f.y2 = f.y1; f.y1 = y; return y; };
+    const fm = [bq('hp', 250), bq('lp', 3500)], fs = [bq('hp', 250), bq('lp', 3500)];
+    const r = new Float32Array(nf);
+    for (let j = 0; j < nf; j++) {
+      let em = 0, es = 0;
+      for (let i = j * F, e = i + F; i < e; i++) { const m = run(fm[1], run(fm[0], (A[i] + B[i]) * 0.5)), d = run(fs[1], run(fs[0], (A[i] - B[i]) * 0.5)); em += m * m; es += d * d; }
+      r[j] = 10 * Math.log10((em + 1e-9) / (es + 1e-9));
+    }
+    const W = 20, z = new Float32Array(nf); let acc = 0;
+    for (let j = 0; j < nf; j++) { acc += r[j]; if (j >= W) acc -= r[j - W]; z[Math.max(0, j - (W >> 1))] = acc / Math.min(j + 1, W); }
+    let mu = 0; for (let j = 0; j < nf; j++) mu += z[j]; mu /= nf;
+    let sd = 0; for (let j = 0; j < nf; j++) sd += (z[j] - mu) * (z[j] - mu); sd = Math.sqrt(sd / nf);
+    if (!(sd > 0.6)) return null; // mono o casi mono: no se distingue la voz
+    for (let j = 0; j < nf; j++) z[j] = (z[j] - mu) / sd;
+    return { hop, z };
+  }
+  // desfase grueso entre los tiempos de la letra y esta grabación (otra versión, otra intro): se corre la letra y se busca
+  // dónde coinciden mejor las líneas cantadas con la voz. Solo se aplica si es claro y de más de un segundo; lo fino queda
+  // para el ajuste manual. Devuelve { off, score, base } u null.
+  function autoOffset(lines, vc, maxOff) {
+    if (!vc) return null;
+    const { hop, z } = vc, nf = z.length, M = Math.round((maxOff || 20) / hop), L = lines.filter(l => l && l.text != null);
+    const act = [];
+    L.forEach((l, i) => { if (!l.text || !l.text.trim()) return; const nx = L[i + 1] ? L[i + 1].t : l.t + 4, a = Math.round(l.t / hop), b = Math.round(Math.min(nx, l.t + 4) / hop); for (let j = a; j < b; j++) act.push(j); });
+    if (act.length < 60) return null;
+    const score = k => { let s = 0, c = 0; for (const j of act) { const q = j + k; if (q >= 0 && q < nf) { s += z[q]; c++; } } return c > act.length * 0.6 ? s / c : -9; };
+    const sc = []; for (let k = -M; k <= M; k += 2) sc.push([k, score(k)]);
+    let bi = 0; sc.forEach((x, i) => { if (x[1] > sc[bi][1]) bi = i; });
+    let best = sc[bi][0], bs = sc[bi][1];
+    for (let k = best - 2; k <= best + 2; k++) { const s = score(k); if (s > bs) { bs = s; best = k; } }
+    // la estructura se repite (cada dos compases, cada coro): exige que el mejor pico le gane con claridad al siguiente
+    let second = -9; const far = Math.round(1.5 / hop);
+    sc.forEach((x, i) => { if (Math.abs(x[0] - best) > far && i > 0 && i < sc.length - 1 && x[1] >= sc[i - 1][1] && x[1] >= sc[i + 1][1]) second = Math.max(second, x[1]); });
+    const base = score(0), off = Math.round(best * hop * 100) / 100;
+    return { off, score: bs, base, second, apply: Math.abs(off) >= 1 && Math.abs(best) < M - 6 && bs >= 0.2 && bs - base >= 0.1 && bs - second >= 0.03 };
   }
   const idxAt = (arr, t, get) => { let lo = 0, hi = arr.length - 1, ans = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (get(arr[m]) <= t) { ans = m; lo = m + 1; } else hi = m - 1; } return ans; };
   // pone cada cambio de acorde sobre la sílaba que se canta en ese momento y arma las filas de la hoja
@@ -53567,6 +53641,17 @@ const LYR = (() => {
         const nx = ls[k + 1]; if (nx && nx.t - c.start < c.start - ls[k].t && nx.t - c.start < 0.25) k++;
         ls[k].ch.push(ci); used.add(ci);
       });
+    });
+    // un cambio en un hueco corto entre dos líneas (la última sílaba sostenida, una respiración) no es un pasaje
+    // instrumental: si se muestra como fila aparte, la pantalla deja la línea que aún se canta. Va al final de la línea
+    // anterior o, si está a punto de empezar la siguiente, sobre su primera sílaba. Solo un hueco de 3 s o más es fila aparte.
+    if (!fixed) chords.forEach((c, ci) => {
+      if (used.has(ci) || c.name == null) return;
+      const p = idxAt(L, c.start, ls => ls[0].t); if (p < 0) return;
+      const A = L[p], B = L[p + 1], aEnd = A[A.length - 1].t + A[A.length - 1].d;
+      if (!B || B[0].t - aEnd >= 3) return;
+      if (c.start < B[0].t - 0.8) { const z = A[A.length - 1]; (z.tail = z.tail || []).push(ci); } else B[0].ch.unshift(ci);
+      used.add(ci);
     });
     // acorde de cada sílaba (para repartirla en su compás): el que se le puso encima o el que sigue sonando
     let last = -1;
@@ -53595,6 +53680,8 @@ const LYR = (() => {
     ls.forEach((s, k) => {
       if (!cur || (s.ch && s.ch.length)) { cur = { chords: (s.ch || []).map(ci => ({ ci, name: chords[ci].name })), text: '', t: s.t, mid: !s.ws, endMid: false }; out.push(cur); }
       cur.text += s.text; cur.endMid = !s.we;
+      // acordes que suenan mientras se sostiene la última sílaba: van después de ella, sin texto
+      if (s.tail && s.tail.length) { cur = { chords: s.tail.map(ci => ({ ci, name: chords[ci].name })), text: '', t: s.t + s.d, mid: false, endMid: false }; out.push(cur); }
     });
     return out;
   }
@@ -53606,7 +53693,7 @@ const LYR = (() => {
     if (!list[list.length - 1].we) t += '-';
     return t;
   }
-  return { lang, splitWord, syllables, parseLyricsfile, attachWords, timeSyllables, build, join };
+  return { lang, splitWord, syllables, parseLyricsfile, attachWords, timeSyllables, voice, autoOffset, build, join };
 })();
 
 // ===== Motor de audio (sin DOM): SoundTouch para tono y tempo independientes =====
@@ -54747,6 +54834,12 @@ const AU = (() => {
     });
     return out;
   }
+  // voz de la grabación para alinear la letra (se calcula una vez por audio)
+  function lyrVoice() {
+    const buf = AU.buffer; if (!buf) return null;
+    if (S.voiceFor !== buf) { S.voiceFor = buf; S.voice = null; try { const ch = []; for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) ch.push(buf.getChannelData(c)); S.voice = LYR.voice(ch, buf.sampleRate); } catch (e) { S.voice = null; } }
+    return S.voice;
+  }
   function buildLyr() {
     S.lyrLines = []; S.lyrBeat = null; S.syl = null; S.sheet = null;
     if (!S.song) return;
@@ -54757,7 +54850,9 @@ const AU = (() => {
       const lg = LYR.lang(ly.plain || ly.synced.map(l => l.text).join(' '));
       const lines = LYR.attachWords(ly.synced, ly.words || null);
       S.lyrWordSync = lines.filter(l => l.words).length; S.lyrLineCount = lines.filter(l => l.text).length;
-      syl = LYR.timeSyllables(lines, S.lyrOff, lg);
+      // un solo reloj: los tiempos de la letra se corren a esta grabación (si vienen de otra versión) y luego el ajuste manual
+      if (S.lyrAutoFor !== ly || S.lyrAutoBuf !== AU.buffer) { S.lyrAutoFor = ly; S.lyrAutoBuf = AU.buffer; S.lyrAuto = 0; try { const v = lyrVoice(), r = v && LYR.autoOffset(ly.synced, v); if (r && r.apply) S.lyrAuto = r.off; } catch (e) {} }
+      syl = LYR.timeSyllables(lines, S.lyrAuto + S.lyrOff, lg, S.song.beats);
     }
     if (syl && syl.length) {
       const r = LYR.build(syl, sheetChords(), S.song.beats, fixed);
@@ -54791,9 +54886,10 @@ const AU = (() => {
     const st = $('lyrState'); if (!st || !S.song) return;
     const ly = S.song.lyrics, src = S.lyrAt ? 'de la cifra pegada' : ly && ly.source === 'archivo' ? 'del archivo de audio' : ly && ly.source === 'lrclib' ? 'de LRCLIB' + (ly.match ? ' (' + ly.match + ')' : '') : 'pegada';
     const n = S.lyrLines.length, how = S.lyrAt ? 'cada acorde sobre la sílaba que marca la cifra'
-      : S.lyrWordSync ? `acordes sobre la sílaba con el tiempo de cada palabra (${S.lyrWordSync} de ${S.lyrLineCount} líneas)` : 'acordes sobre la sílaba estimada dentro de cada línea';
+      : S.lyrWordSync ? `acordes sobre la sílaba con el tiempo de cada palabra (${S.lyrWordSync} de ${S.lyrLineCount} líneas; las demás, sílaba por corchea)` : 'acordes sobre la sílaba estimada a una por corchea dentro de cada línea';
+    const auto = !S.lyrAt && S.lyrAuto ? ` Venía de otra versión: la corrí ${S.lyrAuto > 0 ? '+' : '−'}${Math.abs(S.lyrAuto).toFixed(1).replace('.', ',')} s para que caiga con tu grabación.` : '';
     st.textContent = S.lyrBusy ? 'Buscando la letra…'
-      : S.lyrBeat ? `Letra ${src}: ${n} líneas, ${how}.`
+      : S.lyrBeat ? `Letra ${src}: ${n} líneas, ${how}.${auto}`
       : ly && ly.instrumental ? 'LRCLIB la marca como instrumental: sin letra.'
       : ly && ly.plain ? `Letra ${src}, sin tiempos: se lee completa abajo y sale al final del PDF.`
       : 'Sin letra. Búscala de nuevo o pégala.';
@@ -54816,7 +54912,7 @@ const AU = (() => {
   function lyrMark() {
     const ly = S.song && S.song.lyrics; if (!ly || !ly.synced) return;
     const now = AU.time() - 0.12, base = ly.synced.filter(l => l.text);
-    let best = null; base.forEach(l => { const d = now - (l.t + S.lyrOff); if (Math.abs(d) <= 15 && (!best || Math.abs(d) < Math.abs(best))) best = d; });
+    let best = null; base.forEach(l => { const d = now - (l.t + (S.lyrAuto || 0) + S.lyrOff); if (Math.abs(d) <= 15 && (!best || Math.abs(d) < Math.abs(best))) best = d; });
     if (best == null) { toast('No hay una línea cerca de este momento'); return; }
     setLyrOff(S.lyrOff + best); toast('Letra ajustada ' + (best > 0 ? '+' : '−') + Math.abs(best).toFixed(2).replace('.', ',') + ' s');
   }
