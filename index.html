@@ -3495,9 +3495,17 @@ header{
 #panel-tocar .toc-step{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:10px;align-items:center}
 #panel-tocar .toc-step output{text-align:center;font-weight:700;color:var(--fg);min-width:0}
 #panel-tocar .toc-step output small{display:block;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:400;color:var(--fg3)}
+#panel-tocar .toc-lyrnow{display:grid;gap:4px}
+#panel-tocar .toc-lyrcur{margin:0;font-size:clamp(18px,5.4vw,24px);font-weight:600;line-height:1.3;color:var(--fg);min-height:1.3em}
+#panel-tocar .toc-lyrnext{margin:0;font-size:15px;line-height:1.4;color:var(--fg3);min-height:1.4em}
+#panel-tocar .toc-bar{flex-wrap:wrap;align-content:flex-start}
+#panel-tocar .toc-barlyr{flex:1 0 100%;order:9;padding:0 8px 7px;font-size:12px;line-height:1.35;color:var(--fg2);overflow-wrap:anywhere;pointer-events:none}
+#panel-tocar .toc-bar.toc-past .toc-barlyr{color:var(--fg3)}
+#panel-tocar .toc-lyrplain{white-space:pre-line;font-size:15px;line-height:1.6;color:var(--fg);margin-top:10px}
 #panel-tocar .toc-pdfrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 #panel-tocar .toc-pdfrow .toc-btn{width:100%;min-width:0}
 #panel-tocar .toc-pdfgo{border-color:var(--gold);color:var(--gold)}
+#panel-tocar .toc-pdfgo[aria-busy="true"]{opacity:.6}
 #panel-tocar .toc-pdfrow .toc-btn[aria-disabled="true"]{opacity:.55}
 #panel-tocar .toc-pills{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
 #panel-tocar .toc-pills .toc-btn{border-radius:20px;font-size:12px;padding:0 6px}
@@ -5684,6 +5692,7 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
           <li>Elige el archivo de audio de la canción que tengas en este dispositivo (MP3, M4A, WAV…).</li>
           <li>Toca <b>Sacar acordes</b>. El análisis corre aquí mismo, sin subir nada a internet: tarda alrededor de un minuto por canción en computadora y algo más en teléfono. La primera vez descarga los modelos (5.6 MB).</li>
           <li>La canción queda en <b>Tus canciones</b>: la próxima vez se abre al instante.</li>
+          <li>La letra se toma del propio archivo si la trae. Si no, se busca en LRCLIB, una base de letras abierta, con el título, el artista y la duración (el audio no sale del dispositivo). Si no aparece, puedes pegarla.</li>
         </ol>
         <p>Medido con grabaciones que los modelos nunca oyeron. Con guitarra sola (GuitarSet, 180 grabaciones) reconoce el <b>96 %</b> de los acordes (mayor o menor); con banda completa (RWC, 100 canciones pop de estudio) el <b>87 %</b>. Cada acorde trae su confianza: <b>seguro</b> acierta 97 % con guitarra y 95 % con banda, <b>probable</b> 83 y 79 %, <b>dudoso</b> 53 y 57 %. Distingue acordes que cambian una sola nota (Bm, BmMaj7, Bm7, Bm6; C, Caug, C6, C7) y nombra los clichés de bajo (Am, Am/G#, Am/G, Am/F#), aunque ahí acierta menos: alrededor de 7 de cada 10. Cuando una parte de la canción se repite (otra estrofa, el coro que vuelve), compara las repeticiones y usa la que se oye más clara para todas. Si corriges un acorde, la corrección pasa también a las repeticiones. Además conoce las progresiones habituales (ii–V–I, I–vi–IV–V, líneas como Bm, BmMaj7, Bm7, Bm6…) y, cuando el sonido duda, prefiere el acorde que continúa la progresión. Si pegas la cifra de la canción, el acierto sube. Mantén pulsado un compás para corregir un acorde.</p>
       </details>
@@ -5725,6 +5734,11 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
           <span class="toc-tier toc-hidden" id="toc-nowTier"></span>
         </div>
         <svg class="toc-diagram" id="toc-nowDiagram" viewBox="0 0 120 150" role="img" aria-label="Digitación"></svg>
+      </div>
+      <div class="card toc-lyrnow toc-hidden" id="toc-lyrNow" aria-live="off">
+        <div class="toc-lbl">Letra</div>
+        <p class="toc-lyrcur" id="toc-lyrCur"></p>
+        <p class="toc-lyrnext" id="toc-lyrNext"></p>
       </div>
       <div class="card toc-next">
         <div><div class="toc-lbl">Sigue</div><div class="toc-nextname" id="toc-nextChord">—</div></div>
@@ -5777,6 +5791,12 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
       <span class="ctrl-lbl">Cifra</span>
       <div class="toc-chartstate" id="toc-chartState">Sin cifra: acordes detectados solo por el audio.</div>
       <div class="toc-pills"><button class="toc-btn" data-tact="chart">Pegar cifra</button><button class="toc-btn" data-tact="export">Copiar acordes</button><button class="toc-btn" data-tact="download">Descargar .song.json</button></div>
+    </div>
+    <div class="card toc-stack" id="toc-lyrCard">
+      <span class="ctrl-lbl">Letra</span>
+      <div class="toc-chartstate" id="toc-lyrState">Sin letra.</div>
+      <div class="toc-pills"><button class="toc-btn" data-tact="lyrfind" id="toc-lyrFind">Buscar letra</button><button class="toc-btn" data-tact="lyrpaste">Pegar letra</button><button class="toc-btn toc-hidden" data-tact="lyroff" id="toc-lyrOff">Quitar letra</button></div>
+      <details class="toc-how toc-hidden" id="toc-lyrPlainBox"><summary>Ver la letra completa</summary><div class="toc-lyrplain" id="toc-lyrPlain"></div></details>
     </div>
     <div class="card toc-stack" id="toc-pdfCard">
       <span class="ctrl-lbl">Cifrado en PDF</span>
@@ -50557,6 +50577,16 @@ window.fmDeleteSection = fmDeleteSection;
     <button class="toc-btn" data-tact="closechart">Cerrar</button>
   </div>
 </section>
+<section class="toc-sheet toc-hidden" id="toc-lyrSheet" role="dialog" aria-modal="true" aria-labelledby="toc-lyrTitle">
+  <div class="toc-in">
+    <h3 id="toc-lyrTitle">Pegar letra</h3>
+    <p>Pega la letra de la canción. Si trae tiempos como [01:23.45] (formato LRC), cada línea aparece en su compás mientras suena; si no, se guarda como texto para leerla y para el PDF.</p>
+    <textarea id="toc-lyrIn" aria-label="Texto de la letra" placeholder="[00:12.30] Primera línea de la letra&#10;[00:16.80] Segunda línea"></textarea>
+    <p class="toc-msg" id="toc-lyrMsg"></p>
+    <button class="toc-btn toc-primary" data-tact="lyrsave">Usar esta letra</button>
+    <button class="toc-btn" data-tact="closelyr">Cerrar</button>
+  </div>
+</section>
 <div id="toc-toast" class="toc-hidden" role="status"></div>
 
 <script id="cl-lib">
@@ -53564,7 +53594,10 @@ const AU = (() => {
     $('songTitle').textContent = m.title + (m.artist ? ' · ' + m.artist : '');
     renderFoot();
     let v = 'big'; try { v = localStorage.getItem('toc:view') || 'big'; } catch (e) {}
+    S.lyrTok = (S.lyrTok || 0) + 1; S.lyrBusy = false; buildLyr();
     buildBars(); initSections(); renderControls(); setView(v); loop();
+    loadLyrics(false);
+    if (!S.pdfFontsOk) pdfFonts().then(() => { S.pdfFontsOk = true; });
   }
 
   // --- secciones ---
@@ -53816,7 +53849,8 @@ const AU = (() => {
         else if (k === 0) { seg = { ci, n: 1, cont: true }; cells.push(seg); }
         else if (seg) seg.n++;
       });
-      return `<div class="toc-bar" data-bar="${bi}" data-n="${bi + 1}">` + cells.map(s => `<button class="toc-cell" data-tact="seek" data-ci="${s.ci}" data-cont="${s.cont ? 1 : 0}" data-g="${Math.min(s.n,8)}"></button>`).join('') + '</div>';
+      const ly = barLyr(b);
+      return `<div class="toc-bar" data-bar="${bi}" data-n="${bi + 1}">` + cells.map(s => `<button class="toc-cell" data-tact="seek" data-ci="${s.ci}" data-cont="${s.cont ? 1 : 0}" data-g="${Math.min(s.n,8)}"></button>`).join('') + (ly ? `<span class="toc-barlyr">${esc(ly)}</span>` : '') + '</div>';
     }).join('');
     $('bars').innerHTML = html;
     renderBars();
@@ -53979,6 +54013,7 @@ const AU = (() => {
       S.dotsKey = key;
       $('dots').innerHTML = Array.from({ length: shown }, (_, k) => `<span class="toc-dot ${shown === 1 ? 'last' : 'on'}"></span>`).join('');
     }
+    lyrTick(t);
     const d = AU.duration || S.song.meta.duration;
     if (!S.dragging) $('seek').value = Math.round(t / d * 1000);
     $('time').textContent = fmt(t);
@@ -54231,7 +54266,7 @@ const AU = (() => {
     const ly = CHART.lyrics(text); S.lyrAt = {};
     S.song.chords.forEach(c => { const t = c.ck != null && ly[c.ck]; if (t) S.lyrAt[c.beat] = t; });
     if (!Object.keys(S.lyrAt).length) S.lyrAt = null;
-    S.chartOn = true; S.chartShift = res.shift; restore();
+    S.chartOn = true; S.chartShift = res.shift; restore(); buildLyr();
     const n = S.song.chords.filter(c => c.root != null), seg = n.filter(c => c.tier === 'seguro').length;
     const sh = res.shift ? ` La cifra estaba en otro tono: la moví ${res.shift > 6 ? '−' + (12 - res.shift) : '+' + res.shift} para que coincida con la grabación.` : '';
     $('chartState').textContent = `Cifra alineada: ${[].concat(...lines).length} acordes, ${seg} de ${n.length} cambios seguros.`;
@@ -54242,7 +54277,7 @@ const AU = (() => {
     return true;
   }
   function removeChart() {
-    S.song.chords = S.audioChords; S.chartOn = false; S.lyrAt = null; restore();
+    S.song.chords = S.audioChords; S.chartOn = false; S.lyrAt = null; restore(); buildLyr();
     try { localStorage.removeItem(storeKey() + ':cifra'); } catch (e) {}
     $('chartState').textContent = 'Sin cifra: acordes detectados solo por el audio.';
     buildBars(); renderControls(); renderFoot(); closeChart(); toast('Cifra quitada');
@@ -54254,22 +54289,205 @@ const AU = (() => {
         : (c ? `solo audio, seguro ${Math.round(c.seguro.precision * 100)} %, probable ${Math.round(c.probable.precision * 100)} %, dudoso ${Math.round(c.dudoso.precision * 100)} %.` : ''));
   }
 
-  // --- cifrado en PDF: compases con sus acordes (en el tono que suena), letra opcional ---
+  // --- letra: del archivo, de LRCLIB o pegada; se reparte por tiempos para Tocar y el PDF ---
+  const lyrKey = () => storeKey() + ':letra';
+  function parseLRC(text) {
+    const out = []; let off = 0;
+    String(text).split(/\r?\n/).forEach(line => {
+      const o = /^\s*\[offset:\s*([+-]?\d+)\s*\]/i.exec(line); if (o) { off = +o[1] / 1000; return; }
+      const tags = [], re = /\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]/g; let m, last = 0;
+      while ((m = re.exec(line))) { tags.push(+m[1] * 60 + parseFloat(m[2].replace(':', '.'))); last = re.lastIndex; }
+      if (!tags.length) return;
+      const txt = line.slice(last).replace(/<\d{1,3}:\d{1,2}(?:\.\d+)?>/g, '').replace(/\s+/g, ' ').trim();
+      tags.forEach(t => out.push({ t: Math.max(0, t - off), text: txt }));
+    });
+    out.sort((a, b) => a.t - b.t);
+    return out.length >= 3 ? out : null;
+  }
+  function lyrFromText(text, source) {
+    const t = String(text || '').replace(/\r/g, '').trim(); if (!t) return null;
+    const synced = parseLRC(t);
+    const plain = synced ? synced.map(l => l.text).join('\n').replace(/\n{3,}/g, '\n\n').trim()
+      : t.split('\n').filter(l => !/^\s*\[[a-z]+:.*\]\s*$/i.test(l)).join('\n').trim();
+    return plain || synced ? { source, synced, plain } : null;
+  }
+  // etiquetas dentro del audio: ID3v2 (USLT/SYLT), MP4 (©lyr) y FLAC (LYRICS)
+  function dec(b, enc) {
+    try {
+      if (enc === 1 || enc === 2) { let le = enc === 1; if (b[0] === 0xFF && b[1] === 0xFE) { le = true; b = b.subarray(2); } else if (b[0] === 0xFE && b[1] === 0xFF) { le = false; b = b.subarray(2); } return new TextDecoder(le ? 'utf-16le' : 'utf-16be').decode(b); }
+      return new TextDecoder(enc === 3 || enc === 'utf8' ? 'utf-8' : 'latin1').decode(b);
+    } catch (e) { return ''; }
+  }
+  const zEnd = (b, i, enc) => { const w = enc === 1 || enc === 2 ? 2 : 1; for (; i + w <= b.length; i += w) if (b[i] === 0 && (w === 1 || b[i + 1] === 0)) return i; return b.length; };
+  function readID3(b) {
+    if (b.length < 10 || b[0] !== 0x49 || b[1] !== 0x44 || b[2] !== 0x33) return null;
+    const ver = b[3], size = (b[6] << 21) | (b[7] << 14) | (b[8] << 7) | b[9], end = Math.min(b.length, 10 + size);
+    let i = 10; if (b[5] & 0x40) i += ver === 4 ? ((b[10] << 21) | (b[11] << 14) | (b[12] << 7) | b[13]) : 4 + ((b[10] << 24) | (b[11] << 16) | (b[12] << 8) | b[13]);
+    let uslt = null, sylt = null;
+    while (i + 10 <= end) {
+      const id = String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]); if (!/^[A-Z0-9]{4}$/.test(id)) break;
+      const sz = ver === 4 ? (b[i + 4] << 21) | (b[i + 5] << 14) | (b[i + 6] << 7) | b[i + 7] : (b[i + 4] << 24) | (b[i + 5] << 16) | (b[i + 6] << 8) | b[i + 7];
+      const f = b.subarray(i + 10, i + 10 + sz); i += 10 + sz; if (sz <= 0) break;
+      if (id === 'USLT' && !uslt) { const enc = f[0], d = zEnd(f, 4, enc), w = enc === 1 || enc === 2 ? 2 : 1; uslt = dec(f.subarray(d + w), enc); }
+      if (id === 'SYLT' && !sylt && f[4] === 2) {
+        const enc = f[0], w = enc === 1 || enc === 2 ? 2 : 1; let k = zEnd(f, 6, enc) + w; const lines = [];
+        while (k < f.length - 4) { const e = zEnd(f, k, enc), txt = dec(f.subarray(k, e), enc); k = e + w; if (k + 4 > f.length) break; const ms = (f[k] << 24) | (f[k + 1] << 16) | (f[k + 2] << 8) | f[k + 3]; k += 4; lines.push({ t: ms / 1000, text: txt.replace(/[\r\n]+/g, ' ').trim() }); }
+        if (lines.length >= 3) sylt = lines;
+      }
+    }
+    if (sylt) return { source: 'archivo', synced: sylt, plain: sylt.map(l => l.text).join('\n') };
+    return uslt ? lyrFromText(uslt, 'archivo') : null;
+  }
+  function readMP4(b) {
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    const walk = (s, e, path) => {
+      for (let i = s; i + 8 <= e;) {
+        let sz = dv.getUint32(i); const ty = String.fromCharCode(b[i + 4], b[i + 5], b[i + 6], b[i + 7]); let h = 8;
+        if (sz === 1 && i + 16 <= e) { sz = Number(dv.getBigUint64(i + 8)); h = 16; } else if (sz === 0) sz = e - i;
+        if (sz < 8 || i + sz > e) return null;
+        if (path.length === 0 && ty === 'moov') return walk(i + h, i + sz, ['moov']);
+        if (ty === 'udta' || ty === 'ilst') { const r = walk(i + h, i + sz, path.concat(ty)); if (r) return r; }
+        else if (ty === 'meta') { const r = walk(i + h + 4, i + sz, path.concat(ty)); if (r) return r; }
+        else if (ty === '\u00A9lyr' && path[path.length - 1] === 'ilst') { const d = i + h; if (String.fromCharCode(b[d + 4], b[d + 5], b[d + 6], b[d + 7]) === 'data') return dec(b.subarray(d + 16, i + sz), 'utf8'); }
+        i += sz;
+      }
+      return null;
+    };
+    const t = walk(0, b.length, []); return t ? lyrFromText(t, 'archivo') : null;
+  }
+  function readFLAC(b) {
+    if (String.fromCharCode(b[0], b[1], b[2], b[3]) !== 'fLaC') return null;
+    for (let i = 4; i + 4 <= b.length;) {
+      const last = b[i] & 0x80, ty = b[i] & 0x7F, len = (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3], d = i + 4;
+      if (ty === 4) {
+        const dv = new DataView(b.buffer, b.byteOffset + d, len); let k = 4 + dv.getUint32(0, true); const n = dv.getUint32(k, true); k += 4;
+        for (let c = 0; c < n && k + 4 <= len; c++) { const l = dv.getUint32(k, true); k += 4; const kv = dec(b.subarray(d + k, d + k + l), 'utf8'); k += l; const m = /^(UNSYNCED)?LYRICS=([\s\S]*)$/i.exec(kv); if (m) return lyrFromText(m[2], 'archivo'); }
+      }
+      if (last) break; i = d + len;
+    }
+    return null;
+  }
+  async function lyrFromFile(f) {
+    if (!f || !f.size) return null;
+    try {
+      const head = new Uint8Array(await f.slice(0, 10).arrayBuffer());
+      if (head[0] === 0x49 && head[1] === 0x44 && head[2] === 0x33) { const size = (head[6] << 21) | (head[7] << 14) | (head[8] << 7) | head[9]; return readID3(new Uint8Array(await f.slice(0, 10 + size).arrayBuffer())); }
+      if (head[0] === 0x66 && head[1] === 0x4C) return readFLAC(new Uint8Array(await f.slice(0, Math.min(f.size, 4 << 20)).arrayBuffer()));
+      if (String.fromCharCode(head[4], head[5], head[6], head[7]) === 'ftyp' && f.size < (80 << 20)) return readMP4(new Uint8Array(await f.arrayBuffer()));
+    } catch (e) { console.warn('[tocar] letra del archivo', e); }
+    return null;
+  }
+  async function getJSON(url) {
+    const ac = window.AbortController ? new AbortController() : null, to = setTimeout(() => ac && ac.abort(), 9000);
+    try { const r = await fetch(url, { signal: ac && ac.signal }); return r.ok ? await r.json() : null; } catch (e) { return null; } finally { clearTimeout(to); }
+  }
+  async function lyrFromLrclib(m) {
+    const title = (m.title || '').trim(); if (!title || title === 'Ejemplo') return null;
+    const dur = m.duration || 0, near = x => Math.abs((x.duration || 0) - dur);
+    const take = x => x && (x.instrumental ? { source: 'lrclib', instrumental: true, synced: null, plain: null } : (x.syncedLyrics || x.plainLyrics)
+      ? { source: 'lrclib', synced: x.syncedLyrics ? parseLRC(x.syncedLyrics) : null, plain: (x.plainLyrics || '').trim() || null, match: [x.artistName, x.trackName].filter(Boolean).join(' · ') } : null);
+    if (m.artist) {
+      const r = await getJSON('https://lrclib.net/api/get?' + new URLSearchParams({ track_name: title, artist_name: m.artist, duration: Math.round(dur) }));
+      const x = take(r); if (x) return x;
+    }
+    const list = await getJSON('https://lrclib.net/api/search?' + new URLSearchParams(m.artist ? { track_name: title, artist_name: m.artist } : { q: title }));
+    if (!Array.isArray(list) || !list.length) return null;
+    const tol = m.artist ? 10 : 4, ok = list.filter(x => !dur || near(x) <= tol);
+    ok.sort((a, b) => (!!b.syncedLyrics - !!a.syncedLyrics) || near(a) - near(b));
+    return take(ok[0]);
+  }
+  async function storeLyr(ly) {
+    try { localStorage.setItem(lyrKey(), JSON.stringify(ly || { none: true })); } catch (e) {}
+    if (ly) S.song.lyrics = ly;
+    if (S.libId && window.CL && CL.lib) { try { const r = await CL.lib.get(S.libId); if (r && r.song) { r.song.lyrics = ly || null; await CL.lib.put(r); } } catch (e) {} }
+  }
+  async function loadLyrics(force) {
+    if (!S.song) return;
+    const tok = S.lyrTok;
+    if (!force) {
+      if (S.song.lyrics && (S.song.lyrics.synced || S.song.lyrics.plain || S.song.lyrics.instrumental)) { buildLyr(); return; }
+      try { const c = JSON.parse(localStorage.getItem(lyrKey()) || 'null'); if (c) { if (!c.none) S.song.lyrics = c; buildLyr(); return; } } catch (e) {}
+    }
+    S.lyrBusy = true; renderLyrState();
+    let ly = await lyrFromFile(S.audioFile);
+    if (!ly && tok === S.lyrTok) ly = await lyrFromLrclib(S.song.meta);
+    if (tok !== S.lyrTok) return; // ya se abrió otra canción
+    S.lyrBusy = false;
+    if (ly) { S.song.lyrics = ly; await storeLyr(ly); }
+    else { if (force) { S.song.lyrics = null; } if (!S.song.lyrics) await storeLyr(null); }
+    buildLyr(); buildBars();
+    if (force) toast(ly ? (ly.instrumental ? 'Aparece como instrumental' : 'Letra encontrada') : 'No encontré la letra: puedes pegarla');
+  }
+  function clearLyrics() { S.song.lyrics = null; storeLyr(null); buildLyr(); buildBars(); toast('Letra quitada'); }
+  // reparte la letra en tiempos: la de la cifra pegada manda sobre la importada
+  function buildLyr() {
+    S.lyrLines = []; S.lyrBeat = null;
+    const beats = S.song ? S.song.beats : [];
+    const beatAt = t => { const i = TH.idxAt(beats, t + 0.12); return Math.max(0, i); };
+    if (S.lyrAt) S.lyrLines = Object.keys(S.lyrAt).map(Number).sort((a, b) => a - b).map(b => ({ beat: b, t: beats[b], text: S.lyrAt[b] }));
+    else if (S.song && S.song.lyrics && S.song.lyrics.synced) S.lyrLines = S.song.lyrics.synced.map(l => ({ beat: beatAt(l.t), t: l.t, text: l.text || '' }));
+    if (S.lyrLines.some(l => l.text)) { S.lyrBeat = {}; S.lyrLines.forEach(l => { if (!l.text) return; S.lyrBeat[l.beat] = S.lyrBeat[l.beat] ? S.lyrBeat[l.beat] + ' / ' + l.text : l.text; }); }
+    S.lyrIdx = -2; renderLyrState(); renderPdfOpts();
+  }
+  const hasLyr = () => !!(S.lyrBeat || (S.song && S.song.lyrics && S.song.lyrics.plain));
+  function barLyr(b) {
+    if (!S.lyrBeat) return '';
+    return b.beats.map(x => S.lyrBeat[x]).filter(Boolean).join(' / ');
+  }
+  function renderLyrState() {
+    const st = $('lyrState'); if (!st || !S.song) return;
+    const ly = S.song.lyrics, src = S.lyrAt ? 'de la cifra pegada' : ly && ly.source === 'archivo' ? 'del archivo de audio' : ly && ly.source === 'lrclib' ? 'de LRCLIB' + (ly.match ? ' (' + ly.match + ')' : '') : 'pegada';
+    st.textContent = S.lyrBusy ? 'Buscando la letra…'
+      : S.lyrBeat ? `Letra ${src}: ${S.lyrLines.filter(l => l.text).length} líneas, cada una en su compás.`
+      : ly && ly.instrumental ? 'LRCLIB la marca como instrumental: sin letra.'
+      : ly && ly.plain ? `Letra ${src}, sin tiempos: se lee completa abajo y sale al final del PDF.`
+      : 'Sin letra. Búscala de nuevo o pégala.';
+    $('lyrFind').setAttribute('aria-busy', String(!!S.lyrBusy));
+    $('lyrOff').classList.toggle('toc-hidden', !(ly && (ly.synced || ly.plain)) || !!S.lyrAt);
+    const plain = !S.lyrBeat && ly && ly.plain;
+    $('lyrPlainBox').classList.toggle('toc-hidden', !plain);
+    if (plain) $('lyrPlain').textContent = ly.plain;
+    $('lyrNow').classList.toggle('toc-hidden', !S.lyrBeat);
+  }
+  function lyrTick(t) {
+    if (!S.lyrBeat) return;
+    const i = TH.idxAt(S.lyrLines, t + 0.15, l => l.t);
+    if (i === S.lyrIdx) return; S.lyrIdx = i;
+    const cur = i >= 0 ? S.lyrLines[i] : null;
+    $('lyrCur').textContent = cur && cur.text ? cur.text : '♪';
+    let k = i + 1; while (S.lyrLines[k] && !S.lyrLines[k].text) k++;
+    $('lyrNext').textContent = S.lyrLines[k] ? S.lyrLines[k].text : '';
+  }
+  function openLyr() {
+    const ly = S.song && S.song.lyrics; $('lyrMsg').textContent = '';
+    $('lyrIn').value = ly ? (ly.synced ? ly.synced.map(l => `[${String(Math.floor(l.t / 60)).padStart(2, '0')}:${(l.t % 60).toFixed(2).padStart(5, '0')}] ${l.text}`).join('\n') : ly.plain || '') : '';
+    $('scrim').classList.remove('toc-hidden'); $('lyrSheet').classList.remove('toc-hidden'); $('lyrIn').focus();
+  }
+  function closeLyr() { const sh = $('lyrSheet'); if (!sh || sh.classList.contains('toc-hidden')) return; sh.classList.add('toc-hidden'); $('scrim').classList.add('toc-hidden'); }
+  async function saveLyrPaste() {
+    const ly = lyrFromText($('lyrIn').value, 'pegada');
+    if (!ly) { $('lyrMsg').textContent = 'No hay texto para usar.'; return; }
+    S.lyrTok++; S.lyrBusy = false; S.song.lyrics = ly; await storeLyr(ly); buildLyr(); buildBars(); closeLyr();
+    toast(ly.synced ? 'Letra con tiempos lista' : 'Letra guardada sin tiempos');
+  }
+
+  // --- cifrado en PDF: diseño de la app (Inter, JetBrains Mono, colores por grado), acordes con su diapasón ---
   try { S.pdfLyr = localStorage.getItem('toc:pdfLyr') !== '0'; } catch (e) { S.pdfLyr = true; }
   const keyName = sh => { const k = key(); return TH.note(k.tonic + sh, flatsFor(sh)) + (k.mode === 'minor' ? 'm' : ''); };
   function renderPdfOpts() {
     const b = $('pdfLyr'); if (!b || !S.song) return;
-    const has = !!S.lyrAt, on = has && S.pdfLyr;
+    const has = hasLyr(), on = has && S.pdfLyr;
     b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-disabled', String(!has));
     b.textContent = on ? 'Con letra' : 'Sin letra';
     const sh = S.tr, tono = sh === 0 ? `en el tono original (${keyName(0)})` : `en ${keyName(sh)}, ${sh > 0 ? '+' : '−'}${Math.abs(sh)} desde ${keyName(0)}`;
-    $('pdfNote').textContent = `Sale ${tono}${S.capo ? `, con capo ${S.capo}` : ''}, como lo estás tocando.` +
-      (has ? '' : ' Para incluir la letra, pega la cifra con letra en Pegar cifra.');
+    $('pdfNote').textContent = `Empieza con los acordes de la canción en su diapasón y sigue con los compases. Sale ${tono}${S.capo ? `, con capo ${S.capo}` : ''}, como lo estás tocando.` +
+      (has ? '' : ' Sin letra por ahora: búscala o pégala en la tarjeta Letra.');
   }
   // compases → filas de casillas: { n, sec, cells: [{ name, beats, lyr, cont }] }
   function pdfBars(withLyr) {
     const chords = S.song.chords, startAt = {}; chords.forEach((c, i) => { startAt[c.beat] = i; });
-    const secAt = {}; (S.secs || []).forEach(x => { const bi = S.bars.findIndex(b => b.start >= x.beat); if (bi >= 0 && secAt[bi] == null) secAt[bi] = LET[x.group % 26] + ' · ' + secName(x); });
+    const secAt = {};
+    (S.secs || []).forEach(x => { const bi = S.bars.findIndex(b => b.start >= x.beat); if (bi >= 0 && secAt[bi] == null) secAt[bi] = { letter: LET[x.group % 26], name: secName(x), bars: S.bars.filter(b => b.start >= x.beat && b.start < x.beat + x.beats).length, start: S.song.beats[x.beat] }; });
     let ci = -1;
     return S.bars.map((b, bi) => {
       const cells = []; let seg = null;
@@ -54277,89 +54495,220 @@ const AU = (() => {
         if (startAt[beat] != null) { ci = startAt[beat]; seg = { ci, beats: 1, cont: false, lyr: [] }; cells.push(seg); }
         else if (k === 0) { seg = { ci, beats: 1, cont: true, lyr: [] }; cells.push(seg); }
         else if (seg) seg.beats++;
-        if (withLyr && S.lyrAt && S.lyrAt[beat] && seg) seg.lyr.push(S.lyrAt[beat]);
+        if (withLyr && S.lyrBeat && S.lyrBeat[beat] && seg) seg.lyr.push(S.lyrBeat[beat]);
       });
-      cells.forEach(c => {
-        const ch = c.ci >= 0 ? chords[c.ci] : null;
-        c.name = !ch || ch.root == null ? 'N.C.' : nm(ch, S.tr);
-        c.lyr = c.lyr.join(' ');
-      });
+      cells.forEach(c => { const ch = c.ci >= 0 ? chords[c.ci] : null; c.name = !ch || ch.root == null ? 'N.C.' : nm(ch, S.tr); c.lyr = c.lyr.join(' '); });
       if (cells.length === 1 && cells[0].cont) cells[0].name = '%';
       return { n: bi + 1, sec: secAt[bi] || null, cells };
     });
   }
+  // nombres de nota por grado (C E G, B♭ D F…), como en el Explorador
+  const LETTERS = 'CDEFGAB', NAT = [0, 2, 4, 5, 7, 9, 11];
+  function spellNote(rootName, iv, iv3) {
+    const deg = [0, 1, 1, 2, 2, 3, iv3 === 3 && iv === 6 ? 4 : 3, 4, iv3 === 4 && iv === 8 ? 4 : 5, 5, 6, 6][iv];
+    const L = LETTERS[(LETTERS.indexOf(rootName[0]) + deg) % 7], rootPc = TH.mod(NAT[LETTERS.indexOf(rootName[0])] + (rootName.includes('♯') ? 1 : rootName.includes('♭') ? -1 : 0));
+    let d = TH.mod(rootPc + iv - NAT[LETTERS.indexOf(L)]); if (d > 6) d -= 12;
+    return Math.abs(d) > 2 ? null : L + (d === 1 ? '♯' : d === 2 ? '𝄪' : d === -1 ? '♭' : d === -2 ? '𝄫' : '');
+  }
+  // acordes únicos, en orden de aparición, con la digitación que muestra Tocar
+  function pdfChords() {
+    const seen = {}, out = [], shapeSh = S.capo ? shapeShift() : S.tr;
+    S.song.chords.forEach(c => {
+      if (c.root == null) return;
+      const name = nm(c, S.tr); if (seen[name]) return; seen[name] = 1;
+      const ch = chordOf(c), q = TH.levelQ(ch.quality, S.level), root = TH.mod(ch.root + shapeSh);
+      let pk = null; try { pk = window.__tocPick ? window.__tocPick(root, q, ch, shapeSh) : null; } catch (e) {}
+      const v = pk || TH.voicing(root, q); if (!v) return;
+      const capo = S.capo, sRoot = TH.mod(root + capo), iv = TH.QUAL[q].iv, iv3 = iv.find(x => x === 3 || x === 4);
+      const rootName = TH.note(sRoot, flatsFor(S.tr));
+      const strings = v.frets.map((f, si) => {
+        if (f < 0) return { mute: true };
+        const pc = TH.mod(TH.OPEN_PC[si] + f + capo), rel = TH.mod(pc - sRoot), pos = iv.map(x => TH.mod(x)).indexOf(rel);
+        return { fret: f > 0 ? f + capo : 0, deg: rel === 0 ? 0 : pos, note: spellNote(rootName, rel, iv3) || TH.note(pc, flatsFor(S.tr)) };
+      });
+      const pr = strings.filter(x => !x.mute && x.fret > 0).map(x => x.fret);
+      const mx = pr.length ? Math.max(...pr) : capo, mn = pr.length ? Math.min(...pr) : capo + 1;
+      const start = capo ? (mx <= capo + 5 ? capo : Math.max(capo, mn - 1)) : (mx <= 5 ? 0 : mn - 1);
+      const shape = capo ? TH.name(Object.assign({}, ch, { bass: pk && pk.bass != null ? ch.bass : null }), shapeSh, flatsFor(shapeSh), S.level) : null;
+      out.push({ name, shape, strings, start, capoBar: capo && start === capo });
+    });
+    return out;
+  }
+  const PDF_FONTS = ["700 16px Inter", "600 16px Inter", "500 16px Inter", "400 16px Inter", "700 12px 'JetBrains Mono'", "500 12px 'JetBrains Mono'"];
+  async function pdfFonts() {
+    if (!document.fonts || !document.fonts.load) return;
+    try { await Promise.race([Promise.all(PDF_FONTS.map(f => document.fonts.load(f, 'AaÁ♭♯0'))), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
+  }
   function pdfPages(withLyr) {
-    const PT = 2.5, W = 595, H = 842, M = 40, PER = 4, GAP = 0;
-    const bars = pdfBars(withLyr), sans = "Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif";
+    const PT = 2.5, W = 595, H = 842, M = 40, CW = W - 2 * M;
+    const INTER = "Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif", MONO = "'JetBrains Mono', ui-monospace, Menlo, monospace";
+    // tokens de la app, pasados a papel: tinta cálida, bordes ink, acentos por grado (fundamental, 3ª, 5ª, 7ª, 9ª y más)
+    const C = { ink: '#1a1614', ink2: '#4d4640', ink3: '#6f665e', line: '#e2dbd2', soft: '#f6f2ed', paper: '#ffffff', board: '#fbf8f4',
+      gold: '#f0b429', coral: '#f26450', teal: '#22d3a8', violet: '#9b6ef3', sky: '#4cb4f7', rose: '#f04d88' };
+    const DEG = [C.gold, C.coral, C.teal, C.violet, C.sky];
     const cv = document.createElement('canvas'); cv.width = W * PT; cv.height = H * PT;
-    const g = cv.getContext('2d'); g.scale(PT, PT);
-    const pages = [], m = S.song.meta, bw = (W - 2 * M) / PER;
-    const wrap = (txt, w, font) => {
-      g.font = font; const words = txt.split(' '), lines = []; let cur = '';
+    const g = cv.getContext('2d'); g.setTransform(PT, 0, 0, PT, 0, 0);
+    const font = (w, sz, mono) => { g.font = `${w} ${sz}px ${mono ? MONO : INTER}`; };
+    const track = px => { if ('letterSpacing' in g) g.letterSpacing = px + 'px'; };
+    const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+    const card = (x, y, w, h, r, fill, stroke) => { rr(x, y, w, h, r); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.lineWidth = 0.75; g.strokeStyle = stroke; g.stroke(); } };
+    const text = (t, x, y, col, max) => { g.fillStyle = col; g.fillText(t, x, y, max); };
+    const fit = (t, w, wt, sz, min, mono) => { let s2 = sz; font(wt, s2, mono); while (s2 > min && g.measureText(t).width > w) { s2 -= 0.5; font(wt, s2, mono); } return s2; };
+    const label = (t, x, y) => { font(500, 7.5, true); track(1); text(t.toUpperCase(), x, y, C.ink3); track(0); };
+    const wrap = (txt, w, f) => {
+      g.font = f; const words = txt.split(' '), lines = []; let cur = '';
       words.forEach(wd => { const t = cur ? cur + ' ' + wd : wd; if (g.measureText(t).width <= w || !cur) cur = t; else { lines.push(cur); cur = wd; } });
       if (cur) lines.push(cur);
-      return lines.flatMap(l => { if (g.measureText(l).width <= w) return [l]; const out = []; let t = ''; for (const ch of l) { if (g.measureText(t + ch).width > w && t) { out.push(t); t = ch; } else t += ch; } if (t) out.push(t); return out; });
+      return lines.flatMap(l => { if (g.measureText(l).width <= w) return [l]; const o = []; let t = ''; for (const ch of l) { if (g.measureText(t + ch).width > w && t) { o.push(t); t = ch; } else t += ch; } if (t) o.push(t); return o; });
     };
-    const LF = `400 9px ${sans}`, LH = 11;
-    // filas: cada sección empieza fila nueva
+    const m = S.song.meta, k0 = keyName(0), kT = keyName(S.tr);
+    const tono = S.tr === 0 ? k0 : `${kT}`;
+    // ---- maquetación: una lista de bloques que se dibujan página por página ----
+    const pages = [[]]; let y = 0;
+    const room = h => { if (y + h > H - M - 24) { pages.push([]); y = M + 6; } };
+    const put = fn => pages[pages.length - 1].push(fn);
+
+    // encabezado de la primera página
+    y = M;
+    put(() => {
+      // marca de la app: F R E T en los colores de los grados, BOARD en tinta, PRO en una ficha dorada
+      font(700, 11, false); track(1.5); let x = M;
+      [['F', C.gold], ['R', C.coral], ['E', C.teal], ['T', C.violet], ['BOARD', C.ink2]].forEach(([t, c]) => { text(t, x, M + 9, c); x += g.measureText(t).width + 1.5; });
+      track(0); font(700, 6.5, true); const pw = g.measureText('PRO').width + 8;
+      card(x + 3, M + 1, pw, 10.5, 3, null, C.gold); text('PRO', x + 7, M + 8.6, '#a87a0f');
+      font(500, 7.5, true); g.textAlign = 'right'; text('Cifrado · Tocar', W - M, M + 9, C.ink3); g.textAlign = 'left';
+    });
+    y += 34;
+    const tSz = (() => { const s0 = fit(m.title || 'Canción', CW, 700, 30, 18); return s0; })();
+    put(() => { fit(m.title || 'Canción', CW, 700, 30, 18); text(m.title || 'Canción', M, M + 34 + tSz * 0.82, C.ink); });
+    y += tSz * 1.05;
+    if (m.artist) { const yy = y; put(() => { font(500, 13); text(m.artist, M, yy + 13, C.ink2, CW); }); y += 20; }
+    y += 12;
+    // datos: tono, capo, compás, tempo — como los controles de Tocar
+    const facts = [['Tono', tono, S.tr ? `${S.tr > 0 ? '+' : '−'}${Math.abs(S.tr)} desde ${k0}` : 'original'], ['Capo', S.capo ? 'Traste ' + S.capo : 'Sin capo', S.capo ? 'formas de ' + keyName(S.tr - S.capo) : ''],
+      ['Compás', `${S.song.tempo.meter}/4`, `${S.bars.length} compases`], ['Tempo', `${Math.round(S.song.tempo.bpm)} bpm`, fmt(S.song.meta.duration)]];
+    { const yy = y, fw = CW / 4; put(() => {
+      card(M, yy, CW, 44, 7, C.soft, C.line);
+      facts.forEach((f, i) => {
+        const x = M + i * fw + 12; if (i) { g.fillStyle = C.line; g.fillRect(M + i * fw, yy + 9, 0.75, 26); }
+        label(f[0], x, yy + 13); fit(f[1], fw - 20, 700, 13, 9); text(f[1], x, yy + 28, C.ink); if (f[2]) { font(500, 7.5); text(f[2], x, yy + 38, C.ink3, fw - 20); }
+      });
+    }); y += 44 + 22; }
+
+    // ---- acordes con su diapasón ----
+    const list = pdfChords();
+    if (list.length) {
+      const cols = 3, gap = 10, cw = (CW - gap * (cols - 1)) / cols, ch = 112;
+      { const yy = y; put(() => { label(`Acordes · ${list.length}`, M, yy + 7); }); y += 14; }
+      for (let i = 0; i < list.length; i += cols) {
+        room(ch + gap); const yy = y, row = list.slice(i, i + cols);
+        put(() => row.forEach((c, j) => drawChord(c, M + j * (cw + gap), yy, cw, ch)));
+        y += ch + gap;
+      }
+      // leyenda de colores, igual que en el Explorador
+      room(16); { const yy = y; put(() => {
+        let x = M; font(500, 7.5);
+        [['Fundamental', C.gold], ['3ª', C.coral], ['5ª', C.teal], ['7ª', C.violet], ['9ª y más', C.sky]].forEach(([t, c]) => {
+          g.fillStyle = c; g.beginPath(); g.arc(x + 3.5, yy + 4.5, 3.5, 0, 7); g.fill(); text(t, x + 10, yy + 7.3, C.ink2); x += 10 + g.measureText(t).width + 14;
+        });
+      }); y += 30; }
+    }
+    function drawChord(c, x, y0, w, h) {
+      card(x, y0, w, h, 7, C.paper, C.line);
+      fit(c.name, w - 24, 700, 17, 10); text(c.name, x + 12, y0 + 22, C.ink);
+      if (c.shape) { font(500, 7.5); g.textAlign = 'right'; text('forma de ' + c.shape, x + w - 12, y0 + 21, C.ink3, w * 0.45); g.textAlign = 'left'; }
+      // diapasón horizontal como en Tocar: cuerda aguda arriba, cejuela (o capo) a la izquierda, número de traste abajo
+      const bx = x + 26, bw = w - 38, by = y0 + 37, sp = 10.6, bh = sp * 5, fw = bw / 5;
+      const sy = si => by + (5 - si) * sp, fx = f => bx + (f - c.start - 0.5) * fw;
+      g.fillStyle = C.board; g.fillRect(bx, by - 3, bw, bh + 6);
+      g.strokeStyle = '#cfc6bb'; g.lineWidth = 0.6;
+      for (let f = 1; f <= 5; f++) { g.beginPath(); g.moveTo(bx + f * fw, by - 3); g.lineTo(bx + f * fw, by + bh + 3); g.stroke(); }
+      g.strokeStyle = '#9d948a';
+      for (let si = 0; si < 6; si++) { g.lineWidth = 0.45 + (5 - (5 - si)) * 0.12; g.beginPath(); g.moveTo(bx, sy(si)); g.lineTo(bx + bw, sy(si)); g.stroke(); }
+      if (c.start === 0 || c.capoBar) { g.fillStyle = c.capoBar ? C.ink3 : C.ink2; rr(bx - 2.6, by - 4, 3.2, bh + 8, 1.2); g.fill(); }
+      font(500, 6, true); g.textAlign = 'center';
+      for (let f = 1; f <= 5; f++) { const n = c.start + f, mk = [3, 5, 7, 9, 12, 15].includes(n); g.font = `${mk ? 700 : 500} 7px ${MONO}`; text(String(n), bx + (f - 0.5) * fw, by + bh + 13, mk ? '#a87a0f' : C.ink3); }
+      // barra (cejilla) cuando varias cuerdas comparten el traste más bajo
+      const pressed = c.strings.map((s2, si) => Object.assign({ si }, s2)).filter(s2 => !s2.mute && s2.fret > 0 && !(c.capoBar && s2.fret === c.start));
+      const lo = pressed.length ? Math.min(...pressed.map(s2 => s2.fret)) : 0, onLo = pressed.filter(s2 => s2.fret === lo).map(s2 => s2.si);
+      if (onLo.length >= 3 && lo > c.start) { const a = Math.min(...onLo), b = Math.max(...onLo); g.strokeStyle = 'rgba(240,180,41,.5)'; g.lineWidth = 10; g.lineCap = 'round'; g.beginPath(); g.moveTo(fx(lo), sy(a)); g.lineTo(fx(lo), sy(b)); g.stroke(); g.lineCap = 'butt'; }
+      c.strings.forEach((s2, si) => {
+        const yy = sy(si);
+        if (s2.mute) { const cx = bx - 11, r = 2.6; g.strokeStyle = C.rose; g.lineWidth = 1; g.beginPath(); g.moveTo(cx - r, yy - r); g.lineTo(cx + r, yy + r); g.moveTo(cx + r, yy - r); g.lineTo(cx - r, yy + r); g.stroke(); return; }
+        const col = DEG[s2.deg] || C.rose;
+        if (s2.fret === 0 || (c.capoBar && s2.fret === c.start)) {
+          const cx = bx - 11; g.strokeStyle = col; g.lineWidth = 1.2; g.beginPath(); g.arc(cx, yy, 4.6, 0, 7); g.stroke();
+          g.font = `700 ${s2.note.length > 1 ? 4.2 : 4.9}px ${MONO}`; text(s2.note, cx, yy + 1.7, C.ink); return;
+        }
+        if (s2.fret <= c.start || s2.fret > c.start + 5) return;
+        const cx = fx(s2.fret); g.fillStyle = col; g.beginPath(); g.arc(cx, yy, 5, 0, 7); g.fill();
+        g.font = `700 ${s2.note.length > 1 ? 4.4 : 5.2}px ${MONO}`; text(s2.note, cx, yy + 1.8, C.ink);
+      });
+      g.textAlign = 'left';
+    }
+
+    // ---- compases ----
+    const bars = pdfBars(withLyr), PER = 4, bw = CW / PER, LF = `400 8.5px ${INTER}`, LH = 10.5;
+    { room(24); const yy = y; put(() => label('Compases', M, yy + 7)); y += 14; }
     const rows = []; let row = null;
     bars.forEach(b => { if (!row || row.bars.length === PER || b.sec) { row = { sec: b.sec, bars: [] }; rows.push(row); } row.bars.push(b); });
     rows.forEach(r => {
       let lines = 0;
-      r.bars.forEach(b => b.cells.forEach(c => {
-        const cw = bw * c.beats / b.cells.reduce((a, x) => a + x.beats, 0) - 8;
-        c.cw = cw; c.lines = withLyr && c.lyr ? wrap(c.lyr, cw, LF) : []; lines = Math.max(lines, c.lines.length);
-      }));
-      r.h = 40 + (withLyr ? Math.max(1, lines) * LH + 4 : 0) + (r.sec ? 22 : 0);
-    });
-    const tono = S.tr === 0 ? keyName(0) : `${keyName(S.tr)} (original ${keyName(0)}, ${S.tr > 0 ? '+' : '−'}${Math.abs(S.tr)})`;
-    const info = [`Tono: ${tono}`, S.capo ? `Capo ${S.capo}: formas de ${keyName(S.tr - S.capo)}` : null, `${S.song.tempo.meter}/4`, `${Math.round(S.song.tempo.bpm)} bpm`].filter(Boolean).join('   ·   ');
-    let y = 0, page = 0;
-    const newPage = () => {
-      if (page) pages.push(cv.toDataURL('image/jpeg', 0.9));
-      page++; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#000'; g.textBaseline = 'alphabetic';
-      if (page === 1) {
-        g.font = `700 22px ${sans}`; g.fillText(m.title || 'Canción', M, M + 18, W - 2 * M);
-        let yy = M + 18;
-        if (m.artist) { yy += 16; g.font = `500 12px ${sans}`; g.fillStyle = '#3b3b3b'; g.fillText(m.artist, M, yy, W - 2 * M); }
-        yy += 18; g.font = `600 10px ${sans}`; g.fillStyle = '#000'; g.fillText(info, M, yy, W - 2 * M);
-        yy += 10; g.fillRect(M, yy, W - 2 * M, 2);
-        y = yy + 16;
-      } else {
-        g.font = `600 9px ${sans}`; g.fillStyle = '#3b3b3b'; g.fillText(`${m.title || 'Canción'} · ${tono}`, M, M - 8, W - 2 * M); g.fillStyle = '#000';
-        y = M + 4;
-      }
-    };
-    newPage();
-    rows.forEach(r => {
-      if (y + r.h > H - M - 14) newPage();
+      r.bars.forEach(b => { const tot = b.cells.reduce((a, x) => a + x.beats, 0); b.cells.forEach(c => { c.cw = (bw - 6) * c.beats / tot - 12; c.lines = withLyr && c.lyr ? wrap(c.lyr, c.cw, LF) : []; lines = Math.max(lines, c.lines.length); }); });
+      const bh = 38 + (lines ? lines * LH + 4 : 0);
       if (r.sec) {
-        g.font = `700 10px ${sans}`; const tw = g.measureText(r.sec).width;
-        g.fillStyle = '#000'; g.fillRect(M, y, tw + 12, 16); g.fillStyle = '#fff'; g.fillText(r.sec, M + 6, y + 11.5); g.fillStyle = '#000';
-        y += 22;
-      }
-      const bh = r.h - (r.sec ? 22 : 0) - 6;
-      r.bars.forEach((b, i) => {
-        const x0 = M + i * bw;
-        g.lineWidth = 1.5; g.strokeStyle = '#000'; g.strokeRect(x0, y, bw, bh);
-        g.font = `600 7px ${sans}`; g.fillStyle = '#6b6b6b'; g.fillText(String(b.n), x0 + 3, y + 8); g.fillStyle = '#000';
+        room(30 + bh); const yy = y, sec = r.sec;
+        put(() => {
+          card(M, yy, 18, 18, 5, C.gold, null); font(700, 10); g.textAlign = 'center'; text(sec.letter, M + 9, yy + 12.6, C.ink); g.textAlign = 'left';
+          font(700, 12); text(sec.name, M + 25, yy + 13, C.ink); const nw = g.measureText(sec.name).width;
+          font(500, 7.5, true); text(`${fmt(sec.start)} · ${sec.bars} ${sec.bars === 1 ? 'compás' : 'compases'}`, M + 25 + nw + 8, yy + 12.5, C.ink3);
+        });
+        y += 26;
+      } else room(bh + 6);
+      const yy = y;
+      put(() => r.bars.forEach((b, i) => {
+        const x0 = M + i * bw, w = bw - 6;
+        card(x0, yy, w, bh, 6, C.paper, C.line);
+        font(500, 6, true); text(String(b.n), x0 + 6, yy + 9, C.ink3);
         const tot = b.cells.reduce((a, c) => a + c.beats, 0); let cx = x0;
         b.cells.forEach((c, k) => {
-          const w = bw * c.beats / tot;
-          if (k) { g.lineWidth = 0.6; g.strokeStyle = '#9a9a9a'; g.beginPath(); g.moveTo(cx, y + 6); g.lineTo(cx, y + 30); g.stroke(); }
-          let fs = 15; g.font = `700 ${fs}px ${sans}`;
-          while (fs > 8 && g.measureText(c.name).width > w - 8) { fs--; g.font = `700 ${fs}px ${sans}`; }
-          g.fillStyle = c.cont && c.name !== '%' ? '#8a8a8a' : '#000';
-          g.fillText(c.cont && c.name !== '%' ? '·' : c.name, cx + 4, y + 26);
-          g.fillStyle = '#000';
-          if (c.lines && c.lines.length) { g.font = LF; c.lines.forEach((l, j) => g.fillText(l, cx + 4, y + 42 + j * LH)); }
-          cx += w;
+          const cwid = w * c.beats / tot;
+          if (k) { g.fillStyle = C.line; g.fillRect(cx, yy + 8, 0.75, 22); }
+          const muted = c.cont || c.name === '%' || c.name === 'N.C.', label2 = c.cont && c.name !== '%' ? '·' : c.name;
+          fit(label2, cwid - 12, 700, 14, 8); text(label2, cx + 6, yy + 27, muted ? C.ink3 : C.ink);
+          if (c.lines && c.lines.length) { g.font = LF; c.lines.forEach((l, j) => text(l, cx + 6, yy + 40 + j * LH, C.ink2)); }
+          cx += cwid;
         });
-      });
+      }));
       y += bh + 6;
     });
-    pages.push(cv.toDataURL('image/jpeg', 0.9));
-    return { pages, w: W, h: H, pw: cv.width, ph: cv.height };
+
+    // ---- letra sin tiempos: al final, a dos columnas ----
+    const plain = withLyr && !S.lyrBeat && S.song.lyrics && S.song.lyrics.plain;
+    if (plain) {
+      y += 14; room(40); { const yy = y; put(() => label('Letra', M, yy + 7)); y += 18; }
+      const colW = (CW - 24) / 2, f = `400 10px ${INTER}`, lh = 14.5;
+      const paras = plain.split(/\n/); const lines = [];
+      paras.forEach(p2 => { if (!p2.trim()) lines.push(''); else wrap(p2.trim(), colW, f).forEach(l => lines.push(l)); });
+      let col = 0, ly0 = y;
+      lines.forEach(l => {
+        if (y + lh > H - M - 24) { if (col === 0) { col = 1; y = ly0; } else { pages.push([]); col = 0; y = M + 6; ly0 = y; } }
+        const xx = M + col * (colW + 24), yy = y; if (l) put(() => { g.font = f; text(l, xx, yy + 10, C.ink); });
+        y += lh;
+      });
+    }
+
+    // ---- dibujar ----
+    const out = [], N = pages.length;
+    pages.forEach((ops, pi) => {
+      g.fillStyle = C.paper; g.fillRect(0, 0, W, H); g.textBaseline = 'alphabetic'; g.textAlign = 'left'; track(0);
+      if (pi) { font(600, 8); text(m.title || 'Canción', M, M - 6, C.ink2, CW * 0.6); font(500, 7.5, true); g.textAlign = 'right'; text(`Tono ${tono}${S.capo ? ' · capo ' + S.capo : ''}`, W - M, M - 6, C.ink3); g.textAlign = 'left'; }
+      ops.forEach(fn => { g.save(); fn(); g.restore(); });
+      g.fillStyle = C.line; g.fillRect(M, H - M + 2, CW, 0.75);
+      font(500, 7, true); text('Fretboard Pro · Tocar', M, H - M + 14, C.ink3); g.textAlign = 'right'; text(`${pi + 1} / ${N}`, W - M, H - M + 14, C.ink3); g.textAlign = 'left';
+      out.push(cv.toDataURL('image/jpeg', 0.92));
+    });
+    return { pages: out, w: W, h: H, pw: cv.width, ph: cv.height };
   }
   // PDF mínimo: una imagen JPEG por página
   function pdfBytes(doc) {
@@ -54388,9 +54737,12 @@ const AU = (() => {
   function b64ToBytes(s) { const bin = atob(s), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
   async function exportPdf() {
     if (!S.song || !S.bars) return;
-    const withLyr = !!(S.lyrAt && S.pdfLyr);
+    const withLyr2 = !!(hasLyr() && S.pdfLyr), btn = $('pdfBtn');
+    // en iPhone el menú de compartir solo se abre si no se espera nada entre el toque y la llamada: las fuentes se cargan al abrir la canción
+    if (!S.pdfFontsOk) { btn.setAttribute('aria-busy', 'true'); btn.textContent = 'Preparando…'; await pdfFonts(); S.pdfFontsOk = true; }
     let blob;
-    try { blob = pdfBytes(pdfPages(withLyr)); } catch (e) { console.warn('[tocar] pdf', e); toast('No pude crear el PDF'); return; }
+    try { blob = pdfBytes(pdfPages(withLyr2)); } catch (e) { console.warn('[tocar] pdf', e); toast('No pude crear el PDF'); return; }
+    finally { btn.removeAttribute('aria-busy'); btn.textContent = 'Exportar PDF'; }
     const base = (S.song.meta.title || 'cancion').replace(/[\\/:*?"<>|]+/g, '_') + ' (' + keyName(S.tr).replace(/♭/g, 'b').replace(/♯/g, '#') + ')';
     const name = base + '.pdf';
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
@@ -54404,7 +54756,7 @@ const AU = (() => {
       toast('PDF listo: ' + name);
     } catch (e) { toast('No pude descargar el PDF'); }
   }
-  window.__tocPdf = { pages: pdfPages, bytes: pdfBytes, bars: pdfBars };
+  window.__tocPdf = { pages: pdfPages, bytes: pdfBytes, bars: pdfBars, chords: pdfChords, lrc: parseLRC, id3: readID3, mp4: readMP4 };
 
   function exportSong() {
     const out = JSON.parse(JSON.stringify(S.song));
@@ -54475,9 +54827,14 @@ const AU = (() => {
     if (act === 'abbr') { S.abbr = !S.abbr; b.setAttribute('aria-pressed', String(S.abbr)); return; }
     if (act === 'align') return applyChart($('chartIn').value, false);
     if (act === 'unchart') return removeChart();
-    if (act === 'close') { closeChart(); closeSecSheet(); return closeSheet(); }
+    if (act === 'close') { closeChart(); closeSecSheet(); closeLyr(); return closeSheet(); }
     if (act === 'export') return exportSong();
-    if (act === 'pdflyr') { if (!S.lyrAt) { toast('Pega la cifra con letra para incluirla'); return; } S.pdfLyr = !S.pdfLyr; try { localStorage.setItem('toc:pdfLyr', S.pdfLyr ? '1' : '0'); } catch (e) {} renderPdfOpts(); return; }
+    if (act === 'lyrfind') return loadLyrics(true);
+    if (act === 'lyrpaste') return openLyr();
+    if (act === 'lyrsave') return saveLyrPaste();
+    if (act === 'closelyr') return closeLyr();
+    if (act === 'lyroff') return clearLyrics();
+    if (act === 'pdflyr') { if (!hasLyr()) { toast('Busca o pega la letra para incluirla'); return; } S.pdfLyr = !S.pdfLyr; try { localStorage.setItem('toc:pdfLyr', S.pdfLyr ? '1' : '0'); } catch (e) {} renderPdfOpts(); return; }
     if (act === 'pdf') return exportPdf();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeSecSheet(); } });
