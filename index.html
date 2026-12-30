@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="fb-build" content="2026-12-30.6">
+<meta name="fb-build" content="2026-12-30.7">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Fretboard Pro v211</title>
@@ -5725,6 +5725,7 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
           <button class="toc-btn" data-tact="start" id="toc-startBtn" disabled>Abrir con ese archivo</button>
         </div>
       </details>
+      <p class="toc-foot" id="toc-ver"></p>
     </div>
   </div>
 
@@ -54871,6 +54872,7 @@ const AU = (() => {
   }
   // versión de la app: la que se ve en el pie de Tocar y la que se compara con el servidor para avisar si hay otra
   const BUILD = (document.querySelector('meta[name="fb-build"]') || {}).content || '?';
+  { const v = document.getElementById('toc-ver'); if (v) v.textContent = 'Versión ' + BUILD; }
   let updAt = 0;
   const PROD = 'fretboard-pro-pi.vercel.app';
   async function checkUpdate() {
