@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="fb-build" content="2026-12-30.5">
+<meta name="fb-build" content="2026-12-30.6">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Fretboard Pro v211</title>
@@ -53592,19 +53592,58 @@ const LYR = (() => {
       return { b0: b[0] / a0, b1: b[1] / a0, b2: b[2] / a0, a1: -2 * c / a0, a2: (1 - al) / a0, x1: 0, x2: 0, y1: 0, y2: 0 }; };
     const run = (f, x) => { const y = f.b0 * x + f.b1 * f.x1 + f.b2 * f.x2 - f.a1 * f.y1 - f.a2 * f.y2; f.x2 = f.x1; f.x1 = x; f.y2 = f.y1; f.y1 = y; return y; };
     const fm = [bq('hp', 250), bq('lp', 3500)], fs = [bq('hp', 250), bq('lp', 3500)];
-    const r = new Float32Array(nf);
+    const r = new Float32Array(nf); let EM = 0, ES = 0;
     for (let j = 0; j < nf; j++) {
       let em = 0, es = 0;
       for (let i = j * F, e = i + F; i < e; i++) { const m = run(fm[1], run(fm[0], (A[i] + B[i]) * 0.5)), d = run(fs[1], run(fs[0], (A[i] - B[i]) * 0.5)); em += m * m; es += d * d; }
-      r[j] = 10 * Math.log10((em + 1e-9) / (es + 1e-9));
+      r[j] = 10 * Math.log10((em + 1e-9) / (es + 1e-9)); EM += em; ES += es;
     }
+    if (ES < EM * 1e-4) return null; // mono: los dos canales iguales, no hay lados contra los que medir la voz
     const W = 20, z = new Float32Array(nf); let acc = 0;
     for (let j = 0; j < nf; j++) { acc += r[j]; if (j >= W) acc -= r[j - W]; z[Math.max(0, j - (W >> 1))] = acc / Math.min(j + 1, W); }
     let mu = 0; for (let j = 0; j < nf; j++) mu += z[j]; mu /= nf;
     let sd = 0; for (let j = 0; j < nf; j++) sd += (z[j] - mu) * (z[j] - mu); sd = Math.sqrt(sd / nf);
     if (!(sd > 0.6)) return null; // mono o casi mono: no se distingue la voz
     for (let j = 0; j < nf; j++) z[j] = (z[j] - mu) / sd;
-    return { hop, z };
+    // curva fina (0,2 s) para encontrar dónde entra la voz en cada línea
+    const zf = new Float32Array(nf); const w = 2;
+    for (let j = 0; j < nf; j++) { let a = 0, c = 0; for (let q = Math.max(0, j - w); q <= Math.min(nf - 1, j + w); q++) { a += r[q]; c++; } zf[j] = (a / c - mu) / sd; }
+    return { hop, z, zf };
+  }
+  // inicio de cada línea ajustado a la voz de esta grabación. lines ya con el desfase global aplicado.
+  // Para cada línea se prueban corrimientos dentro de ±R alrededor de su marca y se busca un escalón de voz (sube la
+  // relación centro/lados justo al empezar a cantar); una programación dinámica mantiene el orden de las líneas y
+  // castiga que dos líneas seguidas se corran muy distinto. Si el escalón no es claro, la línea queda donde estaba.
+  // Devuelve [{ d, conf }] por línea (d en segundos).
+  function alignLines(lines, vc, o) {
+    o = Object.assign({ R: 1.4, W: 10, lam: 0.3, mu: 1, th: 0 }, o || {});
+    if (!vc || !vc.zf) return null;
+    const { hop, zf } = vc, nf = zf.length, K = Math.round(o.R / hop), W = o.W;
+    const idx = []; lines.forEach((l, i) => { if (l && l.text && l.text.trim()) idx.push(i); });
+    if (idx.length < 3) return null;
+    const pre = new Float64Array(nf + 1); for (let j = 0; j < nf; j++) pre[j + 1] = pre[j] + zf[j];
+    const avg = (a, b) => { a = Math.max(0, a); b = Math.min(nf, b); return b > a ? (pre[b] - pre[a]) / (b - a) : 0; };
+    const step = j => avg(j, j + W) - avg(j - W, j);
+    const S = idx.map(i => { const c = Math.round(lines[i].t / hop), v = []; for (let k = -K; k <= K; k++) v.push(step(c + k)); return v; });
+    const n = idx.length, M = 2 * K + 1, cost = S.map(v => v.map((x, k) => -x + o.lam * Math.pow((k - K) * hop / o.R, 2)));
+    const D = [cost[0].slice()], B = [];
+    for (let a = 1; a < n; a++) {
+      const gap = lines[idx[a]].t - lines[idx[a - 1]].t, row = new Array(M).fill(Infinity), bk = new Array(M).fill(K);
+      for (let k = 0; k < M; k++) for (let q = 0; q < M; q++) {
+        if (gap + (k - q) * hop < 0.3) continue; // el orden y un mínimo entre líneas se respetan
+        const v = D[a - 1][q] + o.mu * Math.abs(k - q) * hop + cost[a][k];
+        if (v < row[k]) { row[k] = v; bk[k] = q; }
+      }
+      D.push(row); B.push(bk);
+    }
+    let k = 0; for (let q = 1; q < M; q++) if (D[n - 1][q] < D[n - 1][k]) k = q;
+    const ks = new Array(n); ks[n - 1] = k; for (let a = n - 1; a > 0; a--) ks[a - 1] = B[a - 1][ks[a]];
+    const out = lines.map(() => ({ d: 0, conf: 0 }));
+    idx.forEach((i, a) => {
+      const v = S[a], sorted = v.slice().sort((x, y) => x - y), med = sorted[M >> 1], conf = v[ks[a]] - med;
+      out[i] = conf >= o.th ? { d: (ks[a] - K) * hop, conf } : { d: 0, conf };
+    });
+    return out;
   }
   // desfase grueso entre los tiempos de la letra y esta grabación (otra versión, otra intro): se corre la letra y se busca
   // dónde coinciden mejor las líneas cantadas con la voz. Solo se aplica si es claro y de más de un segundo; lo fino queda
@@ -53701,7 +53740,7 @@ const LYR = (() => {
     if (!list[list.length - 1].we) t += '-';
     return t;
   }
-  return { lang, splitWord, syllables, parseLyricsfile, attachWords, timeSyllables, voice, autoOffset, build, join };
+  return { lang, splitWord, syllables, parseLyricsfile, attachWords, timeSyllables, voice, autoOffset, alignLines, build, join };
 })();
 
 // ===== Motor de audio (sin DOM): SoundTouch para tono y tempo independientes =====
@@ -54687,7 +54726,14 @@ const AU = (() => {
   // versión de la app: la que se ve en el pie de Tocar y la que se compara con el servidor para avisar si hay otra
   const BUILD = (document.querySelector('meta[name="fb-build"]') || {}).content || '?';
   let updAt = 0;
+  const PROD = 'fretboard-pro-pi.vercel.app';
   async function checkUpdate() {
+    // una dirección de despliegue (fretboard-xxxxxxxxx-….vercel.app) es una copia fija: nunca recibe cambios
+    if (/^fretboard-[a-z0-9]{9}-[a-z0-9-]+\.vercel\.app$/.test(location.hostname)) {
+      const u = document.getElementById('toc-upd');
+      if (u) { u.querySelector('span').innerHTML = `Esta dirección es una copia fija de una versión anterior. La app al día está en <a href="https://${PROD}/">${PROD}</a>.`; u.querySelector('button').classList.add('toc-hidden'); u.classList.remove('toc-hidden'); }
+      return;
+    }
     if (Date.now() - updAt < 10 * 60e3 || !navigator.onLine) return; updAt = Date.now();
     try {
       const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store', headers: { Range: 'bytes=0-2047' } });
@@ -54874,8 +54920,18 @@ const AU = (() => {
       const lines = LYR.attachWords(ly.synced, ly.words || null);
       S.lyrWordSync = lines.filter(l => l.words).length; S.lyrLineCount = lines.filter(l => l.text).length;
       // un solo reloj: los tiempos de la letra se corren a esta grabación (si vienen de otra versión) y luego el ajuste manual
-      if (S.lyrAutoFor !== ly || S.lyrAutoBuf !== AU.buffer) { S.lyrAutoFor = ly; S.lyrAutoBuf = AU.buffer; S.lyrAuto = 0; try { const v = lyrVoice(), r = v && LYR.autoOffset(ly.synced, v); if (r && r.apply) S.lyrAuto = r.off; } catch (e) {} }
-      syl = LYR.timeSyllables(lines, S.lyrAuto + S.lyrOff, lg, S.song.beats);
+      // y cada línea se ajusta a donde entra la voz en esta grabación (si no hay voz clara, queda con el desfase general)
+      if (S.lyrAutoFor !== ly || S.lyrAutoBuf !== AU.buffer) {
+        S.lyrAutoFor = ly; S.lyrAutoBuf = AU.buffer; S.lyrAuto = 0; S.lyrLineD = null;
+        try {
+          const v = lyrVoice(), r = v && LYR.autoOffset(ly.synced, v); if (r && r.apply) S.lyrAuto = r.off;
+          const al = v && LYR.alignLines(ly.synced.map(l => ({ t: l.t + S.lyrAuto, text: l.text })), v);
+          if (al) S.lyrLineD = al.map(x => x.d);
+        } catch (e) { S.lyrLineD = null; }
+      }
+      const D = S.lyrLineD, moved = D ? lines.map((l, i) => !l.text || !D[i] ? l : Object.assign({}, l, { t: l.t + D[i], words: l.words && l.words.map(w => ({ t: w.t + D[i], text: w.text })) })) : lines;
+      S.lyrMoved = D ? D.filter(d => Math.abs(d) >= 0.1).length : 0;
+      syl = LYR.timeSyllables(moved, S.lyrAuto + S.lyrOff, lg, S.song.beats);
     }
     if (syl && syl.length) {
       const r = LYR.build(syl, sheetChords(), S.song.beats, fixed);
@@ -54910,7 +54966,8 @@ const AU = (() => {
     const ly = S.song.lyrics, src = S.lyrAt ? 'de la cifra pegada' : ly && ly.source === 'archivo' ? 'del archivo de audio' : ly && ly.source === 'lrclib' ? 'de LRCLIB' + (ly.match ? ' (' + ly.match + ')' : '') : 'pegada';
     const n = S.lyrLines.length, how = S.lyrAt ? 'cada acorde sobre la sílaba que marca la cifra'
       : S.lyrWordSync ? `acordes sobre la sílaba con el tiempo de cada palabra (${S.lyrWordSync} de ${S.lyrLineCount} líneas; las demás, sílaba por corchea)` : 'acordes sobre la sílaba estimada a una por corchea dentro de cada línea';
-    const auto = !S.lyrAt && S.lyrAuto ? ` Ajustada a la voz de tu grabación: ${S.lyrAuto > 0 ? 'atrasada' : 'adelantada'} ${Math.abs(S.lyrAuto).toFixed(1).replace('.', ',')} s.` : '';
+    const auto = S.lyrAt ? '' : (S.lyrAuto ? ` Ajustada a la voz de tu grabación: ${S.lyrAuto > 0 ? 'atrasada' : 'adelantada'} ${Math.abs(S.lyrAuto).toFixed(1).replace('.', ',')} s en general` : '')
+      + (S.lyrMoved ? `${S.lyrAuto ? ' y' : ' Ajustada a la voz de tu grabación:'} ${S.lyrMoved} líneas movidas a donde entra la voz.` : S.lyrAuto ? '.' : '');
     st.textContent = S.lyrBusy ? 'Buscando la letra…'
       : S.lyrBeat ? `Letra ${src}: ${n} líneas, ${how}.${auto}`
       : ly && ly.instrumental ? 'LRCLIB la marca como instrumental: sin letra.'
