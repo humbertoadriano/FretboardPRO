@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="fb-build" content="2026-12-30.9">
+<meta name="fb-build" content="2026-12-30.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Fretboard Pro v211</title>
@@ -51133,7 +51133,7 @@ window.fmDeleteSection = fmDeleteSection;
 (function (G) {
   'use strict';
   const CL = G.CL = G.CL || {};
-  const VERSION = '1.5.0-web';
+  const VERSION = '1.6.0-web';
 
   // ---------------------------------------------------------------- theory (mirrors analyzer.py)
   const PC_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -51307,7 +51307,7 @@ window.fmDeleteSection = fmDeleteSection;
   // GuitarSet comp (players 00-02 / 03-05, both folds chose the same values within one grid step).
   // v1.0: prog = weight of the progression prior (CV on RWC halves: 88.0/87.7 -> 87.9/87.8, GuitarSet 96.3 -> 96.2;
   // line clichés held out: 4th chord A6 67->83 %, Gm6 25->42 %; no false Bm6 when the line stops).
-  CL.P0 = {"wcnn": 0.4, "temp": 1, "qdim": 1.5, "q6": 1.5, "grid": 0.1, "cd": 1.2, "cm": 1.8, "co": 7, "cs": 9, "kp": 0.6, "nPen": 6, "nGate": 4, "relabel": 1, "m4": 1, "same": 0.15, "qx": {"minmaj7": 2, "aug": 2}, "cliche": 1, "rep": 1, "repF": 0.5, "repW": 8, "repT": 0.9, "repMin": 16, "repLag": 8, "repG": 2, "repN": 3, "repBar": 1, "minSeg": 0.35, "repFull": 1, "prog": 0.1, "progK": 5, "progL": 0, "progU": 0, "progSame": 3, "progRel": 0, "bLo": 0.1, "bHi": 0.19, "full": {"wcnn": 0.85, "qdim": 0.5, "q6": 0.75}};
+  CL.P0 = {"wcnn": 0.4, "temp": 1, "qdim": 1.5, "q6": 1.5, "grid": 0.1, "cd": 1.2, "cm": 1.8, "co": 7, "cs": 9, "kp": 0.6, "nPen": 6, "nGate": 4, "relabel": 1, "m4": 1, "same": 0.15, "qx": {"minmaj7": 2, "aug": 2}, "cliche": 1, "rep": 1, "repF": 0.5, "repW": 8, "repT": 0.9, "repMin": 16, "repLag": 8, "repG": 2, "repN": 3, "repBar": 1, "minSeg": 0.35, "repFull": 1, "prog": 0.1, "progK": 5, "progL": 0, "progU": 0, "progSame": 3, "progRel": 0, "sus": 1, "susR": 2, "susMin": 0.3, "susCnn": 0.1, "susWin": 4, "bLo": 0.1, "bHi": 0.19, "full": {"wcnn": 0.85, "qdim": 0.5, "q6": 0.75}};
   function keyPrior(tonic, mode, kp) {
     const sc = new Set((mode === 'major' ? MAJOR_SCALE : MINOR_UNION).map(s => (tonic + s) % 12)), pri = new Float64Array(170);
     for (let i = 0; i < 168; i++) { const [r, q] = idx2chord(i); let out = 0; for (const p of pcs(r, q)) if (!sc.has(p)) out++; pri[i] = -0.6 * out * kp; }
@@ -51527,6 +51527,33 @@ window.fmDeleteSection = fmDeleteSection;
       let z = 0, n = 0; for (let f = i0; f < Math.min(i1, nFr); f++) { z += e[f]; n++; } out[i] = n ? z / n / ref : 0;
     }
     return out;
+  }
+  /* v1.6 sus chords. The CNN (Chord-CNN-LSTM) almost never votes sus2/sus4, so with its full-band weight (0.85) a held
+     sus chord came out as its major triad (Juegos de seducción: the intro on Bsus4 read as B since 0.8). A decoded major
+     segment becomes the sus chord on the same root when BTC, over the whole segment, prefers that sus over the triad by
+     P.susR and gives it at least P.susMin, and the CNN gives it at least P.susCnn (so it is not only BTC's guess).
+     Only maj -> sus2/sus4 on the same root; the root and the bass never change. */
+  function susRelabel(path, btc, cnn, G, dur, P) {
+    const K = 170, n = path.length, qi = [BTC_QUALS.indexOf('sus4'), BTC_QUALS.indexOf('sus2')];
+    const W = Math.max(1, Math.round(P.susWin / P.grid)), mark = new Int32Array(n).fill(-1);
+    for (let i = 0; i < n;) {
+      let j = i; while (j + 1 < n && path[j + 1] === path[i]) j++;
+      const k = path[i];
+      if (k < 168 && BTC_QUALS[k % 14] === 'maj') {
+        const r0 = k - (k % 14);
+        // windows of P.susWin seconds inside the segment (the last one ends at the segment end)
+        for (let a = i; a <= j; a += W) {
+          const e = Math.min(j, a + W - 1), m = e - a + 1; if (m < W / 2 && a > i) { for (let t = a; t <= e; t++) mark[t] = mark[a - 1]; break; }
+          let bM = 0; const bS = [0, 0], cS = [0, 0];
+          for (let t = a; t <= e; t++) { bM += btc[t * K + k]; for (let q = 0; q < 2; q++) { bS[q] += btc[t * K + r0 + qi[q]]; if (cnn) cS[q] += cnn[t * K + r0 + qi[q]]; } }
+          let best = -1, bv = 0;
+          for (let q = 0; q < 2; q++) { const b = bS[q] / m, c = cnn ? cS[q] / m : 1; if (b >= P.susMin && b >= P.susR * (bM / m) && c >= P.susCnn && b > bv) { bv = b; best = q; } }
+          for (let t = a; t <= e; t++) mark[t] = best >= 0 ? r0 + qi[best] : -1;
+        }
+      }
+      i = j + 1;
+    }
+    for (let t = 0; t < n; t++) if (mark[t] >= 0) path[t] = mark[t];
   }
   function fuseRows(bpB, pcB, P, loud) {
     const K = 170, n = bpB.length / K, f = new Float32Array(n * K), lg = new Float64Array(K), QB = new Float64Array(K);
@@ -52106,6 +52133,7 @@ window.fmDeleteSection = fmDeleteSection;
       }
     }
     if (G && P.prog > 0) progRescore(pathG, bpG, G, dur, P);
+    if (G && P.sus > 0) susRelabel(pathG, beatPool(probs, K, fps, G.t, dur), cnnF && beatPool(cnnF, K, CL.CNN_FPS, G.t, dur), G, dur, P);
     // beat-level path: the decoded chord covering most of each beat (or beat Viterbi when the grid is off)
     let path;
     if (G) {
