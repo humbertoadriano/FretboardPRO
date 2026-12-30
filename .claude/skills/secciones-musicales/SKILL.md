@@ -62,7 +62,8 @@ medición contra estructura conocida, no la intuición.
 
 ## Flujo para arreglar o ajustar
 1. **Reproduce el fallo** con la canción concreta: pide a Beto el MP3 (o el `.song.json` en un .zip) y qué ve mal, con los
-   minutos donde empiezan sus secciones. Esa es la verdad de referencia; anótala en `bench-real/NOMBRE.truth.json` (en esta carpeta de la skill).
+   minutos donde empiezan sus secciones. Esa es la verdad de referencia; anótala en `bench-real/ajuste/NOMBRE.truth.json`
+   (una canción con la que se busca el fallo es de ajuste, nunca de validación).
 2. **Mide antes de cambiar** con `scripts/`:
    - `scripts/extract-cl-lib.sh index.html cl-lib.js`
    - `python3 scripts/synth.py bench` (8 canciones difíciles) y `PYTHONHASHSEED=0 python3 scripts/synth.py bench2 random:11:12`
@@ -77,14 +78,15 @@ medición contra estructura conocida, no la intuición.
    la validación. Ajustar solo con canciones sintéticas sobreajusta: ya pasó (elegir el número de tipos por canción mejoró
    un banco y empeoró los otros).
 4. **Prueba la interfaz** en la vista previa de Vercel: analizar, editar, renombrar, recargar y volver a abrir.
-5. **Reporta** con números por banco, qué no se probó (audio real, iPhone) y lo que todavía falla.
+5. **Mide en el banco real** (`node scripts/eval.js - bench-real/validacion`, con y sin letra) antes de proponer publicar.
+6. **Reporta** con números por banco y por canción, qué no se probó (audio real, iPhone) y lo que todavía falla.
 
-## Canciones reales anotadas (bench-real)
-- `bench-real/estrellitas.truth.json`: «Estrellitas y duendes» (Juan Luis Guerra), estructura dada por Beto (estrofa ×2,
-  coro, post-coro, estrofa ×2, coro, post-coro, coro un tono arriba, post-coro), tiempos por la letra sincronizada y
-  comprobados contra la armonía del MP3. El MP3 y la letra no se guardan en el repositorio. v1.3 (producción hasta
-  dic-2026): límites F 0.00, letras F 0.49, nombres 0.64. v1.4: con letra 1.00/0.99/0.99 (y 0.82/0.98/0.98 con la
-  letra corrida ±1 s); solo audio 0.48/0.82/0.39.
+## Banco real (bench-real) y protocolo
+- `bench-real/CORPUS.md`: canciones reales con estructura anotada por personas (Harmonix Set y las que da Beto),
+  separadas en `ajuste/` y `validacion/`, con la grabación exacta de cada anotación y las reglas para aceptar un cambio.
+- Ningún parámetro se acepta porque mejora una canción: tiene que no empeorar la validación real ni los bancos sintéticos.
+- «Estrellitas y duendes» (en `ajuste/`): v1.3 límites F 0.00, letras F 0.49, nombres 0.64; v1.4 con letra 1.00/0.99/0.99
+  (0.82/0.98/0.98 con la letra corrida ±1 s); solo audio 0.48/0.82/0.39. Se usó para ajustar: no prueba nada por sí sola.
 
 ## Lo que se sabe que falla (y qué haría falta)
 - Sin letra, «Estrellitas» sigue mal (estrofas 3 y 4 sin letra común con las 1 y 2): en grabaciones reales las tomas de
