@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="fb-build" content="2026-12-30.9">
+<meta name="fb-build" content="2026-12-30.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Fretboard Pro v211</title>
@@ -5808,6 +5808,10 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
       <span class="ctrl-lbl">Letra</span>
       <div class="toc-chartstate" id="toc-lyrState">Sin letra.</div>
       <div class="toc-pills"><button class="toc-btn" data-tact="lyrfind" id="toc-lyrFind">Buscar letra</button><button class="toc-btn" data-tact="lyrpaste">Pegar letra</button><button class="toc-btn toc-hidden" data-tact="lyroff" id="toc-lyrOff">Quitar letra</button></div>
+      <div class="toc-stack toc-hidden" id="toc-alnBox">
+        <button class="toc-btn" data-tact="lyralign" id="toc-alnBtn">Sincronizar con la voz</button>
+        <p class="toc-sub" id="toc-alnState">Escucha la voz de tu grabación y pone cada línea y cada palabra donde se canta, sin usar los tiempos de LRCLIB. La primera vez descarga un modelo de 350 MB (mejor con wifi); después queda guardado y funciona sin conexión.</p>
+      </div>
       <div class="toc-lyrsync toc-hidden" id="toc-lyrSync">
         <div class="toc-row"><span class="ctrl-lbl">Sincronía</span>
           <div class="toc-step"><button class="toc-btn" data-tact="lyrsync" data-v="-0.1" aria-label="Adelantar la letra una décima">−</button><output id="toc-lyrOffOut">0,00 s</output><button class="toc-btn" data-tact="lyrsync" data-v="0.1" aria-label="Atrasar la letra una décima">+</button></div></div>
@@ -53898,6 +53902,118 @@ const LYR = (() => {
   }
   return { lang, splitWord, syllables, parseLyricsfile, attachWords, timeSyllables, voice, autoOffset, alignLines, build, join };
 })();
+// ALN: alineación forzada CTC de la letra con la voz (sin DOM). Los tiempos salen de las probabilidades por
+// carácter de un modelo CTC multilingüe (Omnilingual ASR 300M de Meta) cada 20 ms; la letra completa se ubica de
+// una vez con Viterbi, sin tiempos previos.
+// ALN: alineación forzada CTC de la letra con la voz (sin DOM). Los tiempos salen de las probabilidades por
+// carácter de un modelo CTC multilingüe (Omnilingual ASR 300M de Meta) cada 20 ms; la letra completa se ubica de
+// una vez con Viterbi, sin tiempos previos.
+const ALN = (() => {
+  const FPS = 50, QS = 10; // emisiones cuantizadas: q = round(-logp * QS), 0..255
+  function normText(t) {
+    return String(t || '').normalize('NFC').toLowerCase()
+      .replace(/[()\[\]¡!¿?.,;:"“”«»…]/g, ' ').replace(/[-–—]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  // tokens del modelo para las líneas; own[k] = { li, wi, first } (wi: palabra normalizada dentro de la línea)
+  function ids(lines, vocab) {
+    const out = [], own = [], space = vocab.get(' ');
+    lines.forEach((line, li) => {
+      normText(line).split(' ').filter(Boolean).forEach((w, wi) => {
+        if (out.length && space != null) { out.push(space); own.push(null); }
+        let first = true;
+        for (const ch of w) {
+          let id = vocab.get(ch);
+          if (id == null) id = vocab.get(ch.normalize('NFD')[0]);
+          if (id == null) continue;
+          out.push(id); own.push({ li, wi, first }); first = false;
+        }
+      });
+    });
+    return { ids: out, own };
+  }
+  // columnas que hacen falta (blank = 0 y los caracteres de la letra), en orden
+  function columns(tokIds) { return [0, ...[...new Set(tokIds)].filter(x => x !== 0).sort((a, b) => a - b)]; }
+  // Viterbi CTC estándar. q: Uint8Array [T*C] (emisiones cuantizadas de las columnas cols); seq: ids de la letra.
+  // f0/f1: tramo de cuadros; lead: si se da, el primer token debe salir dentro de los primeros lead cuadros.
+  // Devuelve el primer cuadro (absoluto) de cada token, o null si no cabe.
+  function viterbi(q, C, cols, seq, f0, f1, lead) {
+    const T = f1 - f0, N = seq.length, S = 2 * N + 1;
+    if (!N || T < N) return null;
+    const colOf = new Map(cols.map((c, i) => [c, i]));
+    const lab = new Int32Array(S); for (let k = 0; k < N; k++) lab[2 * k + 1] = colOf.get(seq[k]);
+    const skip = new Uint8Array(S); for (let k = 1; k < N; k++) skip[2 * k + 1] = seq[k] !== seq[k - 1] ? 1 : 0;
+    const NEG = -1e30; let a = new Float64Array(S).fill(NEG), b = new Float64Array(S);
+    const bp = new Uint8Array(T * S);
+    const em = (t, s) => -q[(f0 + t) * C + lab[s]] / QS;
+    a[0] = em(0, 0); a[1] = em(0, 1);
+    for (let t = 1; t < T; t++) {
+      const row = (f0 + t) * C, o = t * S;
+      for (let s = 0; s < S; s++) {
+        let best = a[s], k = 0;
+        if (s >= 1 && a[s - 1] > best) { best = a[s - 1]; k = 1; }
+        if (s >= 2 && skip[s] && a[s - 2] > best) { best = a[s - 2]; k = 2; }
+        if (lead && s === 0 && t >= lead) best = NEG;
+        b[s] = best <= NEG / 2 ? NEG : best - q[row + lab[s]] / QS; bp[o + s] = k;
+      }
+      const x = a; a = b; b = x;
+    }
+    let s = a[S - 1] >= a[S - 2] ? S - 1 : S - 2;
+    if (a[s] <= NEG / 2) return null;
+    const first = new Int32Array(N).fill(-1);
+    for (let t = T - 1; t >= 0; t--) { if (s & 1) first[s >> 1] = f0 + t; s -= bp[t * S + s]; }
+    return first;
+  }
+  // alinea la letra. anchors: { [línea]: segundo } (inicios fijados por el usuario). Devuelve por línea
+  // { t, words: [t de cada palabra normalizada], conf } o null si la línea no tiene caracteres.
+  function align(q, C, cols, T, lines, vocab, anchors) {
+    const { ids: all, own } = ids(lines, vocab);
+    // tramos entre anclas
+    const an = Object.entries(anchors || {}).map(([k, v]) => [+k, Math.round(v * FPS)]).filter(([k, f]) => k >= 0 && k < lines.length && f >= 0 && f < T).sort((x, y) => x[0] - y[0]);
+    const cuts = [[0, 0, false]];
+    an.forEach(([k, f]) => { if (k === 0) cuts[0] = [0, f, true]; else if (f > cuts[cuts.length - 1][1] + 5) cuts.push([k, f, true]); });
+    const tokStart = li => { const k = own.findIndex(o => o && o.li >= li); return k < 0 ? all.length : k; };
+    const first = new Int32Array(all.length).fill(-1);
+    for (let c = 0; c < cuts.length; c++) {
+      const [l0, fa, fixed] = cuts[c], [l1, fb] = cuts[c + 1] || [lines.length, T];
+      let k0 = tokStart(l0), k1 = tokStart(l1);
+      if (k1 > k0 && all[k1 - 1] === vocab.get(' ')) k1--;
+      if (k0 < k1 && all[k0] === vocab.get(' ')) k0++;
+      const seq = all.slice(k0, k1); if (!seq.length) continue;
+      const r = viterbi(q, C, cols, seq, Math.max(0, fa - (fixed ? 5 : 0)), fb, fixed ? 25 : 0);
+      if (r) r.forEach((f, i) => { first[k0 + i] = f; });
+    }
+    const res = lines.map(() => null);
+    own.forEach((o, k) => {
+      if (!o || first[k] < 0) return;
+      const r = res[o.li] || (res[o.li] = { t: null, words: [], sum: 0, n: 0 });
+      if (o.first && r.words[o.wi] == null) r.words[o.wi] = first[k] / FPS;
+      const col = cols.indexOf(all[k]); r.sum += -q[first[k] * C + col] / QS; r.n++;
+    });
+    res.forEach(r => { if (!r) return; r.t = r.words.find(x => x != null); r.conf = r.n ? r.sum / r.n : -99; delete r.sum; delete r.n; });
+    return res;
+  }
+  // tiempo de cada palabra original (con signos) a partir de las palabras normalizadas
+  function wordTimes(line, nw) {
+    let k = 0; const out = [];
+    String(line).trim().split(/\s+/).filter(Boolean).forEach(w => {
+      const parts = normText(w).split(' ').filter(Boolean);
+      out.push({ text: w, t: parts.length ? nw[k] : null }); k += parts.length;
+    });
+    for (let i = out.length - 1; i >= 0; i--) if (out[i].t == null) out[i].t = i + 1 < out.length ? out[i + 1].t : null;
+    for (let i = 0; i < out.length; i++) if (out[i].t == null) out[i].t = i ? out[i - 1].t : null;
+    return out.filter(w => w.t != null);
+  }
+  // log-softmax de logits [frames*V] y cuantización de las columnas pedidas
+  function quantize(logits, frames, V, cols, from, to, out, at) {
+    for (let f = from; f < to; f++) {
+      const o = f * V; let mx = -Infinity; for (let v = 0; v < V; v++) if (logits[o + v] > mx) mx = logits[o + v];
+      let z = 0; for (let v = 0; v < V; v++) z += Math.exp(logits[o + v] - mx);
+      const lz = Math.log(z) + mx, w = (at + f - from) * cols.length;
+      for (let c = 0; c < cols.length; c++) out[w + c] = Math.min(255, Math.round((lz - logits[o + cols[c]]) * QS));
+    }
+  }
+  return { FPS, QS, normText, ids, columns, viterbi, align, wordTimes, quantize };
+})();
 
 // ===== Motor de audio (sin DOM): SoundTouch para tono y tempo independientes =====
 const AU = (() => {
@@ -55110,12 +55226,159 @@ const AU = (() => {
     if (S.voiceFor !== buf) { S.voiceFor = buf; S.voice = null; try { const ch = []; for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) ch.push(buf.getChannelData(c)); S.voice = LYR.voice(ch, buf.sampleRate); } catch (e) { S.voice = null; } }
     return S.voice;
   }
+  // ---------- sincronía con la voz (ALN): un modelo CTC multilingüe (Omnilingual ASR 300M de Meta, en el iPhone,
+  // sin servidor) da cada 20 ms la probabilidad de cada carácter; la letra completa se ubica de una vez (Viterbi),
+  // sin usar los tiempos de LRCLIB. Ver la skill cifrado-con-letra.
+  const VOZ = { base: 'https://huggingface.co/csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12/resolve/main/',
+    ort: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/', cache: 'fb-voz-v1', mb: 365 };
+  const vozKey = () => lyrKey() + ':voz';
+  const HEAD_RE = /^\s*[\[(]?\s*(intro|coro|estribillo|verso|estrofa|puente|pre-?coro|pre-?estribillo|chorus|verse|bridge|outro|solo|instrumental|refrain|hook|final)\b[^\])]*[\])]?\s*:?\s*\d*\s*$/i;
+  // líneas que se alinean: las de la letra sincronizada (con su índice en ly.synced) o, si solo hay texto, las del texto
+  function vozSource(ly) {
+    if (!ly) return null;
+    const ok = t => t && t.trim() && /\p{L}/u.test(t) && !HEAD_RE.test(t);
+    if (ly.synced && ly.synced.some(l => ok(l.text))) return { from: 'synced', items: ly.synced.map((l, i) => ({ i, text: l.text.trim() })).filter(x => ok(x.text)) };
+    if (ly.plain) { const items = ly.plain.split(/\r?\n/).map(t => t.trim()).filter(ok).map(text => ({ i: -1, text })); return items.length ? { from: 'plain', items } : null; }
+    return null;
+  }
+  function vozHash(items) { const s = items.map(x => x.text).join('\n'); let h = 0; for (let k = 0; k < s.length; k++) h = (h * 31 + s.charCodeAt(k)) | 0; return h + ':' + items.length; }
+  function vozLoad() { try { return JSON.parse(localStorage.getItem(vozKey()) || 'null'); } catch (e) { return null; } }
+  function vozSave(V) { try { localStorage.setItem(vozKey(), JSON.stringify(V)); } catch (e) {} }
+  // resultado guardado para esta letra y esta grabación (o null)
+  function vozValid() {
+    if (!S.song || S.lyrAt) return null;
+    const src = vozSource(S.song.lyrics); if (!src) return null;
+    const V = vozLoad(); return V && V.v === 1 && V.h === vozHash(src.items) && V.lines && V.lines.some(r => r && r.t != null) ? V : null;
+  }
+  // líneas con tiempo para LYR.timeSyllables; las que el modelo no ubicó se reparten entre sus vecinas
+  function vozLines(V) {
+    const n = V.texts.length, t = V.lines.map(r => r && r.t != null ? r.t : null);
+    for (let i = 0; i < n; i++) if (t[i] == null) {
+      let a = i - 1; while (a >= 0 && t[a] == null) a--; let b = i + 1; while (b < n && t[b] == null) b++;
+      const ta = a >= 0 ? t[a] : (b < n ? t[b] - 3 * (b - i) : 0), tb = b < n ? t[b] : ta + 3 * (i - a + 1);
+      t[i] = ta + (tb - ta) * (i - a) / (b - a);
+    }
+    return V.texts.map((text, i) => { const r = V.lines[i]; const words = r && r.w ? ALN.wordTimes(text, r.w) : []; return { t: t[i], text, words: words.length ? words : null }; });
+  }
+  // corrimiento de cada línea de LRCLIB a donde la oyó el modelo (para las secciones, que leen ly.synced)
+  function vozDeltas(V, ly) {
+    if (V.from !== 'synced' || !ly.synced) return null;
+    const L = vozLines(V), D = ly.synced.map(() => null);
+    V.idx.forEach((i, k) => { if (i >= 0 && i < D.length) D[i] = L[k].t - ly.synced[i].t; });
+    let last = 0; for (let i = 0; i < D.length; i++) { if (D[i] == null) D[i] = last; else last = D[i]; }
+    return D;
+  }
+  function vozSummary(V) {
+    const ok = V.lines.filter(r => r && r.t != null), weak = ok.filter(r => r.c < -4.5).length, an = Object.keys(V.anchors || {}).length;
+    return `Sincronizada con la voz de tu grabación: ${ok.length} de ${V.lines.length} líneas, palabra por palabra.`
+      + (weak ? ` En ${weak} la voz se oye poco (coros, público o instrumentos encima): si alguna no cuadra, toca «Empieza a cantar aquí» cuando arranque y el resto se reacomoda.` : '')
+      + (an ? ` Fijadas por ti: ${an}.` : '');
+  }
+  function renderVoz() {
+    const box = $('alnBox'); if (!box) return;
+    const src = S.song && !S.lyrAt && vozSource(S.song.lyrics), V = vozValid();
+    box.classList.toggle('toc-hidden', !src || !AU.buffer);
+    $('alnBtn').disabled = !!S.vozBusy;
+    $('alnBtn').textContent = V ? 'Volver a escuchar la voz' : 'Sincronizar con la voz';
+    $('alnState').textContent = S.vozBusy || S.vozMsg ? S.vozMsg : V ? vozSummary(V)
+      : `Escucha la voz de tu grabación y pone cada línea y cada palabra donde se canta, sin usar los tiempos de LRCLIB. La primera vez descarga un modelo de ${VOZ.mb} MB (mejor con wifi); después queda guardado y funciona sin conexión. Tarda unos minutos por canción, una sola vez.`;
+    const sy = $('lyrSync'); if (sy && V) sy.classList.remove('toc-hidden');
+  }
+  // vocabulario del modelo (carácter → id)
+  let vozVocabP = null;
+  function vozVocab() {
+    return vozVocabP || (vozVocabP = (async () => {
+      const url = VOZ.base + 'tokens.txt'; let txt = null;
+      try { const c = await caches.open(VOZ.cache); const hit = await c.match(url); if (hit) txt = await hit.text(); else { const r = await fetch(url); if (!r.ok) throw new Error(r.status); txt = await r.clone().text(); try { await c.put(url, r); } catch (e) {} } }
+      catch (e) { const r = await fetch(url); if (!r.ok) throw new Error('No pude bajar el vocabulario del modelo'); txt = await r.text(); }
+      const m = new Map(); txt.split('\n').forEach(l => { const k = l.lastIndexOf(' '); if (k >= 1) m.set(l.slice(0, k), +l.slice(k + 1)); });
+      if (m.size < 100) throw new Error('vocabulario vacío'); return m;
+    })().catch(e => { vozVocabP = null; throw e; }));
+  }
+  // emisiones guardadas por canción (IndexedDB): para volver a ubicar con tus marcas sin escuchar de nuevo
+  function vozDB() { return new Promise((res, rej) => { if (!window.indexedDB) return rej(new Error('sin IndexedDB')); const r = indexedDB.open('fretboard-voz', 1); r.onupgradeneeded = () => r.result.createObjectStore('q'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+  async function vozQ(key, val) {
+    try { const d = await vozDB(); return await new Promise((res, rej) => { const t = d.transaction('q', val ? 'readwrite' : 'readonly'), st = t.objectStore('q'); const rq = val ? st.put(val, key) : st.get(key); t.oncomplete = () => res(val ? true : rq.result); t.onerror = () => rej(t.error); }); }
+    catch (e) { return null; }
+  }
+  let vozW = null;
+  function vozCall(msg, onProg, tr) {
+    return new Promise((res, rej) => {
+      if (!vozW) { const src = document.getElementById('aln-worker').textContent; vozW = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); }
+      vozW.onmessage = e => { const m = e.data; if (m.type === 'prog') { if (onProg) onProg(m); } else if (m.type === 'error') rej(new Error(m.msg)); else res(m); };
+      vozW.onerror = e => { vozW = null; rej(new Error((e && e.message) || 'el trabajador se detuvo (¿memoria?)')); };
+      vozW.postMessage(msg, tr || []);
+    });
+  }
+  async function vozPCM() {
+    const b = AU.buffer, n = Math.ceil(b.duration * 16000), oc = new OfflineAudioContext(1, n, 16000);
+    const src = oc.createBufferSource(); src.buffer = b; src.connect(oc.destination); src.start();
+    return (await oc.startRendering()).getChannelData(0).slice();
+  }
+  const vozAuto = () => { try { return localStorage.getItem('fb:voz:auto') === '1'; } catch (e) { return false; } };
+  function vozMaybe() {
+    if (S.vozBusy || !vozAuto() || !AU.buffer || !S.song || S.lyrAt || vozValid()) return;
+    const src = vozSource(S.song.lyrics); if (!src) return;
+    const h = storeKey() + vozHash(src.items); if (S.vozTried === h) return; S.vozTried = h;
+    setTimeout(() => vozRun(false), 60);
+  }
+  async function vozRun(manual) {
+    const src = S.song && vozSource(S.song.lyrics);
+    if (!src) { toast('Busca o pega la letra primero'); return; }
+    if (!AU.buffer || S.vozBusy) return;
+    const tok = S.lyrTok, sk = storeKey(); S.vozBusy = true; S.vozMsg = 'Preparando…'; renderVoz();
+    try {
+      const vocab = await vozVocab(), lines = src.items.map(x => x.text), h = vozHash(src.items);
+      const cols = ALN.columns(ALN.ids(lines, vocab).ids), qk = sk + ':voz:' + h;
+      let got = manual ? null : await vozQ(qk), q, T;
+      if (got && got.q && String(got.cols) === String(cols)) { q = got.q; T = got.T; }
+      else {
+        await vozCall({ type: 'init', ortUrl: VOZ.ort + 'ort.wasm.min.js', wasmPaths: VOZ.ort, modelUrl: VOZ.base + 'model.int8.onnx', cacheName: VOZ.cache }, m => {
+          S.vozMsg = m.stage === 'model' ? (m.cached ? 'Modelo guardado: cargándolo…' : `Descargando el modelo (una sola vez): ${Math.round(m.done / 1e6)} de ${Math.round((m.total || VOZ.mb * 1e6) / 1e6)} MB…`) : 'Cargando el modelo…';
+          renderVoz();
+        });
+        const pcm = await vozPCM(), t0 = Date.now();
+        const r = await vozCall({ type: 'run', pcm, cols }, m => { const left = m.done ? (Date.now() - t0) / m.done * (m.total - m.done) / 1000 : 0; S.vozMsg = `Escuchando la voz: ${Math.round(m.done / m.total * 100)} %` + (m.done > 1 ? `, falta ~${Math.max(1, Math.round(left / 60))} min…` : '…'); renderVoz(); }, [pcm.buffer]);
+        q = r.q; T = r.T; vozQ(qk, { q, T, cols });
+      }
+      if (tok !== S.lyrTok) return;
+      const prev = vozLoad(), anchors = prev && prev.h === h && !manual ? prev.anchors || {} : {};
+      const res = ALN.align(q, cols.length, cols, T, lines, vocab, anchors);
+      S.vozMem = { q, T, cols, h, key: sk };
+      vozSave({ v: 1, h, from: src.from, idx: src.items.map(x => x.i), texts: lines, anchors,
+        lines: res.map(r => r && r.t != null ? { t: r.t, w: r.words.map(x => x == null ? null : Math.round(x * 100) / 100), c: Math.round(r.conf * 100) / 100 } : null) });
+      try { localStorage.setItem('fb:voz:auto', '1'); } catch (e) {}
+      S.vozMsg = ''; S.vozBusy = false;
+      buildLyr(); buildBars(); lyrSections();
+      if (manual) toast('Letra sincronizada con la voz');
+    } catch (e) { S.vozMsg = 'No pude escuchar la voz: ' + (e && e.message || e) + '. Puedes intentarlo de nuevo.'; }
+    finally { S.vozBusy = false; renderVoz(); }
+  }
+  // vuelve a ubicar la letra con tus marcas («Empieza a cantar aquí»), sin escuchar de nuevo si las emisiones están guardadas
+  async function vozReAlign(V, k) {
+    const sk = storeKey();
+    let mem = S.vozMem && S.vozMem.h === V.h && S.vozMem.key === sk ? S.vozMem : null;
+    if (!mem) { const got = await vozQ(sk + ':voz:' + V.h); if (got && got.q) mem = { q: got.q, T: got.T, cols: got.cols, h: V.h, key: sk }; }
+    if (!mem) { toast('Vuelvo a escuchar la voz con tu marca…'); return vozRun(false); }
+    const vocab = await vozVocab(), res = ALN.align(mem.q, mem.cols.length, mem.cols, mem.T, V.texts, vocab, V.anchors);
+    V.lines = res.map(r => r && r.t != null ? { t: r.t, w: r.words.map(x => x == null ? null : Math.round(x * 100) / 100), c: Math.round(r.conf * 100) / 100 } : null);
+    vozSave(V); buildLyr(); buildBars(); lyrSections();
+    toast(`«${String(V.texts[k]).slice(0, 28)}» fijada aquí; el resto se reacomodó`);
+  }
   function buildLyr() {
     S.lyrLines = []; S.lyrBeat = null; S.syl = null; S.sheet = null;
     if (!S.song) return;
-    const ly = S.song.lyrics; let syl = null, fixed = false;
+    const ly = S.song.lyrics; let syl = null, fixed = false, V = null;
     try { S.lyrOff = +(localStorage.getItem(offKey()) || 0) || 0; } catch (e) { S.lyrOff = 0; }
     if (S.lyrAt) { syl = chartSyllables(); fixed = true; }
+    else if (ly && (V = vozValid())) {
+      // la letra ya se ubicó con la voz de esta grabación: cada línea y cada palabra donde la oyó el modelo
+      const lg = LYR.lang(V.texts.join(' '));
+      const lines = vozLines(V);
+      S.lyrWordSync = lines.filter(l => l.words).length; S.lyrLineCount = lines.length;
+      S.lyrAuto = 0; S.lyrOther = false; S.lyrMoved = 0; S.lyrLineD = vozDeltas(V, ly); S.lyrAutoFor = null;
+      syl = LYR.timeSyllables(lines, S.lyrOff, lg, S.song.beats);
+    }
     else if (ly && ly.synced) {
       const lg = LYR.lang(ly.plain || ly.synced.map(l => l.text).join(' '));
       const lines = LYR.attachWords(ly.synced, ly.words || null);
@@ -55127,9 +55390,14 @@ const AU = (() => {
         try {
           const v = lyrVoice(), r = v && LYR.autoOffset(ly.synced, v); if (r && r.apply) S.lyrAuto = r.off;
           S.lyrOther = !!(ly.approx && !(r && r.apply));
-          const al = v && LYR.alignLines(ly.synced.map(l => ({ t: l.t + S.lyrAuto, text: l.text })), v);
-          if (al) S.lyrLineD = al.map(x => x.d);
         } catch (e) { S.lyrLineD = null; }
+        S.lyrDAt = null;
+      }
+      // cada línea se busca alrededor de donde se muestra (desfase automático + manual), no solo del automático:
+      // antes se calculaba con el automático y se sumaba encima del manual, y «Empieza a cantar aquí» descuadraba todo
+      if (S.lyrDAt !== S.lyrAuto + S.lyrOff) {
+        S.lyrDAt = S.lyrAuto + S.lyrOff; S.lyrLineD = null;
+        try { const v = lyrVoice(), al = v && LYR.alignLines(ly.synced.map(l => ({ t: l.t + S.lyrAuto + S.lyrOff, text: l.text })), v); if (al) S.lyrLineD = al.map(x => x.d); } catch (e) { S.lyrLineD = null; }
       }
       const D = S.lyrLineD, moved = D ? lines.map((l, i) => !l.text || !D[i] ? l : Object.assign({}, l, { t: l.t + D[i], words: l.words && l.words.map(w => ({ t: w.t + D[i], text: w.text })) })) : lines;
       S.lyrMoved = D ? D.filter(d => Math.abs(d) >= 0.1).length : 0;
@@ -55142,7 +55410,7 @@ const AU = (() => {
       S.syl.forEach(x => { if (x.beat >= 0) (S.lyrBeat[x.beat] = S.lyrBeat[x.beat] || []).push(x); });
       S.lyrLines = S.sheet.filter(r2 => r2.kind === 'line');
     }
-    S.lyrIdx = -2; S.lyrSeg = null; renderLyrState(); renderPdfOpts();
+    S.lyrIdx = -2; S.lyrSeg = null; renderLyrState(); renderPdfOpts(); renderVoz(); vozMaybe();
   }
   const hasLyr = () => !!(S.lyrBeat || (S.song && S.song.lyrics && S.song.lyrics.plain));
   const sylIn = beatsList => S.lyrBeat ? beatsList.flatMap(x => S.lyrBeat[x] || []) : [];
@@ -55167,9 +55435,11 @@ const AU = (() => {
   function renderLyrState() {
     const st = $('lyrState'); if (!st || !S.song) return;
     const ly = S.song.lyrics, src = S.lyrAt ? 'de la cifra pegada' : ly && ly.source === 'archivo' ? 'del archivo de audio' : ly && ly.source === 'lrclib' ? 'de LRCLIB' + (ly.match ? ' (' + ly.match + ')' : '') : 'pegada';
+    const V = !S.lyrAt && vozValid();
     const n = S.lyrLines.length, how = S.lyrAt ? 'cada acorde sobre la sílaba que marca la cifra'
+      : V ? `cada línea y cada palabra donde se oye la voz de tu grabación, con el acorde sobre su sílaba`
       : S.lyrWordSync ? `acordes sobre la sílaba con el tiempo de cada palabra (${S.lyrWordSync} de ${S.lyrLineCount} líneas; las demás, sílaba por corchea)` : 'acordes sobre la sílaba estimada a una por corchea dentro de cada línea';
-    const auto = S.lyrAt ? '' : (S.lyrAuto ? ` Ajustada a la voz de tu grabación: ${S.lyrAuto > 0 ? 'atrasada' : 'adelantada'} ${Math.abs(S.lyrAuto).toFixed(1).replace('.', ',')} s en general` : '')
+    const auto = S.lyrAt || V ? '' : (S.lyrAuto ? ` Ajustada a la voz de tu grabación: ${S.lyrAuto > 0 ? 'atrasada' : 'adelantada'} ${Math.abs(S.lyrAuto).toFixed(1).replace('.', ',')} s en general` : '')
       + (S.lyrMoved ? `${S.lyrAuto ? ' y' : ' Ajustada a la voz de tu grabación:'} ${S.lyrMoved} líneas movidas a donde entra la voz.` : S.lyrAuto ? '.' : '');
     st.textContent = S.lyrBusy ? 'Buscando la letra…'
       : S.lyrBeat ? `Letra ${src}: ${n} líneas, ${how}.${auto}`
@@ -55194,9 +55464,18 @@ const AU = (() => {
   }
   // «Empieza a cantar aquí»: la línea más cercana al momento del toque pasa a empezar justo ahí
   function lyrMark() {
-    const ly = S.song && S.song.lyrics; if (!ly || !ly.synced) return;
-    const now = AU.time() - 0.12, base = ly.synced.filter(l => l.text);
-    let best = null; base.forEach(l => { const d = now - (l.t + (S.lyrAuto || 0) + S.lyrOff); if (Math.abs(d) <= 15 && (!best || Math.abs(d) < Math.abs(best))) best = d; });
+    const ly = S.song && S.song.lyrics; if (!ly) return;
+    const now = AU.time() - 0.12, V = vozValid();
+    if (V) { // con la voz: esa línea queda fija en este momento y el resto se vuelve a ubicar antes y después de ella
+      let k = -1, bd = 1e9; V.lines.forEach((r, i) => { if (!r || r.t == null) return; const d = Math.abs(now - (r.t + S.lyrOff)); if (d < bd) { bd = d; k = i; } });
+      if (k < 0 || bd > 12) { toast('No hay una línea cerca de este momento'); return; }
+      V.anchors = Object.assign({}, V.anchors || {}, { [k]: Math.round((now - S.lyrOff) * 100) / 100 });
+      vozSave(V); vozReAlign(V, k); return;
+    }
+    if (!ly.synced) return;
+    // la línea que se ve en pantalla: con su corrimiento propio (S.lyrLineD), no solo con el general
+    const D = S.lyrLineD; let best = null;
+    ly.synced.forEach((l, i) => { if (!l.text) return; const d = now - (l.t + (S.lyrAuto || 0) + S.lyrOff + (D && D[i] || 0)); if (Math.abs(d) <= 15 && (best == null || Math.abs(d) < Math.abs(best))) best = d; });
     if (best == null) { toast('No hay una línea cerca de este momento'); return; }
     setLyrOff(S.lyrOff + best); toast('Letra ajustada ' + (best > 0 ? '+' : '−') + Math.abs(best).toFixed(2).replace('.', ',') + ' s');
   }
@@ -55637,6 +55916,7 @@ const AU = (() => {
     if (act === 'lyroff') return clearLyrics();
     if (act === 'lyrsync') return setLyrOff(S.lyrOff + +v);
     if (act === 'lyrmark') return lyrMark();
+    if (act === 'lyralign') return vozRun(true);
     if (act === 'pdflyr') { if (!hasLyr()) { toast('Busca o pega la letra para incluirla'); return; } S.pdfLyr = !S.pdfLyr; try { localStorage.setItem('toc:pdfLyr', S.pdfLyr ? '1' : '0'); } catch (e) {} renderPdfOpts(); return; }
     if (act === 'pdf') return exportPdf();
     if (act === 'reload') { location.reload(); return; }
@@ -57956,6 +58236,69 @@ if(typeof window.renderReharm === 'function'){
 window.RH2 = { state: ST, go: go, render: render, finalEvents: finalEvents };
 })();
 
+</script>
+<script type="text/plain" id="aln-worker">
+// Trabajador de ALN: descarga (una vez) el modelo CTC, lo guarda en la caché del navegador y saca las
+// probabilidades por carácter de la voz en tramos de 15 s.
+let ort = null, sess = null, inName = 'x', outName = 'logits';
+const post = (m, tr) => self.postMessage(m, tr || []);
+async function getModel(url, cacheName) {
+  let cache = null; try { cache = await caches.open(cacheName); } catch (e) {}
+  if (cache) { const hit = await cache.match(url); if (hit) { post({ type: 'prog', stage: 'model', done: 1, total: 1, cached: true }); return new Uint8Array(await hit.arrayBuffer()); } }
+  const res = await fetch(url); if (!res.ok) throw new Error('No pude descargar el modelo (' + res.status + ')');
+  const total = +res.headers.get('content-length') || 0;
+  let buf = total ? new Uint8Array(total) : null, n = 0, parts = [];
+  const rd = res.body.getReader(); let last = 0;
+  for (;;) {
+    const { done, value } = await rd.read(); if (done) break;
+    if (buf && n + value.length <= buf.length) buf.set(value, n); else parts.push(value);
+    n += value.length;
+    if (n - last > 4e6) { last = n; post({ type: 'prog', stage: 'model', done: n, total }); }
+  }
+  if (!buf || n !== buf.length) { buf = new Uint8Array(n); let o = 0; if (parts.length && !total) parts.forEach(p => { buf.set(p, o); o += p.length; }); }
+  if (cache) { try { await cache.put(url, new Response(buf, { headers: { 'content-type': 'application/octet-stream' } })); } catch (e) {} }
+  return buf;
+}
+self.onmessage = async e => {
+  const m = e.data;
+  try {
+    if (m.type === 'init') {
+      if (!ort) { importScripts(m.ortUrl); ort = self.ort; ort.env.wasm.wasmPaths = m.wasmPaths; ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1; }
+      if (!sess) {
+        let buf = await getModel(m.modelUrl, m.cacheName);
+        post({ type: 'prog', stage: 'load', done: 0, total: 1 });
+        sess = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'], graphOptimizationLevel: 'all', enableCpuMemArena: false, enableMemPattern: false });
+        buf = null; inName = sess.inputNames[0]; outName = sess.outputNames[0];
+      }
+      post({ type: 'ready' });
+    } else if (m.type === 'run') {
+      const pcm = m.pcm, cols = m.cols, SR = 16000, W = 15 * SR, H = 13 * SR, HOP = 320, FPS = 50, keep = 1 * FPS;
+      const T = Math.ceil(pcm.length / HOP) + 1, C = cols.length, q = new Uint8Array(T * C).fill(255);
+      const starts = []; for (let p = 0; ; p += H) { starts.push(p); if (p + W >= pcm.length) break; }
+      for (let i = 0; i < starts.length; i++) {
+        const p = starts[i], seg = pcm.slice(p, Math.min(pcm.length, p + W));
+        let mu = 0; for (let k = 0; k < seg.length; k++) mu += seg[k]; mu /= seg.length;
+        let sd = 0; for (let k = 0; k < seg.length; k++) sd += (seg[k] - mu) * (seg[k] - mu); sd = Math.sqrt(sd / seg.length) + 1e-7;
+        for (let k = 0; k < seg.length; k++) seg[k] = (seg[k] - mu) / sd;
+        const out = await sess.run({ [inName]: new ort.Tensor('float32', seg, [1, seg.length]) });
+        const lg = out[outName], [, F, V] = lg.dims, data = lg.data;
+        const f0 = Math.round(p / HOP), from = i === 0 ? 0 : keep, to = i === starts.length - 1 ? F : F - keep;
+        quantize(data, V, cols, from, Math.min(to, T - f0), q, f0);
+        if (lg.dispose) lg.dispose();
+        post({ type: 'prog', stage: 'run', done: i + 1, total: starts.length });
+      }
+      post({ type: 'done', q, T, C }, [q.buffer]);
+    }
+  } catch (err) { post({ type: 'error', msg: String((err && err.message) || err) }); }
+};
+function quantize(lg, V, cols, from, to, out, f0) {
+  for (let f = from; f < to; f++) {
+    const o = f * V; let mx = -Infinity; for (let v = 0; v < V; v++) if (lg[o + v] > mx) mx = lg[o + v];
+    let z = 0; for (let v = 0; v < V; v++) z += Math.exp(lg[o + v] - mx);
+    const lz = Math.log(z) + mx, w = (f0 + f) * cols.length;
+    for (let c = 0; c < cols.length; c++) out[w + c] = Math.min(255, Math.round((lz - lg[o + cols[c]]) * 10));
+  }
+}
 </script>
 </body>
 </html>
