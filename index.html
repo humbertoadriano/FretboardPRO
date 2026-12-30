@@ -3495,6 +3495,9 @@ header{
 #panel-tocar .toc-step{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:10px;align-items:center}
 #panel-tocar .toc-step output{text-align:center;font-weight:700;color:var(--fg);min-width:0}
 #panel-tocar .toc-step output small{display:block;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:400;color:var(--fg3)}
+#panel-tocar .toc-pdfrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+#panel-tocar .toc-pdfrow .toc-btn{width:100%;min-width:0}
+#panel-tocar .toc-pdfgo{border-color:var(--gold);color:var(--gold)}
 #panel-tocar .toc-pills{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
 #panel-tocar .toc-pills .toc-btn{border-radius:20px;font-size:12px;padding:0 6px}
 #panel-tocar .toc-ctrl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
@@ -5773,6 +5776,14 @@ body.toc-stage #panel-tocar .toc-vplink{display:none}
       <span class="ctrl-lbl">Cifra</span>
       <div class="toc-chartstate" id="toc-chartState">Sin cifra: acordes detectados solo por el audio.</div>
       <div class="toc-pills"><button class="toc-btn" data-tact="chart">Pegar cifra</button><button class="toc-btn" data-tact="export">Copiar acordes</button><button class="toc-btn" data-tact="download">Descargar .song.json</button></div>
+    </div>
+    <div class="card toc-stack" id="toc-pdfCard">
+      <span class="ctrl-lbl">Cifrado en PDF</span>
+      <div class="toc-pdfrow">
+        <button class="toc-btn" data-tact="pdflyr" id="toc-pdfLyr" aria-pressed="false">Con letra</button>
+        <button class="toc-btn toc-pdfgo" data-tact="pdf" id="toc-pdfBtn">Exportar PDF</button>
+      </div>
+      <p class="toc-sub" id="toc-pdfNote"></p>
     </div>
     <div class="toc-foot" id="toc-foot"></div>
   </div>
@@ -53179,6 +53190,40 @@ const CHART = (() => {
     }
     return lines;
   }
+  // Letra bajo cada acorde de la cifra, en el mismo orden (y con las mismas repeticiones) que parse()
+  const HEAD = /^\s*([\[(].*[\])]|\S.{0,24}:)\s*$/;
+  const isChordLine = toks => { const ch = toks.map(parseChord), good = ch.filter(Boolean).length; return good > 0 && good >= toks.filter((t, i) => !ch[i] && !NOISE.test(t)).length; };
+  function lyrics(text) {
+    const raw = String(text).split(/\r?\n/), out = [];
+    let tails = null; // posición del último acorde de cada repetición de la última línea de acordes
+    for (let li = 0; li < raw.length; li++) {
+      const line = raw[li], toks = line.trim().split(/\s+/).filter(Boolean);
+      if (!toks.length) { tails = null; continue; }
+      if (isChordLine(toks)) {
+        const cols = []; let m; const re = /\S+/g;
+        while ((m = re.exec(line))) if (parseChord(m[0])) cols.push(m.index);
+        const nx = raw[li + 1] || '', nt = nx.trim().split(/\s+/).filter(Boolean);
+        const lyr = nt.length && !isChordLine(nt) && !HEAD.test(nx) ? nx : '';
+        // el corte cae al inicio de la palabra en que empieza cada acorde, para no partir palabras
+        const cut = [0];
+        for (let i = 1; i < cols.length; i++) {
+          let c = Math.min(cols[i], lyr.length);
+          while (c > cut[i - 1] && /\S/.test(lyr[c - 1] || '') && /\S/.test(lyr[c] || '')) c--;
+          if (c === cut[i - 1]) { c = Math.min(cols[i], lyr.length); while (c < lyr.length && /\S/.test(lyr[c - 1] || '') && /\S/.test(lyr[c])) c++; }
+          cut.push(c);
+        }
+        const frag = cut.map((a, i) => lyr.slice(a, i + 1 < cut.length ? cut[i + 1] : undefined).replace(/\s+/g, ' ').trim());
+        const rp = /(\d)\s*x/i.exec(line), n = rp ? Math.min(+rp[1], 4) : 1;
+        tails = [];
+        for (let k = 0; k < n; k++) { out.push(...frag); tails.push(out.length - 1); }
+        if (lyr) li++;
+      } else if (tails && !HEAD.test(line) && !(toks.length === 1 && NOISE.test(toks[0]))) {
+        const t = line.replace(/\s+/g, ' ').trim(); // letra sin acordes encima: se canta sobre el último acorde
+        tails.forEach(j => { out[j] = out[j] ? out[j] + ' / ' + t : t; });
+      } else tails = null;
+    }
+    return out;
+  }
   function b64(s) { const bin = atob(s), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
   function decodePost(post) {
     const q = b64(post.p48), nc = b64(post.nc), B = post.beats, sc = post.scale || 255;
@@ -53237,13 +53282,13 @@ const CHART = (() => {
         for (let t = i; t <= j; t++) { let mx = 0; for (let f = 0; f < 48; f++) mx = Math.max(mx, P.raw[t * 48 + f]); share += mx ? P.raw[t * 48 + fi] / mx : 0; }
         share /= (j - i + 1);
         out.push({ start: beats[i], end: end(j), beat: i, beats: j - i + 1, root: TH.mod(c.root + shift), quality: c.quality, suffix: c.suffix,
-          bass: c.bass == null ? null : TH.mod(c.bass + shift), tier: share >= 0.3 ? 'seguro' : 'probable', p: +share.toFixed(3), fromChart: true, chartText: c.text, alts: [] });
+          bass: c.bass == null ? null : TH.mod(c.bass + shift), tier: share >= 0.3 ? 'seguro' : 'probable', p: +share.toFixed(3), fromChart: true, chartText: c.text, ck: k - 1, alts: [] });
       }
       i = j + 1;
     }
     return out;
   }
-  return { parse, parseChord, decodePost, align, best, toChords, FAMS };
+  return { parse, parseChord, lyrics, decodePost, align, best, toChords, FAMS };
 })();
 
 // ===== Motor de audio (sin DOM): SoundTouch para tono y tempo independientes =====
@@ -53439,7 +53484,7 @@ const AU = (() => {
   function backToLib() {
     AU.pause(); $('playBtn').textContent = '▶'; cancelAnimationFrame(S.raf);
     $('playView').classList.add('toc-hidden'); $('transport').classList.add('toc-hidden'); $('loadView').classList.remove('toc-hidden'); $('head').classList.remove('toc-hidden');
-    S.started = false; S.chartOn = false; $('chartState').textContent = 'Sin cifra: acordes detectados solo por el audio.'; $('unchartBtn').classList.add('toc-hidden'); $('chartIn').value = ''; S.tr = 0; S.capoTouched = false; AU.setSemis(0);
+    S.started = false; S.chartOn = false; S.lyrAt = null; $('chartState').textContent = 'Sin cifra: acordes detectados solo por el audio.'; $('unchartBtn').classList.add('toc-hidden'); $('chartIn').value = ''; S.tr = 0; S.capoTouched = false; AU.setSemis(0);
     S.audioFile = null; S.song = null; $('audioIn').value = ''; $('songIn').value = ''; $('audioSt').textContent = 'MP3, M4A o WAV'; $('songSt').textContent = '.song.json'; $('fields').classList.add('toc-hidden'); ready();
     renderLib(); window.scrollTo(0, 0);
   }
@@ -53768,7 +53813,7 @@ const AU = (() => {
     document.querySelectorAll('#toc-lvlSeg .toc-btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.level)));
     syncStep();
     $('songMeta').textContent = `${kn(sh)} · ${S.song.tempo.meter}/4 · ${Math.round(S.song.tempo.bpm * S.rate)} bpm`;
-    renderBars(); S.cur = -2; tick(true);
+    renderBars(); S.cur = -2; tick(true); renderPdfOpts();
   }
 
   // --- diagrama ---
@@ -54126,6 +54171,9 @@ const AU = (() => {
     const P = CHART.decodePost(S.song.post);
     const res = CHART.best(P, S.song.beatPos, lines, S.abbr ? { change: [0.5, 1.0, 2.0], jump: 8 } : {});
     S.song.chords = CHART.toChords(S.song, res, P);
+    const ly = CHART.lyrics(text); S.lyrAt = {};
+    S.song.chords.forEach(c => { const t = c.ck != null && ly[c.ck]; if (t) S.lyrAt[c.beat] = t; });
+    if (!Object.keys(S.lyrAt).length) S.lyrAt = null;
     S.chartOn = true; S.chartShift = res.shift; restore();
     const n = S.song.chords.filter(c => c.root != null), seg = n.filter(c => c.tier === 'seguro').length;
     const sh = res.shift ? ` La cifra estaba en otro tono: la moví ${res.shift > 6 ? '−' + (12 - res.shift) : '+' + res.shift} para que coincida con la grabación.` : '';
@@ -54137,7 +54185,7 @@ const AU = (() => {
     return true;
   }
   function removeChart() {
-    S.song.chords = S.audioChords; S.chartOn = false; restore();
+    S.song.chords = S.audioChords; S.chartOn = false; S.lyrAt = null; restore();
     try { localStorage.removeItem(storeKey() + ':cifra'); } catch (e) {}
     $('chartState').textContent = 'Sin cifra: acordes detectados solo por el audio.';
     buildBars(); renderControls(); renderFoot(); closeChart(); toast('Cifra quitada');
@@ -54148,6 +54196,158 @@ const AU = (() => {
       (S.chartOn ? 'con cifra, 85 % de los tiempos con el acorde correcto (94 % en pop, 71 % en jazz); los errores que quedan son sobre todo del momento exacto del cambio.'
         : (c ? `solo audio, seguro ${Math.round(c.seguro.precision * 100)} %, probable ${Math.round(c.probable.precision * 100)} %, dudoso ${Math.round(c.dudoso.precision * 100)} %.` : ''));
   }
+
+  // --- cifrado en PDF: compases con sus acordes (en el tono que suena), letra opcional ---
+  try { S.pdfLyr = localStorage.getItem('toc:pdfLyr') !== '0'; } catch (e) { S.pdfLyr = true; }
+  const keyName = sh => { const k = key(); return TH.note(k.tonic + sh, flatsFor(sh)) + (k.mode === 'minor' ? 'm' : ''); };
+  function renderPdfOpts() {
+    const b = $('pdfLyr'); if (!b || !S.song) return;
+    const has = !!S.lyrAt, on = has && S.pdfLyr;
+    b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-disabled', String(!has));
+    b.textContent = on ? 'Con letra' : 'Sin letra';
+    const sh = S.tr, tono = sh === 0 ? `en el tono original (${keyName(0)})` : `en ${keyName(sh)}, ${sh > 0 ? '+' : '−'}${Math.abs(sh)} desde ${keyName(0)}`;
+    $('pdfNote').textContent = `Sale ${tono}${S.capo ? `, con capo ${S.capo}` : ''}, como lo estás tocando.` +
+      (has ? '' : ' Para incluir la letra, pega la cifra con letra en Pegar cifra.');
+  }
+  // compases → filas de casillas: { n, sec, cells: [{ name, beats, lyr, cont }] }
+  function pdfBars(withLyr) {
+    const chords = S.song.chords, startAt = {}; chords.forEach((c, i) => { startAt[c.beat] = i; });
+    const secAt = {}; (S.secs || []).forEach(x => { const bi = S.bars.findIndex(b => b.start >= x.beat); if (bi >= 0 && secAt[bi] == null) secAt[bi] = LET[x.group % 26] + ' · ' + secName(x); });
+    let ci = -1;
+    return S.bars.map((b, bi) => {
+      const cells = []; let seg = null;
+      b.beats.forEach((beat, k) => {
+        if (startAt[beat] != null) { ci = startAt[beat]; seg = { ci, beats: 1, cont: false, lyr: [] }; cells.push(seg); }
+        else if (k === 0) { seg = { ci, beats: 1, cont: true, lyr: [] }; cells.push(seg); }
+        else if (seg) seg.beats++;
+        if (withLyr && S.lyrAt && S.lyrAt[beat] && seg) seg.lyr.push(S.lyrAt[beat]);
+      });
+      cells.forEach(c => {
+        const ch = c.ci >= 0 ? chords[c.ci] : null;
+        c.name = !ch || ch.root == null ? 'N.C.' : nm(ch, S.tr);
+        c.lyr = c.lyr.join(' ');
+      });
+      if (cells.length === 1 && cells[0].cont) cells[0].name = '%';
+      return { n: bi + 1, sec: secAt[bi] || null, cells };
+    });
+  }
+  function pdfPages(withLyr) {
+    const PT = 2.5, W = 595, H = 842, M = 40, PER = 4, GAP = 0;
+    const bars = pdfBars(withLyr), sans = "Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif";
+    const cv = document.createElement('canvas'); cv.width = W * PT; cv.height = H * PT;
+    const g = cv.getContext('2d'); g.scale(PT, PT);
+    const pages = [], m = S.song.meta, bw = (W - 2 * M) / PER;
+    const wrap = (txt, w, font) => {
+      g.font = font; const words = txt.split(' '), lines = []; let cur = '';
+      words.forEach(wd => { const t = cur ? cur + ' ' + wd : wd; if (g.measureText(t).width <= w || !cur) cur = t; else { lines.push(cur); cur = wd; } });
+      if (cur) lines.push(cur);
+      return lines.flatMap(l => { if (g.measureText(l).width <= w) return [l]; const out = []; let t = ''; for (const ch of l) { if (g.measureText(t + ch).width > w && t) { out.push(t); t = ch; } else t += ch; } if (t) out.push(t); return out; });
+    };
+    const LF = `400 9px ${sans}`, LH = 11;
+    // filas: cada sección empieza fila nueva
+    const rows = []; let row = null;
+    bars.forEach(b => { if (!row || row.bars.length === PER || b.sec) { row = { sec: b.sec, bars: [] }; rows.push(row); } row.bars.push(b); });
+    rows.forEach(r => {
+      let lines = 0;
+      r.bars.forEach(b => b.cells.forEach(c => {
+        const cw = bw * c.beats / b.cells.reduce((a, x) => a + x.beats, 0) - 8;
+        c.cw = cw; c.lines = withLyr && c.lyr ? wrap(c.lyr, cw, LF) : []; lines = Math.max(lines, c.lines.length);
+      }));
+      r.h = 40 + (withLyr ? Math.max(1, lines) * LH + 4 : 0) + (r.sec ? 22 : 0);
+    });
+    const tono = S.tr === 0 ? keyName(0) : `${keyName(S.tr)} (original ${keyName(0)}, ${S.tr > 0 ? '+' : '−'}${Math.abs(S.tr)})`;
+    const info = [`Tono: ${tono}`, S.capo ? `Capo ${S.capo}: formas de ${keyName(S.tr - S.capo)}` : null, `${S.song.tempo.meter}/4`, `${Math.round(S.song.tempo.bpm)} bpm`].filter(Boolean).join('   ·   ');
+    let y = 0, page = 0;
+    const newPage = () => {
+      if (page) pages.push(cv.toDataURL('image/jpeg', 0.9));
+      page++; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#000'; g.textBaseline = 'alphabetic';
+      if (page === 1) {
+        g.font = `700 22px ${sans}`; g.fillText(m.title || 'Canción', M, M + 18, W - 2 * M);
+        let yy = M + 18;
+        if (m.artist) { yy += 16; g.font = `500 12px ${sans}`; g.fillStyle = '#3b3b3b'; g.fillText(m.artist, M, yy, W - 2 * M); }
+        yy += 18; g.font = `600 10px ${sans}`; g.fillStyle = '#000'; g.fillText(info, M, yy, W - 2 * M);
+        yy += 10; g.fillRect(M, yy, W - 2 * M, 2);
+        y = yy + 16;
+      } else {
+        g.font = `600 9px ${sans}`; g.fillStyle = '#3b3b3b'; g.fillText(`${m.title || 'Canción'} · ${tono}`, M, M - 8, W - 2 * M); g.fillStyle = '#000';
+        y = M + 4;
+      }
+    };
+    newPage();
+    rows.forEach(r => {
+      if (y + r.h > H - M - 14) newPage();
+      if (r.sec) {
+        g.font = `700 10px ${sans}`; const tw = g.measureText(r.sec).width;
+        g.fillStyle = '#000'; g.fillRect(M, y, tw + 12, 16); g.fillStyle = '#fff'; g.fillText(r.sec, M + 6, y + 11.5); g.fillStyle = '#000';
+        y += 22;
+      }
+      const bh = r.h - (r.sec ? 22 : 0) - 6;
+      r.bars.forEach((b, i) => {
+        const x0 = M + i * bw;
+        g.lineWidth = 1.5; g.strokeStyle = '#000'; g.strokeRect(x0, y, bw, bh);
+        g.font = `600 7px ${sans}`; g.fillStyle = '#6b6b6b'; g.fillText(String(b.n), x0 + 3, y + 8); g.fillStyle = '#000';
+        const tot = b.cells.reduce((a, c) => a + c.beats, 0); let cx = x0;
+        b.cells.forEach((c, k) => {
+          const w = bw * c.beats / tot;
+          if (k) { g.lineWidth = 0.6; g.strokeStyle = '#9a9a9a'; g.beginPath(); g.moveTo(cx, y + 6); g.lineTo(cx, y + 30); g.stroke(); }
+          let fs = 15; g.font = `700 ${fs}px ${sans}`;
+          while (fs > 8 && g.measureText(c.name).width > w - 8) { fs--; g.font = `700 ${fs}px ${sans}`; }
+          g.fillStyle = c.cont && c.name !== '%' ? '#8a8a8a' : '#000';
+          g.fillText(c.cont && c.name !== '%' ? '·' : c.name, cx + 4, y + 26);
+          g.fillStyle = '#000';
+          if (c.lines && c.lines.length) { g.font = LF; c.lines.forEach((l, j) => g.fillText(l, cx + 4, y + 42 + j * LH)); }
+          cx += w;
+        });
+      });
+      y += bh + 6;
+    });
+    pages.push(cv.toDataURL('image/jpeg', 0.9));
+    return { pages, w: W, h: H, pw: cv.width, ph: cv.height };
+  }
+  // PDF mínimo: una imagen JPEG por página
+  function pdfBytes(doc) {
+    const enc = s => { const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i) & 255; return a; };
+    const parts = [], offs = []; let len = 0;
+    const push = p => { const b = typeof p === 'string' ? enc(p) : p; parts.push(b); len += b.length; };
+    const obj = (n, body) => { offs[n] = len; push(`${n} 0 obj\n`); body.forEach(push); push('\nendobj\n'); };
+    const N = doc.pages.length, kids = [];
+    for (let i = 0; i < N; i++) kids.push(`${3 + i * 3} 0 R`);
+    push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+    obj(1, ['<< /Type /Catalog /Pages 2 0 R >>']);
+    obj(2, [`<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${N} >>`]);
+    doc.pages.forEach((url, i) => {
+      const pn = 3 + i * 3, img = b64ToBytes(url.split(',')[1]);
+      const cs = `q ${doc.w} 0 0 ${doc.h} 0 0 cm /Im0 Do Q`;
+      obj(pn, [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${doc.w} ${doc.h}] /Resources << /XObject << /Im0 ${pn + 2} 0 R >> >> /Contents ${pn + 1} 0 R >>`]);
+      obj(pn + 1, [`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`]);
+      obj(pn + 2, [`<< /Type /XObject /Subtype /Image /Width ${doc.pw} /Height ${doc.ph} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`, img, '\nendstream']);
+    });
+    const xref = len, tot = 3 + N * 3;
+    let x = `xref\n0 ${tot}\n0000000000 65535 f \n`;
+    for (let n = 1; n < tot; n++) x += String(offs[n]).padStart(10, '0') + ' 00000 n \n';
+    push(x + `trailer\n<< /Size ${tot} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+    return new Blob(parts, { type: 'application/pdf' });
+  }
+  function b64ToBytes(s) { const bin = atob(s), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+  async function exportPdf() {
+    if (!S.song || !S.bars) return;
+    const withLyr = !!(S.lyrAt && S.pdfLyr);
+    let blob;
+    try { blob = pdfBytes(pdfPages(withLyr)); } catch (e) { console.warn('[tocar] pdf', e); toast('No pude crear el PDF'); return; }
+    const base = (S.song.meta.title || 'cancion').replace(/[\\/:*?"<>|]+/g, '_') + ' (' + keyName(S.tr).replace(/♭/g, 'b').replace(/♯/g, '#') + ')';
+    const name = base + '.pdf';
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+    try {
+      const file = new File([blob], name, { type: 'application/pdf' });
+      if (ios && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: base }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    try {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      toast('PDF listo: ' + name);
+    } catch (e) { toast('No pude descargar el PDF'); }
+  }
+  window.__tocPdf = { pages: pdfPages, bytes: pdfBytes, bars: pdfBars };
 
   function exportSong() {
     const out = JSON.parse(JSON.stringify(S.song));
@@ -54220,6 +54420,8 @@ const AU = (() => {
     if (act === 'unchart') return removeChart();
     if (act === 'close') { closeChart(); closeSecSheet(); return closeSheet(); }
     if (act === 'export') return exportSong();
+    if (act === 'pdflyr') { if (!S.lyrAt) { toast('Pega la cifra con letra para incluirla'); return; } S.pdfLyr = !S.pdfLyr; try { localStorage.setItem('toc:pdfLyr', S.pdfLyr ? '1' : '0'); } catch (e) {} renderPdfOpts(); return; }
+    if (act === 'pdf') return exportPdf();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeSecSheet(); } });
   const seek = $('seek');
