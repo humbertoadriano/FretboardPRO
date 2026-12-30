@@ -80,7 +80,7 @@ const ALN = (() => {
       if (k1 > k0 && all[k1 - 1] === vocab.get(' ')) k1--;
       if (k0 < k1 && all[k0] === vocab.get(' ')) k0++;
       const seq = all.slice(k0, k1); if (!seq.length) continue;
-      const r = viterbi(q, C, cols, seq, Math.max(0, fa - (fixed ? 5 : 0)), fb, fixed ? 25 : 0);
+      const r = viterbi(q, C, cols, seq, Math.max(0, fa - (fixed ? 25 : 0)), fb, fixed ? 50 : 0);
       if (r) r.forEach((f, i) => { first[k0 + i] = f; });
     }
     const res = lines.map(() => null);
@@ -124,8 +124,8 @@ async function pcm16(ab){const ac=new (window.AudioContext||window.webkitAudioCo
 document.getElementById('go').onclick=async()=>{try{out.textContent='';const t0=performance.now();
  const tk=await (await fetch(BASE+'tokens.txt')).text(); const vocab=new Map(); tk.split('\n').forEach(l=>{const k=l.lastIndexOf(' ');if(k>=1)vocab.set(l.slice(0,k),+l.slice(k+1));});
  const f=document.getElementById('f').files[0]; const ab=f?await f.arrayBuffer():await (await fetch(BASE+'test_wavs/es.wav')).arrayBuffer();
- const pcm=await pcm16(ab); log('audio '+(pcm.length/16000).toFixed(2)+' s; crossOriginIsolated='+self.crossOriginIsolated);
- const lines=document.getElementById('txt').value.split('\n').map(s=>s.trim()).filter(Boolean); const cols=ALN.columns(ALN.ids(lines,vocab).ids);
+ let pcm=await pcm16(ab); const rep=+new URLSearchParams(location.search).get('rep')||1; if(rep>1){const one=pcm;pcm=new Float32Array(one.length*rep);for(let k=0;k<rep;k++)pcm.set(one,k*one.length);} log('audio '+(pcm.length/16000).toFixed(2)+' s; crossOriginIsolated='+self.crossOriginIsolated);
+ let lines=document.getElementById('txt').value.split('\n').map(s=>s.trim()).filter(Boolean); if(rep>1){const one=lines;lines=[];for(let k=0;k<rep;k++)lines.push(...one);} const cols=ALN.columns(ALN.ids(lines,vocab).ids);
  await call({type:'init',ortUrl:ORT+'ort.wasm.min.mjs',wasmPaths:ORT,modelUrl:BASE+'model.int8.onnx',cacheName:'fb-voz-v1'}); const t1=performance.now(); log('modelo listo en '+((t1-t0)/1000).toFixed(1)+' s');
  const r=await call({type:'run',pcm,cols},[pcm.buffer]); const t2=performance.now(); log('escuchar: '+((t2-t1)/1000).toFixed(1)+' s para '+(r.T/50).toFixed(1)+' s de audio');
  let sum=0; for(let i=0;i<r.q.length;i++) sum+=r.q[i]; log('checksum q '+sum+' T '+r.T+' C '+r.C+' primeras '+Array.from(r.q.slice(0,12)).join(','));
