@@ -54369,8 +54369,8 @@ const AU = (() => {
     const beats = S.song ? S.song.beats : [];
     const beatAt = t => { const i = TH.idxAt(beats, t + 0.12); return Math.max(0, i); };
     if (S.lyrAt) S.lyrLines = Object.keys(S.lyrAt).map(Number).sort((a, b) => a - b).map(b => ({ beat: b, t: beats[b], text: S.lyrAt[b] }));
-    else if (S.song && S.song.lyrics && S.song.lyrics.synced) S.lyrLines = S.song.lyrics.synced.filter(l => l.text).map(l => ({ beat: beatAt(l.t), t: l.t, text: l.text }));
-    if (S.lyrLines.length) { S.lyrBeat = {}; S.lyrLines.forEach(l => { S.lyrBeat[l.beat] = S.lyrBeat[l.beat] ? S.lyrBeat[l.beat] + ' / ' + l.text : l.text; }); }
+    else if (S.song && S.song.lyrics && S.song.lyrics.synced) S.lyrLines = S.song.lyrics.synced.map(l => ({ beat: beatAt(l.t), t: l.t, text: l.text || '' }));
+    if (S.lyrLines.some(l => l.text)) { S.lyrBeat = {}; S.lyrLines.forEach(l => { if (!l.text) return; S.lyrBeat[l.beat] = S.lyrBeat[l.beat] ? S.lyrBeat[l.beat] + ' / ' + l.text : l.text; }); }
     S.lyrIdx = -2; renderLyrState(); renderPdfOpts();
   }
   const hasLyr = () => !!(S.lyrBeat || (S.song && S.song.lyrics && S.song.lyrics.plain));
@@ -54382,24 +54382,25 @@ const AU = (() => {
     const st = $('lyrState'); if (!st || !S.song) return;
     const ly = S.song.lyrics, src = S.lyrAt ? 'de la cifra pegada' : ly && ly.source === 'archivo' ? 'del archivo de audio' : ly && ly.source === 'lrclib' ? 'de LRCLIB' + (ly.match ? ' (' + ly.match + ')' : '') : 'pegada';
     st.textContent = S.lyrBusy ? 'Buscando la letra…'
-      : S.lyrLines.length ? `Letra ${src}: ${S.lyrLines.length} líneas, cada una en su compás.`
+      : S.lyrBeat ? `Letra ${src}: ${S.lyrLines.filter(l => l.text).length} líneas, cada una en su compás.`
       : ly && ly.instrumental ? 'LRCLIB la marca como instrumental: sin letra.'
       : ly && ly.plain ? `Letra ${src}, sin tiempos: se lee completa abajo y sale al final del PDF.`
       : 'Sin letra. Búscala de nuevo o pégala.';
     $('lyrFind').setAttribute('aria-busy', String(!!S.lyrBusy));
     $('lyrOff').classList.toggle('toc-hidden', !(ly && (ly.synced || ly.plain)) || !!S.lyrAt);
-    const plain = !S.lyrLines.length && ly && ly.plain;
+    const plain = !S.lyrBeat && ly && ly.plain;
     $('lyrPlainBox').classList.toggle('toc-hidden', !plain);
     if (plain) $('lyrPlain').textContent = ly.plain;
-    $('lyrNow').classList.toggle('toc-hidden', !S.lyrLines.length);
+    $('lyrNow').classList.toggle('toc-hidden', !S.lyrBeat);
   }
   function lyrTick(t) {
-    if (!S.lyrLines || !S.lyrLines.length) return;
+    if (!S.lyrBeat) return;
     const i = TH.idxAt(S.lyrLines, t + 0.15, l => l.t);
     if (i === S.lyrIdx) return; S.lyrIdx = i;
-    const cur = i >= 0 ? S.lyrLines[i] : null, nx = S.lyrLines[i + 1];
+    const cur = i >= 0 ? S.lyrLines[i] : null;
     $('lyrCur').textContent = cur && cur.text ? cur.text : '♪';
-    $('lyrNext').textContent = nx ? nx.text : '';
+    let k = i + 1; while (S.lyrLines[k] && !S.lyrLines[k].text) k++;
+    $('lyrNext').textContent = S.lyrLines[k] ? S.lyrLines[k].text : '';
   }
   function openLyr() {
     const ly = S.song && S.song.lyrics; $('lyrMsg').textContent = '';
