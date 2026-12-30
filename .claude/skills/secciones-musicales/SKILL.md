@@ -34,6 +34,12 @@ medición contra estructura conocida, no la intuición.
 5. **Rejilla métrica**: en pop, ~70 % de las secciones duran múltiplos de 4 compases y 3 de 4 repeticiones conservan su
    largo (medido en SALAMI/RWC). La búsqueda de cortes de la app premia 8/4/16 compases y tramos que reaparecen con el
    mismo largo. Un error de pulso o de primer tiempo corre todos los límites: revisa el compás antes de culpar a las secciones.
+   **Compás (v1.5, en `CL.chooseMeter`)**: el pulso sale de la red RNN de madmom + DBN (Böck, Krebs y Widmer, 2016), que se
+   corre con 3 y con 4 tiempos por compás. Se elige con dos señales independientes, cada una cerca de 1 con el compás
+   equivocado: el *acento armónico* (los acordes cambian más en el tiempo 1; Goto y Muraoka, 1999; Papadopoulos y Peeters,
+   2011), medido en la mejor fase para que un primer tiempo corrido no lo esconda, y el *contraste* de la activación de
+   primer tiempo de la red en los «1» de cada candidato. Puntaje = producto. La v1.4 usaba solo la proporción de cambios en
+   los «1» del DBN y leía como 3/4 el rock con acordes anticipados (Persiana Americana).
 6. **Nombres funcionales** (Wang, Hung y Smith, 2022; Goto, 2006 para el coro): el coro es la parte que más se repite y
    suena más fuerte; la estrofa es la parte repetida que aparece primero antes del coro; el pre-coro antecede al coro cada
    vez; lo que suena una sola vez es puente; intro y final están en los bordes y no vuelven dentro de la canción.
@@ -101,6 +107,11 @@ medición contra estructura conocida, no la intuición.
 - Con grabaciones reales, dos tomas de la misma parte casi nunca se parecen tanto como en las sintéticas: agrupar segmentos
   desde cero dejó «Estrellitas y duendes» con 13 letras. Por eso la reagrupación solo une las letras del agrupamiento por
   compases, nunca las parte. Cualquier umbral de parecido se valida con audio real antes de publicarlo.
+- Tempo al doble o a la mitad (Fue y El uno, el dos, el tres salen a ~65 bpm; una base pública da 130 para Fue): la
+  activación de pulso de la red apoya el tempo lento y no hay verdad fiable, así que no se corrige. Las secciones se
+  miden en compases, así que el corte casi no cambia; sí cambia cuántos compases dura cada parte.
+- 6/8 o compases compuestos: la app solo elige entre 3 y 4 tiempos. Con «Cinco siglos igual» las dos señales dan
+  ambiguo (ambas por encima de 1 en 3 y en 4).
 - La novedad de Foote como término extra de los cortes (`CL.SECT.wn`, apagado) no mejoró en sintéticas; probarla con
   canciones reales anotadas antes de activarla.
 
