@@ -1,0 +1,93 @@
+---
+name: secciones-musicales
+description: Identificación de secciones en canciones (intro, estrofa, pre-coro, coro, puente, solo, final) con bases académicas de análisis estructural musical (MIR). Úsala al diseñar, corregir, ajustar o evaluar la división por secciones de Fretboard Pro (CL.sections, CL.nameSections, secciones desde la cifra en Tocar), al revisar por qué una canción sale mal dividida, o al responder qué parte de una canción es cuál.
+---
+
+# Secciones de una canción: cómo se encuentran y cómo se sabe si están bien
+
+Meta: que Beto confíe en las secciones que ve. Una sección mal cortada se nota en cuanto suena; por eso aquí manda la
+medición contra estructura conocida, no la intuición.
+
+## Honestidad (no negociable)
+- El audio solo no alcanza la perfección. En corpus anotados como SALAMI o Harmonix, los métodos sin entrenamiento rondan
+  F ≈ 0.5–0.7 en límites a ±3 s y bastante menos a ±0.5 s; los entrenados llegan más alto, y la etiqueta funcional (coro,
+  estrofa) es aún más difícil (Nieto et al., 2020).
+- Nunca digas que una división es "confiable" sin decir contra qué se midió: canciones sintéticas, corpus académico o la
+  estructura que Beto confirmó de oído.
+- Lo más confiable no es el audio: es la cifra con encabezados ([Coro], Estrofa 2:) alineada al audio. Si Beto la tiene,
+  úsala; si no, dilo y ofrécelo.
+- No reproduzcas letras de canciones en reportes ni en pruebas.
+
+## Qué dice la literatura (lo que la app usa y por qué)
+1. **Tres principios de estructura** (Paulus, Müller y Klapuri, 2010): *repetición* (lo que vuelve: coros, estrofas),
+   *novedad* (dónde cambia la textura: entra la batería, cambia el arreglo) y *homogeneidad* (una sección suena pareja por
+   dentro). Un buen método combina los tres; cada uno solo falla en casos distintos.
+2. **Matriz de autosimilitud y novedad** (Foote, 2000): comparar cada compás con todos; un kernel de tablero de ajedrez a lo
+   largo de la diagonal da una curva que sube en los cambios. Bueno para límites por timbre/energía; malo cuando la
+   estrofa y el coro suenan igual.
+3. **Agrupamiento espectral** (McFee y Ellis, 2014): grafo de recurrencia de la armonía (k vecinos mutuos, filtro de mediana
+   en las diagonales) + continuidad del timbre entre compases vecinos, balanceados; los primeros vectores propios del
+   laplaciano agrupados dan un tipo por compás. Es la base de `CL.sections`.
+4. **Rasgos de estructura en series de tiempo** (Serrà, Müller, Grosche y Arcos, 2014): los límites salen de cambios en el
+   *patrón de repetición* (matriz de retardos), y las letras de comparar *segmentos enteros*. La app compara segmentos
+   enteros para asignar letras (v1.3).
+5. **Rejilla métrica**: en pop, ~70 % de las secciones duran múltiplos de 4 compases y 3 de 4 repeticiones conservan su
+   largo (medido en SALAMI/RWC). La búsqueda de cortes de la app premia 8/4/16 compases y tramos que reaparecen con el
+   mismo largo. Un error de pulso o de primer tiempo corre todos los límites: revisa el compás antes de culpar a las secciones.
+6. **Nombres funcionales** (Wang, Hung y Smith, 2022; Goto, 2006 para el coro): el coro es la parte que más se repite y
+   suena más fuerte; la estrofa es la parte repetida que aparece primero antes del coro; el pre-coro antecede al coro cada
+   vez; lo que suena una sola vez es puente; intro y final están en los bordes y no vuelven dentro de la canción.
+7. **Anotación y evaluación**: SALAMI (Smith et al., 2011) y Harmonix Set (Nieto et al., 2019) como referencias; métricas
+   de `mir_eval` (Raffel et al., 2014): *hit rate* de límites (F a ±0.5 s y ±3 s), F por pares de tramas para las letras y
+   entropía condicional normalizada (Lukashevich, 2008). MSAF (Nieto y Bello, 2016) compara métodos con el mismo protocolo.
+
+## Dónde vive en Fretboard Pro
+- `index.html`, `<script id="cl-lib">`: `CL.sections(song)` (segmentación + letras), `CL.nameSections` (nombres),
+  `CL.SECT` (parámetros), `CL.soundFeatures` (timbre por pulso desde el audio, para canciones analizadas antes de 1.1).
+- Interfaz de Tocar: `initSections` (elige la fuente: cifra con encabezados → audio), `chartHeads`/`chartSections`
+  (secciones desde la cifra), `storeSections` (v2: guarda límites solo si Beto los editó; nombres aparte).
+- Datos por canción: `beats`, `beatPos` (1 = primer tiempo), `tex` (13 cepstrales + 12 croma por pulso, cuantizados) y
+  `post` (posteriores de acordes). Sin `tex` las secciones solo ven armonía y empeoran mucho (en el banco sintético, F de límites ~0.45 frente a ~0.9).
+
+## Flujo para arreglar o ajustar
+1. **Reproduce el fallo** con la canción concreta: pide a Beto el MP3 (o el `.song.json` en un .zip) y qué ve mal, con los
+   minutos donde empiezan sus secciones. Esa es la verdad de referencia; anótala en `bench-real/NOMBRE.truth.json`.
+2. **Mide antes de cambiar** con `scripts/`:
+   - `scripts/extract-cl-lib.sh index.html cl-lib.js`
+   - `python3 scripts/synth.py bench` (8 canciones difíciles) y `PYTHONHASHSEED=0 python3 scripts/synth.py bench2 random:11:12`
+     y `... bench3 random:23:12` (validación: no se usa para ajustar).
+   - `CL_MODELS=chordlab-modelos.bin node scripts/run.js bench/X.wav bench/X.song.json` (el analizador real en node, ~50 s por canción).
+   - `node scripts/eval.js - bench` (límites F con tolerancia de ¾ de compás, letras F por pares, nombres). Con
+     `OPT='{"grp":0.8}'` se prueban parámetros de `CL.SECT`.
+3. **Cambia una cosa a la vez** y compara en los tres bancos y en las canciones reales. Acepta un cambio solo si no empeora
+   la validación. Ajustar solo con canciones sintéticas sobreajusta: ya pasó (elegir el número de tipos por canción mejoró
+   un banco y empeoró los otros).
+4. **Prueba la interfaz** en la vista previa de Vercel: analizar, editar, renombrar, recargar y volver a abrir.
+5. **Reporta** con números por banco, qué no se probó (audio real, iPhone) y lo que todavía falla.
+
+## Lo que se sabe que falla (y qué haría falta)
+- Estrofa y coro con los mismos acordes y arreglo parecido (frecuente en bachata, cumbia, baladas): el audio solo no los
+  separa. Solución: secciones desde la cifra con encabezados, o una señal de voz/letra.
+- Pre-coro corto pegado a la estrofa cuando siempre aparecen juntos.
+- Progresiones rotadas (el coro empieza en el 2.º acorde de la estrofa): la primera estrofa puede cortarse 6/4/6.
+- La novedad de Foote como término extra de los cortes (`CL.SECT.wn`, apagado) no mejoró en sintéticas; probarla con
+  canciones reales anotadas antes de activarla.
+
+## Fuentes
+- Foote, J. (2000). Automatic audio segmentation using a measure of audio novelty. IEEE ICME.
+- Goto, M. (2006). A chorus section detection method for musical audio signals and its application to a music listening
+  station. IEEE Trans. Audio, Speech, and Language Processing, 14(5).
+- Lukashevich, H. (2008). Towards quantitative measures of evaluating song segmentation. ISMIR.
+- Paulus, J., Müller, M. y Klapuri, A. (2010). Audio-based music structure analysis. ISMIR.
+- Smith, J. B. L., Burgoyne, J. A., Fujinaga, I., De Roure, D. y Downie, J. S. (2011). Design and creation of a large-scale
+  database of structural annotations. ISMIR (SALAMI).
+- McFee, B. y Ellis, D. P. W. (2014). Analyzing song structure with spectral clustering. ISMIR.
+- Raffel, C. et al. (2014). mir_eval: A transparent implementation of common MIR metrics. ISMIR.
+- Serrà, J., Müller, M., Grosche, P. y Arcos, J. L. (2014). Unsupervised music structure annotation by time series structure
+  features and segment similarity. IEEE Trans. Multimedia, 16(5).
+- Nieto, O. y Bello, J. P. (2016). Systematic exploration of computational music structure research. ISMIR (MSAF).
+- Nieto, O. et al. (2019). The Harmonix Set: Beats, downbeats, and functional segment annotations of western popular music. ISMIR.
+- Nieto, O., Mysore, G. J., Wang, C., Smith, J. B. L., Schlüter, J., Grill, T. y McFee, B. (2020). Audio-based music
+  structure analysis: Current trends, open challenges, and applications. TISMIR, 3(1).
+- Wang, J.-C., Hung, Y.-N. y Smith, J. B. L. (2022). To catch a chorus, verse, intro, or anything else: Analyzing a song
+  with structural functions. IEEE ICASSP.

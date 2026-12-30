@@ -51712,7 +51712,7 @@ window.fmDeleteSection = fmDeleteSection;
   // letters (or an 8-bar section cut in halves with different letters). The letters now come from comparing whole
   // segments (harmony bar by bar, aligned by 2-bar phrases, plus the sound) and joining those that are alike, so the
   // same part keeps one letter and its halves come back together.
-  CL.SECT = { m: 5, k: 4, med: 3, mu: 0, alpha: 3, beta: 4, wr: 3, rth: 1, maxL: 32, merge: 16, regroup: 1, grp: 0.75, wt: 0.8 };
+  CL.SECT = { m: 5, k: 4, med: 3, mu: 0, alpha: 3, beta: 4, wr: 3, rth: 1, maxL: 32, merge: 16, regroup: 1, grp: 0.75, wt: 0.8, wn: 0, nw: 4 };
   CL.sections = function (song, opt) {
     const O = Object.assign({}, CL.SECT, opt || {});
     const pos = song.beatPos, beats = song.beats, B = beats && beats.length; if (!B || B < 16 || !pos) return [];
@@ -51781,6 +51781,15 @@ window.fmDeleteSection = fmDeleteSection;
     const Dg = new Float64Array(n1 * n1); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) Dg[(i + 1) * n1 + j + 1] = Dg[i * n1 + j] + (S[i * n + j] - mS) / sdS;
     const repMemo = new Float64Array(n1 * n1).fill(NaN);
     const rep = (a, e) => { const key = a * n1 + e; if (!isNaN(repMemo[key])) return repMemo[key]; const l = e - a; let bq = -9; for (let j = 0; j + l <= n; j++) { if (Math.abs(j - a) < l) continue; const q = (Dg[e * n1 + j + l] - Dg[a * n1 + j]) / l; if (q > bq) bq = q; } return (repMemo[key] = bq); };
+    // novelty (Foote 2000): a checkerboard kernel along the diagonal of the bar similarity (harmony + sound) peaks where
+    // the music before and after a bar differ; it backs boundaries where the repetition alone is ambiguous
+    const nov = new Float64Array(n + 1);
+    if (O.wn) {
+      const w = O.nw, g = []; for (let a = -w; a < w; a++) { const u = (a + 0.5) / w; g.push(Math.exp(-4 * u * u)); }
+      for (let c = 1; c < n; c++) { let v = 0, z = 0; for (let a = -w; a < w; a++) for (let b = -w; b < w; b++) { const i = c + a, j = c + b; if (i < 0 || j < 0 || i >= n || j >= n) continue; const sgn = (a < 0) === (b < 0) ? 1 : -1, k = g[a + w] * g[b + w]; v += sgn * k * (1 - D[i * n + j]); z += k; } nov[c] = z ? v / z : 0; }
+      let mN = 0, sN = 0; for (let c = 1; c < n; c++) mN += nov[c]; mN /= Math.max(1, n - 1); for (let c = 1; c < n; c++) sN += (nov[c] - mN) ** 2; sN = Math.sqrt(sN / Math.max(1, n - 1)) || 1;
+      for (let c = 1; c < n; c++) nov[c] = Math.max(0, (nov[c] - mN) / sN);
+    }
     // one structure for a given number of types: embedding rows -> k-means -> best segmentation -> letter per segment
     function structure(M) {
       const Z = Array.from({ length: n }, (_, i) => { const v = []; for (let k = 0; k < M; k++) v.push(eg.vec[k][i] / Math.sqrt(deg[i])); const z = Math.hypot(...v) || 1; return v.map(x => x / z); });
@@ -51799,7 +51808,7 @@ window.fmDeleteSection = fmDeleteSection;
       const best = new Float64Array(n + 1).fill(-1e18), bp = new Int32Array(n + 1).fill(-1); best[0] = 0;
       for (let e = 1; e <= n; e++) for (let a = Math.max(0, e - O.maxL); a < e; a++) {
         const l = e - a, edge = a === 0 || e === n;
-        const v = best[a] - O.alpha * sse(a, e) + (edge ? Math.max(lpr(l), -1) : lpr(l)) + O.wr * Math.min(l, 16) / 8 * Math.max(0, rep(a, e) - O.rth) - O.beta;
+        const v = best[a] - O.alpha * sse(a, e) + (edge ? Math.max(lpr(l), -1) : lpr(l)) + O.wr * Math.min(l, 16) / 8 * Math.max(0, rep(a, e) - O.rth) - O.beta + (a > 0 ? O.wn * nov[a] : 0);
         if (v > best[e]) { best[e] = v; bp[e] = a; }
       }
       const cuts = []; for (let e = n; e > 0; e = bp[e]) cuts.unshift([bp[e], e]);
@@ -53603,12 +53612,58 @@ const AU = (() => {
   const LET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const secKey = () => storeKey() + ':sec';
   function secTimes(x) { const b = S.song.beats, e = x.beat + x.beats; return { start: b[x.beat], end: e < b.length ? b[e] : S.song.meta.duration }; }
+  // Secciones desde la cifra: si la cifra pegada trae encabezados ([Coro], Estrofa 2:, Intro: C G…), cada encabezado
+  // empieza una sección donde la alineación puso su primer acorde, y los encabezados con el mismo nombre comparten letra.
+  // Es lo más confiable que hay: el audio solo no distingue una estrofa de un coro que suenan parecido.
+  const HEADW = /^(intro|introducci[oó]n|verso|verse|estrofa|estribillo|chorus|coro|refr[aã]o|pre[\s-]?coro|pre[\s-]?chorus|puente|bridge|ponte|solo|outro|final|interludio|instrumental|tag|riff|parte|vuelta|coda)\b/i;
+  function chartHeads(text) {
+    const heads = []; let k = 0;
+    for (const raw of String(text).split(/\r?\n/)) {
+      let line = raw.trim(); if (!line) continue;
+      const m = /^[\[(]\s*([^\])]{1,28})\s*[\])]\s*:?\s*(.*)$/.exec(line) || /^([^:\[\]()]{1,28}):\s*(.*)$/.exec(line)
+        || (HEADW.test(line) && /^\S+(\s*(\d+|final|instrumental))?$/i.test(line) ? [line, line, ''] : null); // sola en su línea: «Coro», «Estrofa 2»
+      if (m && HEADW.test(m[1].trim())) {
+        let lab = m[1].trim().replace(/\s+/g, ' '); if (lab === lab.toUpperCase()) lab = lab.toLowerCase();
+        heads.push({ k, label: lab.charAt(0).toUpperCase() + lab.slice(1) });
+        line = m[2].trim(); if (!line) continue;
+      }
+      k += [].concat(...CHART.parse(line)).length;
+    }
+    return heads;
+  }
+  function chartSections() {
+    if (!S.chartOn) return null;
+    let text = null; try { const o = JSON.parse(localStorage.getItem(storeKey() + ':cifra') || 'null'); text = o && o.text; } catch (e) {}
+    if (!text) return null;
+    const heads = chartHeads(text); if (heads.length < 2) return null;
+    const keyOf = l => l.toLowerCase().replace(/[\s\d.ºª#()-]+$/g, '').replace(/\s+\d+$/, '').trim();
+    const hAt = ck => { let h = -1; for (let i = 0; i < heads.length; i++) if (heads[i].k <= ck) h = i; return h; };
+    const downs = []; S.song.beatPos.forEach((p, i) => { if (p === 1 || i === 0) downs.push(i); });
+    const snap = b => { let best = downs[0]; for (const d of downs) if (Math.abs(d - b) < Math.abs(best - b)) best = d; return best; };
+    const out = []; let cur = -2, lastCk = -1;
+    for (const c of S.song.chords) {
+      if (c.ck == null) continue;
+      const h = hAt(c.ck); if (h < 0) { lastCk = c.ck; continue; }
+      if (h !== cur || c.ck < lastCk) { const b = snap(c.beat); if (!out.length || b > out[out.length - 1].beat) out.push({ beat: b, h }); else out[out.length - 1].h = h; cur = h; }
+      lastCk = c.ck;
+    }
+    if (out.length < 2) return null;
+    if (out[0].beat > 0) out.unshift({ beat: 0, h: -1 });
+    const B = S.song.beats.length, groups = {}; let ng = 0;
+    return out.map((x, i) => {
+      const lab = x.h < 0 ? 'Intro' : heads[x.h].label, key = keyOf(lab) || lab.toLowerCase();
+      if (groups[key] == null) groups[key] = ng++;
+      return { beat: x.beat, beats: (i + 1 < out.length ? out[i + 1].beat : B) - x.beat, group: groups[key], name: lab.replace(/\s+\d+$/, '') };
+    }).filter(x => x.beats > 0);
+  }
   function initSections() {
     S.secSel = -1; S.secLoop = false; S.secNames = {};
     // se recalculan al abrir (así las canciones analizadas antes también usan la detección actual); lo guardado en el
-    // análisis queda de respaldo
+    // análisis queda de respaldo. Con una cifra con encabezados, mandan los encabezados.
     let base = null;
-    if (window.CL && CL.sections) { try { base = CL.sections(S.song); } catch (e) { base = null; } }
+    try { base = chartSections(); } catch (e) { base = null; }
+    S.secFromChart = !!(base && base.length);
+    if (!S.secFromChart && window.CL && CL.sections) { try { base = CL.sections(S.song); } catch (e) { base = null; } }
     if (!base || !base.length) base = (S.song.sections && S.song.sections.length) ? S.song.sections : [];
     S.secAuto = base.map(x => ({ beat: x.beat, beats: x.beats, group: x.group, name: x.name }));
     S.secs = S.secAuto.map(x => Object.assign({}, x)); S.secEdited = false;
@@ -54268,6 +54323,7 @@ const AU = (() => {
     try { localStorage.setItem(storeKey() + ':cifra', JSON.stringify({ text, abbr: S.abbr })); } catch (e) {}
     if (!S.capoTouched) S.capo = TH.bestCapo(S.song.chords.map(chordOf), S.tr);
     buildBars(); renderControls(); renderFoot();
+    if (S.secs && !S.secEdited) initSections(); // con encabezados en la cifra, las secciones salen de ella
     if (!quiet) { closeChart(); toast('Cifra alineada.' + sh); }
     return true;
   }
@@ -54275,7 +54331,7 @@ const AU = (() => {
     S.song.chords = S.audioChords; S.chartOn = false; S.lyrAt = null; restore();
     try { localStorage.removeItem(storeKey() + ':cifra'); } catch (e) {}
     $('chartState').textContent = 'Sin cifra: acordes detectados solo por el audio.';
-    buildBars(); renderControls(); renderFoot(); closeChart(); toast('Cifra quitada');
+    buildBars(); renderControls(); renderFoot(); if (S.secs && !S.secEdited) initSections(); closeChart(); toast('Cifra quitada');
   }
   function renderFoot() {
     const m = S.song.meta, c = S.song.confidence && S.song.confidence.tiers;
@@ -54495,7 +54551,7 @@ const AU = (() => {
     if (act === 'sec2rh') { const i = sec2labIdx(); if (i < 0) { toast('Toca ▶ en una sección para elegirla'); return; } const x = S.secs[i]; closeSecSheet(); sendToReharm(x.beat, x.beat + x.beats, secName(x)); return; }
     if (act === 'song2rh') { if ($('secSheet') && !$('secSheet').classList.contains('toc-hidden')) closeSecSheet(); sendToReharm(0, S.song.beats.length, 'Toda la canción'); return; }
     if (act === 'rhtoggle') { toggleReharm(); return; }
-    if (act === 'secreset') { S.secs = S.secAuto.map(x => Object.assign({}, x)); S.secSel = -1; S.secEdited = false; storeSections(); renderSections(); renderSecSheet(); toast('Secciones como las detectó el análisis'); return; }
+    if (act === 'secreset') { S.secs = S.secAuto.map(x => Object.assign({}, x)); S.secSel = -1; S.secEdited = false; storeSections(); renderSections(); renderSecSheet(); toast(S.secFromChart ? 'Secciones como las marca la cifra' : 'Secciones como las detectó el análisis'); return; }
     if (act === 'seek') { if (longFired) { longFired = false; return; } const c = S.song.chords[+b.dataset.ci]; const bar = b.closest('.toc-bar'); const bb = S.bars[+bar.dataset.bar]; AU.seek(b.dataset.cont === '1' ? S.song.beats[bb.start] : c.start); S.cur = -2; S.stepArm = true; S.stepNext = -1; return; }
     if (act === 'pick') return pick(+b.dataset.k);
     if (act === 'propose') return proposeChord();
