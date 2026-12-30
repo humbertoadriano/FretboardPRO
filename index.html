@@ -54138,7 +54138,7 @@ const AU = (() => {
     S.secFromChart = !!(base && base.length);
     // con letra sincronizada, la detección también la usa (con el ajuste de sincronía guardado para esta canción)
     let off = 0; try { off = +(localStorage.getItem(offKey()) || 0) || 0; } catch (e) {}
-    if (!S.secFromChart && window.CL && CL.sections) { try { base = CL.sections(S.song, { lyrOff: off }); } catch (e) { base = null; } }
+    if (!S.secFromChart && window.CL && CL.sections) { try { base = CL.sections(S.song, { lyrOff: off + (S.lyrAuto || 0) }); } catch (e) { base = null; } }
     if (!base || !base.length) base = (S.song.sections && S.song.sections.length) ? S.song.sections : [];
     S.secAuto = base.map(x => ({ beat: x.beat, beats: x.beats, group: x.group, name: x.name }));
     S.secs = S.secAuto.map(x => Object.assign({}, x)); S.secEdited = false;
@@ -54170,7 +54170,7 @@ const AU = (() => {
   // llegar, cambiar o ajustarse la letra se recalculan, salvo que las hayas editado o salgan de la cifra
   function lyrSections() {
     if (!S.secs || S.secEdited || S.secFromChart || !window.CL || !CL.sections) return;
-    let nx = null; try { nx = CL.sections(S.song, { lyrOff: S.lyrOff || 0 }); } catch (e) { return; }
+    let nx = null; try { nx = CL.sections(S.song, { lyrOff: (S.lyrOff || 0) + (S.lyrAuto || 0) }); } catch (e) { return; }
     const k = a => JSON.stringify((a || []).map(x => [x.beat, x.beats, x.group, x.name]));
     if (nx && nx.length && k(nx) !== k(S.secAuto)) initSections();
   }
