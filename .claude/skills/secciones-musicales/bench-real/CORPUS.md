@@ -41,6 +41,25 @@ Harmonix Set (Nieto et al., 2019; anotaciones con licencia MIT; `scripts/harmoni
 Canciones propias de Beto (su EP, con la estructura que él da) van a `validacion/`: son las mejores referencias porque él
 sabe dónde empieza cada parte.
 
+## Compás y tempo (banco de la rejilla métrica)
+Para la elección de compás y tempo, que corre los límites de todas las secciones. La verdad viene de fuentes públicas de
+tempo (karaoke-version, songbpm, getsongbpm, AcousticBrainz), que a veces dan el doble o la mitad; se anota la fuente.
+Audio: los MP3 de Beto (no se guardan en el repo).
+
+| Grupo | Canción | Artista / versión | Compás | Tempo de referencia | v1.4 | v1.5 |
+|---|---|---|---|---|---|---|
+| ajuste | Persiana Americana | Soda Stereo, oficial | 4 | ~102 (karaoke-version) | 3/4 ✗ | 4/4 ✓ |
+| ajuste | Estrellitas y duendes | Juan Luis Guerra | 4 | (Beto) | 4/4 ✓ | 4/4 ✓ |
+| ajuste | Oceano | Djavan, en vivo | 3 | ~93 estudio, 3 tiempos (songbpm) | 3/4 ✓ | 3/4 ✓ |
+| ajuste | Fue | Soda Stereo, Gira Me Verás Volver | 4 | 130 o 65 (songbpm) | 4/4 ✓ | 4/4 ✓ |
+| validación | Juegos de seducción | Soda Stereo, Gira Me Verás Volver | 4 | ~101 (karaoke-version) | 4/4 ✓ | 4/4 ✓ |
+| validación | Mi Bendición | Juan Luis Guerra | 4 | 125 (AcousticBrainz) | 4/4 ✓ | 4/4 ✓ |
+| validación | God Only Knows | The Beach Boys, Remastered 1996 | 4 | 117 (getsongbpm) | 4/4 ✓ | 4/4 ✓ |
+| validación | El uno, el dos, el tres | Mecano | 4 | sin fuente | 4/4 ✓ (casi empate) | 4/4 ✓ |
+| sin verdad | Cinco siglos igual | Ricardo Mollo y León Gieco | ¿? | sin fuente | 3/4 | 3/4 (dudoso) |
+
+Las cuatro de ajuste se miraron para diseñar la regla; la regla no tiene parámetros ajustados.
+
 ## Estado (30-dic-2026)
 Solo «Estrellitas y duendes» tiene audio medido (y se usó para ajustar v1.4, así que no vale como validación). Las demás
 esperan su MP3.
