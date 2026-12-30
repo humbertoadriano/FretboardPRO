@@ -1,0 +1,49 @@
+{
+ "title": "Just the Way You Are (Bruno Mars)",
+ "recording": "Now That's What I Call Music! 37, 216.1 s",
+ "bpm": 109,
+ "meter": 4,
+ "source": "Harmonix Set (Nieto et al., 2019), 0427_justthewayyouare",
+ "sections": [
+  {
+   "start": 0.08,
+   "label": "intro",
+   "kind": "intro"
+  },
+  {
+   "start": 17.7,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 51.28,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 88.16,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 105.77,
+   "label": "prechorus",
+   "kind": "pre"
+  },
+  {
+   "start": 121.74,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 158.62,
+   "label": "postchorus",
+   "kind": "post"
+  },
+  {
+   "start": 176.23,
+   "label": "chorus",
+   "kind": "chorus"
+  }
+ ]
+}

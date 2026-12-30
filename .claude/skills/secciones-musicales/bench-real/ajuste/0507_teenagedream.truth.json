@@ -1,0 +1,79 @@
+{
+ "title": "Teenage Dream (Katy Perry)",
+ "recording": "Now That's What I Call Love, 228.0 s",
+ "bpm": 120,
+ "meter": 4,
+ "source": "Harmonix Set (Nieto et al., 2019), 0507_teenagedream",
+ "sections": [
+  {
+   "start": 0.13,
+   "label": "intro",
+   "kind": "intro"
+  },
+  {
+   "start": 4.14,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 20.14,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 35.14,
+   "label": "prechorus",
+   "kind": "pre"
+  },
+  {
+   "start": 52.14,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 68.14,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 84.14,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 99.14,
+   "label": "prechorus",
+   "kind": "pre"
+  },
+  {
+   "start": 116.14,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 132.14,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 147.14,
+   "label": "bridge",
+   "kind": "bridge"
+  },
+  {
+   "start": 172.14,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 188.14,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 203.14,
+   "label": "bridge",
+   "kind": "bridge"
+  }
+ ]
+}

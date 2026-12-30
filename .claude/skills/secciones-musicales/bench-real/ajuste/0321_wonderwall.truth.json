@@ -1,0 +1,64 @@
+{
+ "title": "Wonderwall (Oasis)",
+ "recording": "Wonderwall EP, 268.1 s",
+ "bpm": 87,
+ "meter": 4,
+ "source": "Harmonix Set (Nieto et al., 2019), 0321_wonderwall",
+ "sections": [
+  {
+   "start": 5.52,
+   "label": "intro",
+   "kind": "intro"
+  },
+  {
+   "start": 27.54,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 49.58,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 71.65,
+   "label": "prechorus",
+   "kind": "pre"
+  },
+  {
+   "start": 93.7,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 119.93,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 141.98,
+   "label": "prechorus",
+   "kind": "pre"
+  },
+  {
+   "start": 164.02,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 186.06,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 208.1,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 230.16,
+   "label": "outro",
+   "kind": "outro"
+  }
+ ]
+}

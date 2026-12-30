@@ -1,0 +1,74 @@
+{
+ "title": "Rolling in the Deep (Adele)",
+ "recording": "Now That's What I Call Music! 38, 226.4 s",
+ "bpm": 105,
+ "meter": 4,
+ "source": "Harmonix Set (Nieto et al., 2019), 0485_rollinginthedeep",
+ "sections": [
+  {
+   "start": 0.52,
+   "label": "intro",
+   "kind": "intro"
+  },
+  {
+   "start": 5.09,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 23.38,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 41.66,
+   "label": "prechorus",
+   "kind": "pre"
+  },
+  {
+   "start": 58.81,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 78.24,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 96.52,
+   "label": "prechorus",
+   "kind": "pre"
+  },
+  {
+   "start": 113.66,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 131.95,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 151.38,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 169.66,
+   "label": "bridge",
+   "kind": "bridge"
+  },
+  {
+   "start": 186.81,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 205.09,
+   "label": "chorus",
+   "kind": "chorus"
+  }
+ ]
+}

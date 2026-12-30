@@ -1,0 +1,64 @@
+{
+ "title": "One More Night (Maroon 5)",
+ "recording": "Now That's What I Call Music! 44, 219.5 s",
+ "bpm": 93,
+ "meter": 4,
+ "source": "Harmonix Set (Nieto et al., 2019), 0463_onemorenight",
+ "sections": [
+  {
+   "start": 0.12,
+   "label": "intro",
+   "kind": "intro"
+  },
+  {
+   "start": 9.12,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 31.06,
+   "label": "prechorus",
+   "kind": "pre"
+  },
+  {
+   "start": 51.7,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 71.06,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 93,
+   "label": "prechorus",
+   "kind": "pre"
+  },
+  {
+   "start": 113.64,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 134.29,
+   "label": "intro",
+   "kind": "intro"
+  },
+  {
+   "start": 154.93,
+   "label": "prechorus",
+   "kind": "pre"
+  },
+  {
+   "start": 175.58,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 196.22,
+   "label": "chorus",
+   "kind": "chorus"
+  }
+ ]
+}

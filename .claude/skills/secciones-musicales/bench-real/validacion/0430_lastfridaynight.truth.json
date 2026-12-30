@@ -1,0 +1,69 @@
+{
+ "title": "Last Friday Night (T.G.I.F.) (Katy Perry)",
+ "recording": "Now That's What I Call Music! 59, 230.5 s",
+ "bpm": 126,
+ "meter": 4,
+ "source": "Harmonix Set (Nieto et al., 2019), 0430_lastfridaynight",
+ "sections": [
+  {
+   "start": 0.12,
+   "label": "intro",
+   "kind": "intro"
+  },
+  {
+   "start": 7.73,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 22.49,
+   "label": "prechorus",
+   "kind": "pre"
+  },
+  {
+   "start": 36.78,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 68.68,
+   "label": "postchorus",
+   "kind": "post"
+  },
+  {
+   "start": 83.45,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 98.68,
+   "label": "prechorus",
+   "kind": "pre"
+  },
+  {
+   "start": 112.97,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 144.87,
+   "label": "postchorus",
+   "kind": "post"
+  },
+  {
+   "start": 160.11,
+   "label": "break",
+   "kind": "solo"
+  },
+  {
+   "start": 175.35,
+   "label": "solo",
+   "kind": "solo"
+  },
+  {
+   "start": 189.16,
+   "label": "chorus",
+   "kind": "chorus"
+  }
+ ]
+}

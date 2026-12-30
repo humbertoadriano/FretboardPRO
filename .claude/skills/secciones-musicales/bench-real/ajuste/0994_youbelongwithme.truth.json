@@ -1,0 +1,84 @@
+{
+ "title": "You Belong With Me (Taylor Swift)",
+ "recording": "Now That's What I Call Music! 32, 227.5 s",
+ "bpm": 130,
+ "meter": 4,
+ "source": "Harmonix Set (Nieto et al., 2019), 0994_youbelongwithme",
+ "sections": [
+  {
+   "start": 0.07,
+   "label": "intro",
+   "kind": "intro"
+  },
+  {
+   "start": 7.46,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 22.23,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 37,
+   "label": "transition",
+   "kind": "solo"
+  },
+  {
+   "start": 51.82,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 70.23,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 85,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 99.82,
+   "label": "transition",
+   "kind": "solo"
+  },
+  {
+   "start": 114.54,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 129.36,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 144.07,
+   "label": "bridge",
+   "kind": "bridge"
+  },
+  {
+   "start": 158.84,
+   "label": "bridge",
+   "kind": "bridge"
+  },
+  {
+   "start": 175.46,
+   "label": "bridge",
+   "kind": "bridge"
+  },
+  {
+   "start": 190.23,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 205.06,
+   "label": "outro",
+   "kind": "outro"
+  }
+ ]
+}

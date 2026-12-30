@@ -82,6 +82,7 @@ STY = {
     'chorus': dict(drums='full', bass=True, gtr=True, pad=True,  lead='high', organ=False, gain=1.0, arp=False),
     'bridge': dict(drums='half', bass=True, gtr=False, pad=False, lead=False, organ=True, gain=0.7, arp=True),
     'solo':   dict(drums='full', bass=True, gtr=True, pad=False, lead='solo', organ=False, gain=0.95, arp=False),
+    'post':   dict(drums='full', bass=True, gtr=True, pad=False, lead='solo', organ=True, gain=0.9, arp=True),
     'outro':  dict(drums='hat', bass=True, gtr=False, pad=True, lead=False, organ=False, gain=0.5, arp=True),
 }
 
@@ -96,7 +97,7 @@ def render(spec):
     truth = []
     t_bar0 = lead_in + pickup * bt
     nb = 0
-    for si, (kind, label, prog, nbar) in enumerate(spec['form']):
+    for si, (kind, label, prog, nbar, *_) in enumerate(spec['form']):
         truth.append({'start': t_bar0 + nb * meter * bt, 'label': label, 'kind': kind, 'bars': nbar})
         for b in range(nbar):
             bars.append((si, prog[b % len(prog)], kind, b, nbar))
@@ -113,7 +114,7 @@ def render(spec):
     for bi, (si, ch, kind, b, nbar) in enumerate(bars):
         st = STY[kind]; g = st['gain'] * spec.get('gain', {}).get(kind, 1.0)
         t0 = t_bar0 + bi * meter * bt
-        r, iv = chord(ch); r = (r + tonic) % 12
+        r, iv = chord(ch); r = (r + tonic + (spec['form'][si][4] if len(spec['form'][si]) > 4 else 0)) % 12
         barlen = int(meter * bt * SR)
         # drums
         d = st['drums']
@@ -234,6 +235,26 @@ SONGS = [
         ('chorus', 'Coro', ['F', 'C', 'G', 'Am'], 8)]),
 ]
 
+# ---- key changes and post-choruses (Estrellitas-like forms)
+VE = ['A', 'A', 'G', 'G', 'D', 'D', 'A', 'Em']; CE = ['D', 'D', 'A', 'A', 'Em', 'G', 'A', 'G']; HE = ['D', 'D', 'A7', 'A7', 'D', 'F#m', 'A7', 'A7']
+SONGS4 = [
+    dict(name='mod_postcoro', bpm=122, key=0, form=[
+        ('verse', 'Estrofa', VE, 8), ('verse', 'Estrofa', VE, 8), ('chorus', 'Coro', CE, 16), ('post', 'Post-coro', HE, 8),
+        ('verse', 'Estrofa', VE, 8), ('verse', 'Estrofa', VE, 8), ('chorus', 'Coro', CE, 16), ('post', 'Post-coro', HE, 8),
+        ('chorus', 'Coro', CE, 16, 2), ('post', 'Post-coro', HE, 16, 2)]),
+    dict(name='pop_modula', bpm=104, key=5, form=[
+        ('intro', 'Intro', C1, 4), ('verse', 'Estrofa', V1, 8), ('chorus', 'Coro', C1, 8), ('verse', 'Estrofa', V1, 8),
+        ('chorus', 'Coro', C1, 8), ('bridge', 'Puente', B1, 8), ('chorus', 'Coro', C1, 8, 1), ('chorus', 'Coro', C1, 8, 1), ('outro', 'Final', C1, 4, 1)]),
+    dict(name='balada_modula', bpm=76, key=9, form=[
+        ('verse', 'Estrofa', ['Am', 'F', 'C', 'G'], 8), ('pre', 'Pre-coro', P1, 4), ('chorus', 'Coro', ['F', 'G', 'Em', 'Am'], 8),
+        ('verse', 'Estrofa', ['Am', 'F', 'C', 'G'], 8), ('pre', 'Pre-coro', P1, 4), ('chorus', 'Coro', ['F', 'G', 'Em', 'Am'], 8),
+        ('chorus', 'Coro', ['F', 'G', 'Em', 'Am'], 8, 2), ('chorus', 'Coro', ['F', 'G', 'Em', 'Am'], 8, 2)]),
+    dict(name='postcoro_sin_mod', bpm=96, key=3, form=[
+        ('intro', 'Intro', HE, 4), ('verse', 'Estrofa', VE, 8), ('chorus', 'Coro', CE, 8), ('post', 'Post-coro', HE, 4),
+        ('verse', 'Estrofa', VE, 8), ('chorus', 'Coro', CE, 8), ('post', 'Post-coro', HE, 4), ('bridge', 'Puente', B1, 8),
+        ('chorus', 'Coro', CE, 8), ('post', 'Post-coro', HE, 8)]),
+]
+
 # ---- random songs (held-out set): random forms, progressions, tempos, arrangements, melody that changes per verse
 PROGS = [['C','G','Am','F'],['Am','F','C','G'],['F','G','C','Am'],['C','Am','F','G'],['Dm','G','C','Am'],['Em','C','G','D'],
          ['G','D','Em','C'],['C','F','G','F'],['Am','Dm','E7','Am'],['F','C','Dm','Bb'],['C','Em','F','G'],['Am','G','F','E7'],
@@ -270,6 +291,7 @@ if __name__ == '__main__':
     od = sys.argv[1]; os.makedirs(od, exist_ok=True)
     only = sys.argv[2:]
     lst = SONGS
+    if only and only[0] == 'set4': lst = SONGS4; only = []
     if only and only[0].startswith('random:'):
         _, sd, cnt = only[0].split(':'); lst = random_songs(int(sd), int(cnt)); only = []
     for s in lst:

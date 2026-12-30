@@ -1,0 +1,49 @@
+{
+ "title": "Part of Me (Katy Perry)",
+ "recording": "Now That's What I Call Music! 43, 212.7 s",
+ "bpm": 130,
+ "meter": 4,
+ "source": "Harmonix Set (Nieto et al., 2019), 0472_partofme",
+ "sections": [
+  {
+   "start": 0.05,
+   "label": "intro",
+   "kind": "intro"
+  },
+  {
+   "start": 1.9,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 31.44,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 60.98,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 90.52,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 120.06,
+   "label": "bridge",
+   "kind": "bridge"
+  },
+  {
+   "start": 149.59,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 179.13,
+   "label": "chorus",
+   "kind": "chorus"
+  }
+ ]
+}

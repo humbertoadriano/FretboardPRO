@@ -1,0 +1,59 @@
+{
+ "title": "It Will Rain (Bruno Mars)",
+ "recording": "Now That's What I Call Music! 42, 254.1 s",
+ "bpm": 75,
+ "meter": 4,
+ "source": "Harmonix Set (Nieto et al., 2019), 0422_itwillrain",
+ "sections": [
+  {
+   "start": 3.16,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 28.76,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 54.36,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 83.16,
+   "label": "inst",
+   "kind": "solo"
+  },
+  {
+   "start": 95.96,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 147.16,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 175.96,
+   "label": "inst",
+   "kind": "solo"
+  },
+  {
+   "start": 188.76,
+   "label": "bridge",
+   "kind": "bridge"
+  },
+  {
+   "start": 207.96,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 236.76,
+   "label": "outro",
+   "kind": "outro"
+  }
+ ]
+}
