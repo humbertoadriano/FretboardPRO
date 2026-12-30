@@ -53304,6 +53304,9 @@ const CHART = (() => {
   }
   // Letra bajo cada acorde de la cifra, en el mismo orden (y con las mismas repeticiones) que parse()
   const HEAD = /^\s*([\[(].*[\])]|\S.{0,24}:)\s*$/;
+  // encabezado de sección solo en su línea («Estribillo», «Estrofa 2», «Pre-coro»): no es letra (como en chartHeads de Secciones)
+  const HEADW = /^(intro|introducci[oó]n|verso|verse|estrofa|estribillo|chorus|coro|refr[aã]o|pre[\s-]?coro|pre[\s-]?chorus|puente|bridge|ponte|solo|outro|final|interludio|instrumental|tag|riff|parte|vuelta|coda)\b/i;
+  const isHead = l => HEAD.test(l) || (HEADW.test(l.trim()) && /^\S+(\s*(\d+|final|instrumental))?$/i.test(l.trim()));
   const isChordLine = toks => { const ch = toks.map(parseChord), good = ch.filter(Boolean).length; return good > 0 && good >= toks.filter((t, i) => !ch[i] && !NOISE.test(t)).length; };
   function lyrics(text) {
     const raw = String(text).split(/\r?\n/), out = [];
@@ -53315,7 +53318,7 @@ const CHART = (() => {
         const cols = []; let m; const re = /\S+/g;
         while ((m = re.exec(line))) if (parseChord(m[0])) cols.push(m.index);
         const nx = raw[li + 1] || '', nt = nx.trim().split(/\s+/).filter(Boolean);
-        const lyr = nt.length && !isChordLine(nt) && !HEAD.test(nx) ? nx.replace(/\t/g, '    ') : '';
+        const lyr = nt.length && !isChordLine(nt) && !isHead(nx) ? nx.replace(/\t/g, '    ') : '';
         // en una cifra el acorde va sobre la sílaba donde cambia: se corta en la columna exacta, aunque parta la palabra
         // si la columna cae dentro de una palabra, el corte va al inicio de la sílaba que está bajo el acorde
         const snap = c => {
@@ -53334,7 +53337,7 @@ const CHART = (() => {
         tails = [];
         for (let k = 0; k < n; k++) { out.push(...frag.map(f => Object.assign({}, f))); tails.push(out.length - 1); }
         if (lyr) li++;
-      } else if (tails && !HEAD.test(line) && !(toks.length === 1 && NOISE.test(toks[0]))) {
+      } else if (tails && !isHead(line) && !(toks.length === 1 && NOISE.test(toks[0]))) {
         const t = line.replace(/\s+/g, ' ').trim(); // letra sin acordes encima: se canta sobre el último acorde
         tails.forEach(j => { out[j].text = (out[j].text.trim() ? out[j].text.trimEnd() + ' / ' : '') + t; });
       } else tails = null;
