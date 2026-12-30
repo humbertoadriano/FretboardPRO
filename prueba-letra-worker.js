@@ -42,16 +42,16 @@ function isolate(L, R, keep) {
   return { pcm: out, act };
 }
 // Tramos con sonido: energía del centro suavizada medio segundo, por encima del fondo de la canción.
-// Silencios de menos de 2 s se unen; cada tramo se corta en piezas de 28 s como mucho por su punto más bajo.
+// Silencios de menos de 5 s se unen; cada tramo se corta en piezas de 28 s como mucho por su punto más bajo.
 function segments(act, n) {
   const fs = SR / HOP, w = Math.round(fs * 0.25), m = act.length, sm = new Float32Array(m);
   const db = Array.from(act, v => 10 * Math.log10(v + 1e-10));
   for (let i = 0; i < m; i++) { let s = 0, c = 0; for (let j = Math.max(0, i - w); j <= Math.min(m - 1, i + w); j++) { s += db[j]; c++; } sm[i] = s / c; }
-  const sorted = Array.from(sm).sort((a, b) => a - b), p20 = sorted[Math.floor(m * 0.2)], p95 = sorted[Math.floor(m * 0.95)];
-  const thr = p20 + 3; // solo deja fuera silencios y colas: la energía no distingue un solo de guitarra de la voz
+  const sorted = Array.from(sm).sort((a, b) => a - b), p05 = sorted[Math.floor(m * 0.05)];
+  const thr = p05 + 4; // solo deja fuera silencios y colas: la energía no distingue un solo de guitarra de la voz
   let segs = [], st = -1;
   for (let i = 0; i <= m; i++) { const on = i < m && sm[i] > thr; if (on && st < 0) st = i; if (!on && st >= 0) { segs.push([st, i]); st = -1; } }
-  const gap = Math.round(fs * 2), pad = Math.round(fs * 0.4), merged = [];
+  const gap = Math.round(fs * 5), pad = Math.round(fs * 1.0), merged = [];
   for (const s of segs) { const L = merged[merged.length - 1]; if (L && s[0] - L[1] < gap) L[1] = s[1]; else merged.push(s.slice()); }
   const out = [], maxF = Math.round(fs * 28);
   for (let [a, b] of merged) {
