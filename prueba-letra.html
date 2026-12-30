@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Prueba · Letra desde el audio</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0e0c0b;--ink2:#161412;--ink3:#1f1c1a;--ink4:#2b2724;--ink5:#3a3530;--gold:#f0b429;--coral:#f26450;--teal:#22d3a8;--fg:#f2ede8;--fg2:#b8afa5;--fg3:#8a8077;--r:14px;--r2:9px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--fg);font:16px/1.5 Inter,system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px 48px}
+main{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{font-size:22px;margin:4px 0 0;letter-spacing:-.01em}
+p{margin:0}
+.sub{color:var(--fg2);font-size:14px}
+.card{background:var(--ink2);border:1px solid var(--ink4);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px}
+.lbl{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--fg3)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1 1 140px}
+input[type=text],select{width:100%;min-height:44px;background:var(--ink3);color:var(--fg);border:1px solid var(--ink4);border-radius:var(--r2);padding:10px 12px;font:inherit}
+.file{display:flex;align-items:center;justify-content:center;min-height:52px;border:1px dashed var(--ink5);border-radius:var(--r2);background:var(--ink3);color:var(--fg2);cursor:pointer;text-align:center;padding:10px}
+.file input{display:none}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--fg2);font-size:15px}
+.chk input{width:22px;height:22px;accent-color:var(--gold)}
+button{min-height:48px;border-radius:var(--r2);border:0;background:var(--gold);color:#1a1406;font:600 16px Inter,sans-serif;cursor:pointer}
+button:disabled{opacity:.45}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--ink3);border-radius:var(--r2);padding:10px 12px}
+.stat b{display:block;font:500 20px 'JetBrains Mono',monospace;color:var(--fg)}
+.stat span{font-size:12px;color:var(--fg3)}
+.bar{height:6px;background:var(--ink4);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+#status{color:var(--fg2);font-size:14px;min-height:21px}
+#live{color:var(--fg2);font-size:14px;max-height:120px;overflow:auto}
+.lines{display:flex;flex-direction:column;gap:6px;font-size:15px}
+.ln{display:flex;gap:10px}
+.ln time{flex:0 0 52px;font:500 13px 'JetBrains Mono',monospace;color:var(--fg3);padding-top:2px}
+.ln span w{cursor:default}
+.ln span w.miss{color:var(--coral)}
+.note{font-size:13px;color:var(--fg3)}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Prueba: letra desde el audio</h1>
+  <p class="sub">Transcribe la voz de una canción aquí mismo, en tu teléfono. El audio no sale del teléfono. La primera vez descarga el modelo de reconocimiento de voz y queda guardado para las siguientes.</p>
+
+  <div class="card">
+    <label class="file"><span id="fileLbl">Elige una canción (MP3, M4A o WAV)</span><input type="file" id="file" accept="audio/*,.mp3,.m4a,.wav"></label>
+    <div class="row">
+      <div><div class="lbl">Título</div><input type="text" id="title" autocomplete="off"></div>
+      <div><div class="lbl">Artista</div><input type="text" id="artist" autocomplete="off"></div>
+    </div>
+    <div class="row">
+      <div><div class="lbl">Modelo</div>
+        <select id="model">
+          <option value="onnx-community/whisper-tiny_timestamped" data-mb="40">Pequeño · 40 MB · rápido</option>
+          <option value="onnx-community/whisper-base_timestamped" data-mb="77" selected>Mediano · 77 MB</option>
+          <option value="onnx-community/whisper-small_timestamped" data-mb="250">Grande · 250 MB · más preciso</option>
+        </select></div>
+      <div><div class="lbl">Idioma</div>
+        <select id="lang"><option value="spanish" selected>Español</option><option value="english">Inglés</option><option value="portuguese">Portugués</option><option value="">Detectar</option></select></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="iso" checked>Aislar la voz antes (lo que suena al centro)</label>
+    <button id="go" disabled>Transcribir</button>
+    <div class="bar"><i id="bar"></i></div>
+    <p id="status"></p>
+    <p id="live"></p>
+  </div>
+
+  <div class="card hidden" id="res">
+    <div class="stats">
+      <div class="stat"><b id="sDl">–</b><span>descargado</span></div>
+      <div class="stat"><b id="sLoad">–</b><span>carga del modelo</span></div>
+      <div class="stat"><b id="sTr">–</b><span>transcripción</span></div>
+      <div class="stat"><b id="sRt">–</b><span>tiempo / duración de la canción</span></div>
+      <div class="stat"><b id="sWer">–</b><span>palabras distintas a LRCLIB</span></div>
+      <div class="stat"><b id="sLine">–</b><span>inicio de línea vs LRCLIB</span></div>
+    </div>
+    <p class="note" id="cmp"></p>
+    <div class="lbl">Lo que entendió, con el segundo de cada línea</div>
+    <div class="lines" id="lines"></div>
+    <p class="note">En rojo, las palabras que no coinciden con la letra de LRCLIB.</p>
+  </div>
+</main>
+
+<script type="module">
+const TJS = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0';
+const $ = id => document.getElementById(id);
+let file = null, audioDur = 0;
+
+// --- nombre del archivo → título y artista (igual que la búsqueda de Tocar)
+const NOISE = /\b(official\s+(music\s+)?(audio|video|lyric\s+video|visualizer)|audio\s+oficial|v[ií]deo\s+oficial|(album\s+art|lyric|lyrics)\s+video|video\s+lyrics?|visualizer|con\s+letra|letra|lyrics?|hd|hq|4k|remaster(ed)?(\s+version)?(\s+\d{4})?|\d{4}\s+remaster(ed)?|ao\s+vivo|en\s+vivo|live(\s+(at|in|from)\b.*)?|ac[uú]stic[oa]?|acoustic)\b/gi;
+const clean = t => String(t || '').replace(/[\(\[][^\)\]]*[\)\]]/g, ' ').replace(/\s+-\s+.*$/, '').replace(NOISE, ' ').replace(/\s+gira\s+.*$/i, '').replace(/\s+(ft|feat)\.?\s+.*$/i, '').replace(/\s+/g, ' ').replace(/[\s,.\-–]+$/, '').trim();
+const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+$('file').addEventListener('change', e => {
+  file = e.target.files[0]; if (!file) return;
+  $('fileLbl').textContent = file.name;
+  const t = file.name.replace(/\.[^.]+$/, '').replace(/_+/g, ' ').replace(/^\d+[\s.-]+/, '').trim(), p = t.split(' - ');
+  $('title').value = clean(p.length > 1 ? p.slice(1).join(' - ') : t) || t;
+  $('artist').value = p.length > 1 ? p[0].replace(/\s+4[.,]40\b/, '') : '';
+  $('go').disabled = false;
+});
+
+// --- audio: decodificar y bajar a 16 kHz en estéreo
+async function decode16k(f) {
+  const ac = new (window.AudioContext || window.webkitAudioContext)();
+  const buf = await ac.decodeAudioData(await f.arrayBuffer()); ac.close && ac.close();
+  audioDur = buf.duration;
+  const ch = Math.min(2, buf.numberOfChannels), n = Math.ceil(buf.duration * 16000);
+  const oc = new OfflineAudioContext(ch, n, 16000), src = oc.createBufferSource();
+  src.buffer = buf; src.connect(oc.destination); src.start();
+  const r = await oc.startRendering();
+  return ch === 2 ? [r.getChannelData(0), r.getChannelData(1)] : [r.getChannelData(0)];
+}
+
+// --- aislar la voz: en cada bin del espectro se conserva lo que suena igual en ambos canales (centro) y en la banda de la voz
+function fft(re, im, inv) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+  for (let len = 2; len <= n; len <<= 1) {
+    const a = (inv ? 2 : -2) * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a);
+    for (let i = 0; i < n; i += len) { let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) { const ur = re[i + k], ui = im[i + k], j = i + k + len / 2, vr = re[j] * cr - im[j] * ci, vi = re[j] * ci + im[j] * cr;
+        re[i + k] = ur + vr; im[i + k] = ui + vi; re[j] = ur - vr; im[j] = ui - vi; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } }
+  }
+  if (inv) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+}
+function isolate(L, R) {
+  const N = 1024, H = 256, n = L.length, out = new Float32Array(n), win = new Float32Array(N);
+  for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+  const lo = Math.floor(120 / 16000 * N), hi = Math.ceil(5000 / 16000 * N);
+  const lr = new Float32Array(N), li = new Float32Array(N), rr = new Float32Array(N), ri = new Float32Array(N);
+  for (let s = 0; s + N <= n; s += H) {
+    for (let i = 0; i < N; i++) { lr[i] = L[s + i] * win[i]; rr[i] = R[s + i] * win[i]; li[i] = 0; ri[i] = 0; }
+    fft(lr, li, false); fft(rr, ri, false);
+    for (let k = 0; k < N; k++) {
+      const kk = k <= N / 2 ? k : N - k, mr = (lr[k] + rr[k]) / 2, mi = (li[k] + ri[k]) / 2;
+      const al = Math.hypot(lr[k], li[k]), ar = Math.hypot(rr[k], ri[k]), am = Math.hypot(mr, mi);
+      const c = al + ar > 1e-9 ? (2 * am) / (al + ar) : 0, g = (kk >= lo && kk <= hi) ? Math.pow(c, 6) : 0;
+      lr[k] = mr * g; li[k] = mi * g;
+    }
+    fft(lr, li, true);
+    for (let i = 0; i < N; i++) out[s + i] += lr[i] * 0.5; // Hann al 75 % suma 2
+  }
+  let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(out[i]));
+  if (pk > 0) for (let i = 0; i < n; i++) out[i] *= 0.9 / pk;
+  return out;
+}
+
+// --- LRCLIB: letra de referencia para comparar
+async function lrclib(title, artist) {
+  const qs = artist ? { track_name: title, artist_name: artist } : { q: title };
+  try {
+    const r = await fetch('https://lrclib.net/api/search?' + new URLSearchParams(qs)); if (!r.ok) return null;
+    const list = (await r.json()).filter(x => x.syncedLyrics || x.plainLyrics);
+    list.sort((a, b) => Math.abs(a.duration - audioDur) - Math.abs(b.duration - audioDur) || (!!b.syncedLyrics - !!a.syncedLyrics));
+    return list[0] || null;
+  } catch (e) { return null; }
+}
+const parseLRC = t => String(t || '').split(/\r?\n/).map(l => { const m = /^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/.exec(l.trim()); return m ? { t: +m[1] * 60 + +m[2], text: m[3] } : null; }).filter(x => x && x.text.trim());
+
+// alineación de palabras (Levenshtein con camino) para la tasa de error y para casar inicios de línea
+function align(ref, hyp) {
+  const n = ref.length, m = hyp.length, D = new Uint32Array((n + 1) * (m + 1)), W = m + 1;
+  for (let i = 0; i <= n; i++) D[i * W] = i; for (let j = 0; j <= m; j++) D[j] = j;
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) D[i * W + j] = Math.min(D[(i - 1) * W + j] + 1, D[i * W + j - 1] + 1, D[(i - 1) * W + j - 1] + (ref[i - 1] === hyp[j - 1] ? 0 : 1));
+  const map = new Int32Array(n).fill(-1), ok = new Uint8Array(m);
+  for (let i = n, j = m; i > 0 && j > 0;) {
+    if (D[i * W + j] === D[(i - 1) * W + j - 1] + (ref[i - 1] === hyp[j - 1] ? 0 : 1)) { if (ref[i - 1] === hyp[j - 1]) { map[i - 1] = j - 1; ok[j - 1] = 1; } i--; j--; }
+    else if (D[i * W + j] === D[(i - 1) * W + j] + 1) i--; else j--;
+  }
+  return { dist: D[n * W + m], map, ok };
+}
+
+const fmtT = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+const fmtS = s => s < 60 ? s.toFixed(1).replace('.', ',') + ' s' : Math.floor(s / 60) + ' min ' + Math.round(s % 60) + ' s';
+const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+$('go').addEventListener('click', async () => {
+  if (!file) return;
+  $('go').disabled = true; $('res').classList.add('hidden'); $('live').textContent = '';
+  const st = t => $('status').textContent = t, bar = p => $('bar').style.width = Math.round(p * 100) + '%';
+  try {
+    st('Leyendo el audio…'); bar(0.02);
+    const ch = await decode16k(file);
+    let pcm = ch[0];
+    if (ch.length === 2 && $('iso').checked) { st('Aislando la voz…'); bar(0.04); await new Promise(r => setTimeout(r, 40)); }
+    if (ch.length === 2) pcm = $('iso').checked ? isolate(ch[0], ch[1]) : ch[0].map((v, i) => (v + ch[1][i]) / 2);
+    st('Cargando el modelo…');
+    const { pipeline, env, WhisperTextStreamer } = await import(TJS);
+    env.allowLocalModels = false;
+    const files = {}; let fromNet = 0;
+    const tLoad = performance.now();
+    const asr = await pipeline('automatic-speech-recognition', $('model').value, {
+      dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, device: 'wasm',
+      progress_callback: p => {
+        if (p.status === 'progress' && p.total) { files[p.file] = [p.loaded, p.total]; const v = Object.values(files), a = v.reduce((x, y) => x + y[0], 0), b = v.reduce((x, y) => x + y[1], 0); bar(0.05 + 0.35 * a / b); st(`Descargando el modelo: ${(a / 1e6).toFixed(0)} de ${(b / 1e6).toFixed(0)} MB`); }
+        if (p.status === 'download') fromNet++;
+      },
+    });
+    const loadS = (performance.now() - tLoad) / 1000, dlMB = Object.values(files).reduce((x, y) => x + y[1], 0) / 1e6;
+    st('Transcribiendo… (no cierres esta pantalla)'); bar(0.42);
+    const tTr = performance.now(), tick = setInterval(() => st(`Transcribiendo… ${fmtS((performance.now() - tTr) / 1000)} (no cierres esta pantalla)`), 1000);
+    let done = 0;
+    const streamer = new WhisperTextStreamer(asr.tokenizer, { skip_prompt: true, callback_function: t => { $('live').textContent += t; }, on_chunk_end: () => { done++; bar(0.42 + 0.56 * Math.min(1, done * 25 / Math.max(30, audioDur))); } });
+    const lang = $('lang').value;
+    const out = await asr(pcm, { chunk_length_s: 30, stride_length_s: 5, return_timestamps: 'word', task: 'transcribe', ...(lang ? { language: lang } : {}), streamer });
+    clearInterval(tick);
+    const trS = (performance.now() - tTr) / 1000;
+    bar(1); st('Listo.');
+    const words = (out.chunks || []).map(c => ({ t: c.timestamp[0], e: c.timestamp[1], text: c.text.trim() })).filter(w => w.text && !/^\[.*\]$|^\(.*\)$/.test(w.text));
+    // líneas: un silencio de más de 0,9 s corta la línea
+    const lines = []; for (const w of words) { const L = lines[lines.length - 1]; if (!L || w.t - L.end > 0.9 || L.w.length >= 12) lines.push({ t: w.t, end: w.e, w: [w] }); else { L.w.push(w); L.end = w.e; } }
+    // comparación con LRCLIB
+    const ref = await lrclib($('title').value.trim(), $('artist').value.trim());
+    let wer = null, lineErr = null, note = 'No encontré la letra en LRCLIB para comparar.';
+    const hypN = words.map(w => norm(w.text)).flatMap((x, i) => x.split(' ').filter(Boolean).map(y => ({ y, i })));
+    if (ref) {
+      const lrc = parseLRC(ref.syncedLyrics), plain = ref.plainLyrics || lrc.map(l => l.text).join('\n');
+      const refW = []; (lrc.length ? lrc : plain.split(/\n/).map(text => ({ t: null, text }))).forEach((l, li) => norm(l.text).split(' ').filter(Boolean).forEach((y, k) => refW.push({ y, li, first: k === 0, t: l.t })));
+      const a = align(refW.map(r => r.y), hypN.map(h => h.y));
+      wer = a.dist / Math.max(1, refW.length);
+      hypN.forEach((h, j) => { if (!a.ok[j]) words[h.i].miss = true; });
+      const same = Math.abs(ref.duration - audioDur) <= 4;
+      if (lrc.length && same) {
+        const d = []; refW.forEach((r, i) => { if (r.first && a.map[i] >= 0) d.push(Math.abs(words[hypN[a.map[i]].i].t - r.t)); });
+        d.sort((x, y) => x - y); if (d.length >= 5) lineErr = { med: d[d.length >> 1], n: d.length, in150: d.filter(x => x <= 0.15).length / d.length, tot: lrc.length };
+      }
+      note = `Comparada con LRCLIB: ${ref.artistName} · ${ref.trackName} (${Math.round(ref.duration)} s; tu archivo dura ${Math.round(audioDur)} s).` + (same ? '' : ' Es otra grabación, así que no comparo tiempos.');
+    }
+    $('sDl').textContent = dlMB ? dlMB.toFixed(0) + ' MB' : 'ya estaba';
+    $('sLoad').textContent = fmtS(loadS);
+    $('sTr').textContent = fmtS(trS);
+    $('sRt').textContent = (trS / audioDur).toFixed(2).replace('.', ',') + '×';
+    $('sWer').textContent = wer == null ? '–' : Math.round(wer * 100) + ' %';
+    $('sLine').textContent = lineErr ? Math.round(lineErr.med * 1000) + ' ms' : '–';
+    $('cmp').textContent = note + (lineErr ? ` Casé ${lineErr.n} de ${lineErr.tot} líneas; ${Math.round(lineErr.in150 * 100)} % empiezan a menos de 150 ms de LRCLIB.` : '');
+    $('lines').innerHTML = lines.map(L => `<div class="ln"><time>${fmtT(L.t)}</time><span>${L.w.map(w => `<w${w.miss ? ' class="miss"' : ''}>${esc(w.text)}</w>`).join(' ')}</span></div>`).join('') || '<p class="note">No entendió ninguna palabra.</p>';
+    $('res').classList.remove('hidden');
+    window.__result = { dlMB, loadS, trS, dur: audioDur, rt: trS / audioDur, wer, lineErr, words: words.length, ref: ref && { a: ref.artistName, t: ref.trackName, d: ref.duration }, iso: $('iso').checked, model: $('model').value };
+  } catch (e) {
+    console.error(e); st('No se pudo: ' + (e && e.message || e));
+  } finally { $('go').disabled = false; }
+});
+</script>
+</body>
+</html>
