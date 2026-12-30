@@ -119,7 +119,7 @@ const ALN = (() => {
 <script>
 const BASE='https://huggingface.co/csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12/resolve/main/', ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
 const out=document.getElementById('out'), log=s=>{out.textContent+=s+'\n';};
-let wk=null; function call(m,tr){return new Promise((res,rej)=>{if(!wk)wk=new Worker('voz-worker.js?v=1',{type:'module'});wk.onmessage=e=>{const x=e.data;if(x.type==='prog'){if(x.stage!=='model'||x.done===x.total||Math.random()<.1)log(x.stage+' '+x.done+'/'+x.total);}else if(x.type==='error')rej(new Error(x.msg));else res(x);};wk.postMessage(m,tr||[]);});}
+let wk=null; function call(m,tr){return new Promise((res,rej)=>{if(!wk)wk=new Worker('voz-worker.js?v=2',{type:'module'});wk.onmessage=e=>{const x=e.data;if(x.type==='prog'){if(x.stage!=='model'||x.done===x.total||Math.random()<.1)log(x.stage+' '+x.done+'/'+x.total);}else if(x.type==='error')rej(new Error(x.msg));else res(x);};wk.postMessage(m,tr||[]);});}
 async function pcm16(ab){const ac=new (window.AudioContext||window.webkitAudioContext)();const b=await ac.decodeAudioData(ab);const oc=new OfflineAudioContext(1,Math.ceil(b.duration*16000),16000);const s=oc.createBufferSource();s.buffer=b;s.connect(oc.destination);s.start();return (await oc.startRendering()).getChannelData(0).slice();}
 document.getElementById('go').onclick=async()=>{try{out.textContent='';const t0=performance.now();
  const tk=await (await fetch(BASE+'tokens.txt')).text(); const vocab=new Map(); tk.split('\n').forEach(l=>{const k=l.lastIndexOf(' ');if(k>=1)vocab.set(l.slice(0,k),+l.slice(k+1));});

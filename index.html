@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="fb-build" content="2026-12-30.10">
+<meta name="fb-build" content="2026-12-30.11">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Fretboard Pro v211</title>
@@ -53979,7 +53979,8 @@ const ALN = (() => {
       if (k1 > k0 && all[k1 - 1] === vocab.get(' ')) k1--;
       if (k0 < k1 && all[k0] === vocab.get(' ')) k0++;
       const seq = all.slice(k0, k1); if (!seq.length) continue;
-      const r = viterbi(q, C, cols, seq, Math.max(0, fa - (fixed ? 5 : 0)), fb, fixed ? 25 : 0);
+      // con ancla: la primera letra debe caer a ±0,5 s de donde la marcó la persona
+      const r = viterbi(q, C, cols, seq, Math.max(0, fa - (fixed ? 25 : 0)), fb, fixed ? 50 : 0);
       if (r) r.forEach((f, i) => { first[k0 + i] = f; });
     }
     const res = lines.map(() => null);
@@ -55230,7 +55231,7 @@ const AU = (() => {
   // sin servidor) da cada 20 ms la probabilidad de cada carácter; la letra completa se ubica de una vez (Viterbi),
   // sin usar los tiempos de LRCLIB. Ver la skill cifrado-con-letra.
   const VOZ = { base: 'https://huggingface.co/csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12/resolve/main/',
-    ort: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/', cache: 'fb-voz-v1', mb: 365 };
+    ort: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/', cache: 'fb-voz-v1', mb: 365, lead: 0.35 };
   const vozKey = () => lyrKey() + ':voz';
   const HEAD_RE = /^\s*[\[(]?\s*(intro|coro|estribillo|verso|estrofa|puente|pre-?coro|pre-?estribillo|chorus|verse|bridge|outro|solo|instrumental|refrain|hook|final)\b[^\])]*[\])]?\s*:?\s*\d*\s*$/i;
   // líneas que se alinean: las de la letra sincronizada (con su índice en ly.synced) o, si solo hay texto, las del texto
@@ -55258,7 +55259,10 @@ const AU = (() => {
       const ta = a >= 0 ? t[a] : (b < n ? t[b] - 3 * (b - i) : 0), tb = b < n ? t[b] : ta + 3 * (i - a + 1);
       t[i] = ta + (tb - ta) * (i - a) / (b - a);
     }
-    return V.texts.map((text, i) => { const r = V.lines[i]; const words = r && r.w ? ALN.wordTimes(text, r.w) : []; return { t: t[i], text, words: words.length ? words : null }; });
+    // LEAD: el modelo marca la primera letra que oye; quien canta (y quien sincroniza a mano) entra ~0.35 s antes.
+    // Medido en las canciones de ajuste (Mi Bendición línea +0.40 y palabra +0.43, El uno +0.30).
+    const L0 = VOZ.lead;
+    return V.texts.map((text, i) => { const r = V.lines[i]; const words = r && r.w ? ALN.wordTimes(text, r.w.map(x => x - L0)) : []; return { t: t[i] - L0, text, words: words.length ? words : null }; });
   }
   // corrimiento de cada línea de LRCLIB a donde la oyó el modelo (para las secciones, que leen ly.synced)
   function vozDeltas(V, ly) {
@@ -55304,7 +55308,7 @@ const AU = (() => {
   let vozW = null;
   function vozCall(msg, onProg, tr) {
     return new Promise((res, rej) => {
-      if (!vozW) vozW = new Worker('voz-worker.js?v=1', { type: 'module' });
+      if (!vozW) vozW = new Worker('voz-worker.js?v=2', { type: 'module' });
       vozW.onmessage = e => { const m = e.data; if (m.type === 'prog') { if (onProg) onProg(m); } else if (m.type === 'error') rej(new Error(m.msg)); else res(m); };
       vozW.onerror = e => { vozW = null; rej(new Error((e && e.message) || 'el trabajador se detuvo (¿memoria?)')); };
       vozW.postMessage(msg, tr || []);
@@ -55467,9 +55471,9 @@ const AU = (() => {
     const ly = S.song && S.song.lyrics; if (!ly) return;
     const now = AU.time() - 0.12, V = vozValid();
     if (V) { // con la voz: esa línea queda fija en este momento y el resto se vuelve a ubicar antes y después de ella
-      let k = -1, bd = 1e9; V.lines.forEach((r, i) => { if (!r || r.t == null) return; const d = Math.abs(now - (r.t + S.lyrOff)); if (d < bd) { bd = d; k = i; } });
+      let k = -1, bd = 1e9; V.lines.forEach((r, i) => { if (!r || r.t == null) return; const d = Math.abs(now - (r.t - VOZ.lead + S.lyrOff)); if (d < bd) { bd = d; k = i; } });
       if (k < 0 || bd > 12) { toast('No hay una línea cerca de este momento'); return; }
-      V.anchors = Object.assign({}, V.anchors || {}, { [k]: Math.round((now - S.lyrOff) * 100) / 100 });
+      V.anchors = Object.assign({}, V.anchors || {}, { [k]: Math.round((now - S.lyrOff + VOZ.lead) * 100) / 100 });
       vozSave(V); vozReAlign(V, k); return;
     }
     if (!ly.synced) return;

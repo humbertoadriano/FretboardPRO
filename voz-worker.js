@@ -1,5 +1,5 @@
 // Trabajador de ALN: descarga (una vez) el modelo CTC, lo guarda en la caché del navegador y saca las
-// probabilidades por carácter de la voz en tramos de 15 s.
+// probabilidades por carácter de la voz en tramos de 30 s (avance de 25 s; en tramos de 15 s las intros sin voz descuadraban la letra).
 let ort = null, sess = null, inName = 'x', outName = 'logits';
 const post = (m, tr) => self.postMessage(m, tr || []);
 async function getModel(url, cacheName) {
@@ -32,7 +32,7 @@ self.onmessage = async e => {
       }
       post({ type: 'ready' });
     } else if (m.type === 'run') {
-      const pcm = m.pcm, cols = m.cols, SR = 16000, W = 15 * SR, H = 13 * SR, HOP = 320, FPS = 50, keep = 1 * FPS;
+      const pcm = m.pcm, cols = m.cols, SR = 16000, W = 30 * SR, H = 25 * SR, HOP = 320, FPS = 50, keep = 125;
       const T = Math.ceil(pcm.length / HOP) + 1, C = cols.length, q = new Uint8Array(T * C).fill(255);
       const starts = []; for (let p = 0; ; p += H) { starts.push(p); if (p + W >= pcm.length) break; }
       for (let i = 0; i < starts.length; i++) {
@@ -42,7 +42,7 @@ self.onmessage = async e => {
         for (let k = 0; k < seg.length; k++) seg[k] = (seg[k] - mu) / sd;
         const out = await sess.run({ [inName]: new ort.Tensor('float32', seg, [1, seg.length]) });
         const lg = out[outName], [, F, V] = lg.dims, data = lg.data;
-        const f0 = Math.round(p / HOP), from = i === 0 ? 0 : keep, to = i === starts.length - 1 ? F : F - keep;
+        const f0 = Math.round(p / HOP), from = i === 0 ? 0 : keep, to = i === starts.length - 1 ? F : Math.round(H / HOP) + keep;
         quantize(data, V, cols, from, Math.min(to, T - f0), q, f0);
         if (lg.dispose) lg.dispose();
         post({ type: 'prog', stage: 'run', done: i + 1, total: starts.length });
