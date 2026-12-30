@@ -51859,7 +51859,11 @@ window.fmDeleteSection = fmDeleteSection;
     function group(segs) {
       const N = segs.length, Sm = Array.from({ length: N }, () => new Float64Array(N));
       for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) Sm[i][j] = Sm[j][i] = segSim(segs[i], segs[j]);
-      let cl = segs.map((_, i) => [i]);
+      // start from the bar clustering's letters and only join them (never split): with real recordings two takes of the
+      // same part rarely look alike enough to be joined from scratch, and starting from single segments left every part
+      // with its own letter
+      const byG = {}; segs.forEach((sg, i) => { (byG[sg.g] = byG[sg.g] || []).push(i); });
+      let cl = Object.keys(byG).map(k => byG[k]);
       for (;;) {
         let bi = -1, bj = -1, bv = -1;
         for (let i = 0; i < cl.length; i++) for (let j = i + 1; j < cl.length; j++) { let s = 0; for (const x of cl[i]) for (const y of cl[j]) s += Sm[x][y]; s /= cl[i].length * cl[j].length; if (s > bv) { bv = s; bi = i; bj = j; } }

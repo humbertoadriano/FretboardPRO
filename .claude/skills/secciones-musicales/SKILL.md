@@ -70,6 +70,9 @@ medición contra estructura conocida, no la intuición.
   separa. Solución: secciones desde la cifra con encabezados, o una señal de voz/letra.
 - Pre-coro corto pegado a la estrofa cuando siempre aparecen juntos.
 - Progresiones rotadas (el coro empieza en el 2.º acorde de la estrofa): la primera estrofa puede cortarse 6/4/6.
+- Con grabaciones reales, dos tomas de la misma parte casi nunca se parecen tanto como en las sintéticas: agrupar segmentos
+  desde cero dejó «Estrellitas y duendes» con 13 letras. Por eso la reagrupación solo une las letras del agrupamiento por
+  compases, nunca las parte. Cualquier umbral de parecido se valida con audio real antes de publicarlo.
 - La novedad de Foote como término extra de los cortes (`CL.SECT.wn`, apagado) no mejoró en sintéticas; probarla con
   canciones reales anotadas antes de activarla.
 
