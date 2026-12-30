@@ -54991,23 +54991,57 @@ const AU = (() => {
     const ac = window.AbortController ? new AbortController() : null, to = setTimeout(() => ac && ac.abort(), 9000);
     try { const r = await fetch(url, { signal: ac && ac.signal }); return r.ok ? await r.json() : null; } catch (e) { return null; } finally { clearTimeout(to); }
   }
+  // búsqueda en LRCLIB a partir del nombre del archivo, que suele traer ruido: «Official Audio», «Remastered 1996», «Ao Vivo»,
+  // «Gira Me Verás Volver», «4.40» en el artista o dos artistas con «y». Se prueba el nombre tal cual (LRCLIB a veces guarda
+  // «God Only Knows - Remastered 1996») y el limpio, con y sin artista. Una letra de otra grabación (duración distinta) se marca
+  // con approx: su sincronía solo se usa si la voz de esta grabación la confirma (ver buildLyr).
+  const LYR_NOISE = /\b(official\s+(music\s+)?(audio|video|lyric\s+video|visualizer)|audio\s+oficial|v[ií]deo\s+oficial|(album\s+art|lyric|lyrics)\s+video|video\s+lyrics?|visualizer|con\s+letra|letra|lyrics?|hd|hq|4k|remaster(ed)?(\s+version)?(\s+\d{4})?|\d{4}\s+remaster(ed)?|ao\s+vivo|en\s+vivo|live(\s+(at|in|from)\b.*)?|ac[uú]stic[oa]?|acoustic)\b/gi;
+  const lyrNorm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ]+/g, ' ').trim();
+  function lyrCleanTitle(t) {
+    return String(t || '').replace(/[\(\[][^\)\]]*[\)\]]/g, ' ').replace(/\s+-\s+.*$/, '').replace(LYR_NOISE, ' ').replace(/\s+gira\s+.*$/i, '')
+      .replace(/\s+(ft|feat)\.?\s+.*$/i, '').replace(/\s+/g, ' ').replace(/[\s,.\-–]+$/, '').trim();
+  }
+  function lyrArtists(a) {
+    const c = String(a || '').replace(/\s+4[.,]40\b/, '').replace(/\s+/g, ' ').trim(); if (!c) return [];
+    const parts = c.split(/\s+(?:y|e|and|&|x|ft\.?|feat\.?|con|with)\s+|\s*[,/]\s*/i).map(x => x.trim()).filter(Boolean);
+    return [...new Set([c, ...parts])];
+  }
   async function lyrFromLrclib(m) {
-    const title = (m.title || '').trim(); if (!title || title === 'Ejemplo') return null;
-    const dur = m.duration || 0, near = x => Math.abs((x.duration || 0) - dur);
-    const take = x => x && (x.instrumental ? { source: 'lrclib', instrumental: true, synced: null, plain: null } : (x.syncedLyrics || x.plainLyrics)
-      ? { source: 'lrclib', synced: x.syncedLyrics ? parseLRC(x.syncedLyrics) : null, plain: (x.plainLyrics || '').trim() || null, words: LYR.parseLyricsfile(x.lyricsfile) || null, match: [x.artistName, x.trackName].filter(Boolean).join(' · ') } : null);
-    if (m.artist) {
-      const r = await getJSON('https://lrclib.net/api/get?' + new URLSearchParams({ track_name: title, artist_name: m.artist, duration: Math.round(dur) }));
-      const x = take(r); if (x) return x;
+    const raw = (m.title || '').trim(); if (!raw || raw === 'Ejemplo') return null;
+    const dur = m.duration || 0, near = x => dur ? Math.abs((x.duration || 0) - dur) : 0;
+    const title = lyrCleanTitle(raw) || raw, arts = lyrArtists(m.artist), nT = lyrNorm(title), nA = arts.map(lyrNorm);
+    S.lyrAsked = '«' + title + '»' + (arts[0] ? ' de ' + arts[0] : '');
+    const take = (x, d) => x && (x.instrumental ? { source: 'lrclib', instrumental: true, synced: null, plain: null } : (x.syncedLyrics || x.plainLyrics)
+      ? Object.assign({ source: 'lrclib', synced: x.syncedLyrics ? parseLRC(x.syncedLyrics) : null,
+          plain: (x.plainLyrics || '').trim() || (x.syncedLyrics ? parseLRC(x.syncedLyrics).map(l => l.text).join('\n').trim() : '') || null,
+          words: LYR.parseLyricsfile(x.lyricsfile) || null, match: [x.artistName, x.trackName].filter(Boolean).join(' · '), v: 2 },
+          d > 4 ? { approx: Math.round(((x.duration || 0) - dur) * 10) / 10 } : {}) : null);
+    // ¿es esta canción? el título limpio coincide (o uno contiene al otro) y, si hay artista, alguno de sus nombres aparece
+    const fits = x => {
+      const t = lyrNorm(lyrCleanTitle(x.trackName)), a = lyrNorm(x.artistName);
+      if (!t || !(t === nT || t.includes(nT) || nT.includes(t))) return false;
+      if (nA.length) return nA.some(n => n && (a.includes(n) || n.includes(a)));
+      return near(x) <= 6; // sin artista, solo la misma grabación: un título común trae canciones de otros
+    };
+    const rank = x => (near(x) <= 4 ? 0 : 2) + (x.syncedLyrics ? 0 : 1) + near(x) / 1000;
+    const pick = list => { const ok = (Array.isArray(list) ? list : []).filter(x => !x.instrumental || near(x) <= 4).filter(fits); ok.sort((a, b) => rank(a) - rank(b)); return ok[0] || null; };
+    const good = x => x && near(x) <= 4 && x.syncedLyrics;
+    let best = null; const seen = new Set();
+    const consider = x => { if (x && (!best || rank(x) < rank(best))) best = x; return good(best); };
+    const q = async url => { if (seen.has(url)) return null; seen.add(url); return getJSON(url); };
+    const P = o => new URLSearchParams(o);
+    for (const a of arts) { // exacta: título y artista con la duración
+      for (const t of [...new Set([raw, title])]) { const r = await q('https://lrclib.net/api/get?' + P({ track_name: t, artist_name: a, duration: Math.round(dur) })); if (r && r.id && fits(r) && consider(r)) return take(best, near(best)); }
     }
-    const list = await getJSON('https://lrclib.net/api/search?' + new URLSearchParams(m.artist ? { track_name: title, artist_name: m.artist } : { q: title }));
-    if (!Array.isArray(list) || !list.length) return null;
-    const tol = m.artist ? 10 : 4, ok = list.filter(x => !dur || near(x) <= tol);
-    ok.sort((a, b) => (!!b.syncedLyrics - !!a.syncedLyrics) || near(a) - near(b));
-    return take(ok[0]);
+    for (const a of arts) { if (consider(pick(await q('https://lrclib.net/api/search?' + P({ track_name: title, artist_name: a }))))) return take(best, near(best)); }
+    for (const s of [...new Set([arts[0] ? title + ' ' + arts[0] : null, raw, title].filter(Boolean))]) { if (consider(pick(await q('https://lrclib.net/api/search?' + P({ q: s }))))) return take(best, near(best)); }
+    if (best) return take(best, near(best));
+    // «Título - Artista» al revés en el nombre del archivo: se prueba una vez cambiando los papeles
+    if (m.artist && !m.swapped) { const r = await lyrFromLrclib({ title: m.artist, artist: m.title, duration: m.duration, swapped: true }); if (r) return r; S.lyrAsked = '«' + title + '»' + (arts[0] ? ' de ' + arts[0] : ''); }
+    return null;
   }
   async function storeLyr(ly) {
-    try { localStorage.setItem(lyrKey(), JSON.stringify(ly || { none: true })); } catch (e) {}
+    try { localStorage.setItem(lyrKey(), JSON.stringify(ly || { none: true, v: 2 })); } catch (e) {}
     if (ly) S.song.lyrics = ly;
     if (S.libId && window.CL && CL.lib) { try { const r = await CL.lib.get(S.libId); if (r && r.song) { r.song.lyrics = ly || null; await CL.lib.put(r); } } catch (e) {} }
   }
@@ -55015,7 +55049,7 @@ const AU = (() => {
     if (!S.song) return;
     const tok = S.lyrTok;
     if (!force) {
-      const stale = l => l && l.source === 'lrclib' && l.words === undefined;
+      const stale = l => l && ((l.source === 'lrclib' && (l.words === undefined || l.v !== 2) && !l.instrumental) || (l.none && l.v !== 2));
       if (S.song.lyrics && (S.song.lyrics.synced || S.song.lyrics.plain || S.song.lyrics.instrumental) && !stale(S.song.lyrics)) { buildLyr(); lyrSections(); return; }
       try { const c = JSON.parse(localStorage.getItem(lyrKey()) || 'null'); if (c && !stale(c)) { if (!c.none) S.song.lyrics = c; buildLyr(); lyrSections(); return; } } catch (e) {}
     }
@@ -55068,16 +55102,18 @@ const AU = (() => {
       // un solo reloj: los tiempos de la letra se corren a esta grabación (si vienen de otra versión) y luego el ajuste manual
       // y cada línea se ajusta a donde entra la voz en esta grabación (si no hay voz clara, queda con el desfase general)
       if (S.lyrAutoFor !== ly || S.lyrAutoBuf !== AU.buffer) {
-        S.lyrAutoFor = ly; S.lyrAutoBuf = AU.buffer; S.lyrAuto = 0; S.lyrLineD = null;
+        S.lyrAutoFor = ly; S.lyrAutoBuf = AU.buffer; S.lyrAuto = 0; S.lyrLineD = null; S.lyrOther = false;
         try {
           const v = lyrVoice(), r = v && LYR.autoOffset(ly.synced, v); if (r && r.apply) S.lyrAuto = r.off;
+          S.lyrOther = !!(ly.approx && !(r && r.apply));
           const al = v && LYR.alignLines(ly.synced.map(l => ({ t: l.t + S.lyrAuto, text: l.text })), v);
           if (al) S.lyrLineD = al.map(x => x.d);
         } catch (e) { S.lyrLineD = null; }
       }
       const D = S.lyrLineD, moved = D ? lines.map((l, i) => !l.text || !D[i] ? l : Object.assign({}, l, { t: l.t + D[i], words: l.words && l.words.map(w => ({ t: w.t + D[i], text: w.text })) })) : lines;
       S.lyrMoved = D ? D.filter(d => Math.abs(d) >= 0.1).length : 0;
-      syl = LYR.timeSyllables(moved, S.lyrAuto + S.lyrOff, lg, S.song.beats);
+      // letra de otra grabación que la voz no confirma: se lee completa, sin acordes encima, hasta que la ajustes a mano
+      if (!(S.lyrOther && !S.lyrOff)) syl = LYR.timeSyllables(moved, S.lyrAuto + S.lyrOff, lg, S.song.beats);
     }
     if (syl && syl.length) {
       const r = LYR.build(syl, sheetChords(), S.song.beats, fixed);
@@ -55117,11 +55153,12 @@ const AU = (() => {
     st.textContent = S.lyrBusy ? 'Buscando la letra…'
       : S.lyrBeat ? `Letra ${src}: ${n} líneas, ${how}.${auto}`
       : ly && ly.instrumental ? 'LRCLIB la marca como instrumental: sin letra.'
+      : ly && ly.plain && S.lyrOther ? `Letra ${src}, de otra grabación (dura ${Math.abs(ly.approx).toFixed(0)} s ${ly.approx > 0 ? 'más' : 'menos'}) y la voz de la tuya no la confirma, así que no pongo los acordes encima. Se lee completa abajo. Si coincide, toca «Empieza a cantar aquí» al arrancar una línea y la sincronizo.`
       : ly && ly.plain ? `Letra ${src}, sin tiempos: se lee completa abajo y sale al final del PDF.`
-      : 'Sin letra. Búscala de nuevo o pégala.';
+      : `No encontré la letra en LRCLIB${S.lyrAsked ? ' para ' + S.lyrAsked : ''}. Corrige el título o el artista y búscala de nuevo, o pégala.`;
     $('lyrFind').setAttribute('aria-busy', String(!!S.lyrBusy));
     $('lyrOff').classList.toggle('toc-hidden', !(ly && (ly.synced || ly.plain)) || !!S.lyrAt);
-    const timed = !!(S.lyrBeat && !S.lyrAt);
+    const timed = !!((S.lyrBeat || S.lyrOther) && !S.lyrAt);
     $('lyrSync').classList.toggle('toc-hidden', !timed);
     if (timed) $('lyrOffOut').textContent = (S.lyrOff > 0 ? '+' : S.lyrOff < 0 ? '−' : '') + Math.abs(S.lyrOff).toFixed(2).replace('.', ',') + ' s';
     const plain = !S.lyrBeat && ly && ly.plain;
