@@ -116,40 +116,6 @@ async function decode16k(f) {
   return ch === 2 ? [r.getChannelData(0), r.getChannelData(1)] : [r.getChannelData(0)];
 }
 
-// --- aislar la voz: en cada bin del espectro se conserva lo que suena igual en ambos canales (centro) y en la banda de la voz
-function fft(re, im, inv) {
-  const n = re.length;
-  for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
-  for (let len = 2; len <= n; len <<= 1) {
-    const a = (inv ? 2 : -2) * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a);
-    for (let i = 0; i < n; i += len) { let cr = 1, ci = 0;
-      for (let k = 0; k < len / 2; k++) { const ur = re[i + k], ui = im[i + k], j = i + k + len / 2, vr = re[j] * cr - im[j] * ci, vi = re[j] * ci + im[j] * cr;
-        re[i + k] = ur + vr; im[i + k] = ui + vi; re[j] = ur - vr; im[j] = ui - vi; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } }
-  }
-  if (inv) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
-}
-function isolate(L, R) {
-  const N = 1024, H = 256, n = L.length, out = new Float32Array(n), win = new Float32Array(N);
-  for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
-  const lo = Math.floor(120 / 16000 * N), hi = Math.ceil(5000 / 16000 * N);
-  const lr = new Float32Array(N), li = new Float32Array(N), rr = new Float32Array(N), ri = new Float32Array(N);
-  for (let s = 0; s + N <= n; s += H) {
-    for (let i = 0; i < N; i++) { lr[i] = L[s + i] * win[i]; rr[i] = R[s + i] * win[i]; li[i] = 0; ri[i] = 0; }
-    fft(lr, li, false); fft(rr, ri, false);
-    for (let k = 0; k < N; k++) {
-      const kk = k <= N / 2 ? k : N - k, mr = (lr[k] + rr[k]) / 2, mi = (li[k] + ri[k]) / 2;
-      const al = Math.hypot(lr[k], li[k]), ar = Math.hypot(rr[k], ri[k]), am = Math.hypot(mr, mi);
-      const c = al + ar > 1e-9 ? (2 * am) / (al + ar) : 0, g = (kk >= lo && kk <= hi) ? Math.pow(c, 6) : 0;
-      lr[k] = mr * g; li[k] = mi * g;
-    }
-    fft(lr, li, true);
-    for (let i = 0; i < N; i++) out[s + i] += lr[i] * 0.5; // Hann al 75 % suma 2
-  }
-  let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(out[i]));
-  if (pk > 0) for (let i = 0; i < n; i++) out[i] *= 0.9 / pk;
-  return out;
-}
-
 // --- LRCLIB: letra de referencia para comparar
 async function lrclib(title, artist) {
   const qs = artist ? { track_name: title, artist_name: artist } : { q: title };
@@ -179,6 +145,10 @@ const fmtT = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart
 const fmtS = s => s < 60 ? s.toFixed(1).replace('.', ',') + ' s' : Math.floor(s / 60) + ' min ' + Math.round(s % 60) + ' s';
 const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
+const worker = new Worker('prueba-letra-worker.js', { type: 'module' });
+let job = null;
+worker.onmessage = ({ data }) => job && job(data);
+
 $('go').addEventListener('click', async () => {
   if (!file) return;
   $('go').disabled = true; $('res').classList.add('hidden'); $('live').textContent = '';
@@ -186,61 +156,44 @@ $('go').addEventListener('click', async () => {
   try {
     st('Leyendo el audio…'); bar(0.02);
     const ch = await decode16k(file);
-    let pcm = ch[0];
-    if (ch.length === 2 && $('iso').checked) { st('Aislando la voz…'); bar(0.04); await new Promise(r => setTimeout(r, 40)); }
-    if (ch.length === 2) pcm = $('iso').checked ? isolate(ch[0], ch[1]) : ch[0].map((v, i) => (v + ch[1][i]) / 2);
-    st('Cargando el modelo…');
-    const { pipeline, env, WhisperTextStreamer } = await import(TJS);
-    env.allowLocalModels = false;
-    const files = {}; let fromNet = 0;
-    const tLoad = performance.now();
-    const asr = await pipeline('automatic-speech-recognition', $('model').value, {
-      dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, device: 'wasm',
-      progress_callback: p => {
-        if (p.status === 'progress' && p.total) { files[p.file] = [p.loaded, p.total]; const v = Object.values(files), a = v.reduce((x, y) => x + y[0], 0), b = v.reduce((x, y) => x + y[1], 0); bar(0.05 + 0.35 * a / b); st(`Descargando el modelo: ${(a / 1e6).toFixed(0)} de ${(b / 1e6).toFixed(0)} MB`); }
-        if (p.status === 'download') fromNet++;
-      },
+    const L = ch[0], R = ch[1] || null;
+    const r = await new Promise((res, rej) => {
+      job = d => {
+        if (d.type === 'status') { st(d.text); bar(d.p); }
+        else if (d.type === 'partial') { $('live').textContent += (d.text ? d.text + ' ' : ''); bar(d.p); st(`Transcribiendo… ${fmtS(d.elapsed)}`); }
+        else if (d.type === 'done') res(d); else if (d.type === 'error') rej(new Error(d.text));
+      };
+      worker.postMessage({ L, R, iso: $('iso').checked && !!R, model: $('model').value, lang: $('lang').value });
     });
-    const loadS = (performance.now() - tLoad) / 1000, dlMB = Object.values(files).reduce((x, y) => x + y[1], 0) / 1e6;
-    st('Transcribiendo… (no cierres esta pantalla)'); bar(0.42);
-    const tTr = performance.now(), tick = setInterval(() => st(`Transcribiendo… ${fmtS((performance.now() - tTr) / 1000)} (no cierres esta pantalla)`), 1000);
-    let done = 0;
-    const streamer = new WhisperTextStreamer(asr.tokenizer, { skip_prompt: true, callback_function: t => { $('live').textContent += t; }, on_chunk_end: () => { done++; bar(0.42 + 0.56 * Math.min(1, done * 25 / Math.max(30, audioDur))); } });
-    const lang = $('lang').value;
-    const out = await asr(pcm, { chunk_length_s: 30, stride_length_s: 5, return_timestamps: 'word', task: 'transcribe', ...(lang ? { language: lang } : {}), streamer });
-    clearInterval(tick);
-    const trS = (performance.now() - tTr) / 1000;
     bar(1); st('Listo.');
-    const words = (out.chunks || []).map(c => ({ t: c.timestamp[0], e: c.timestamp[1], text: c.text.trim() })).filter(w => w.text && !/^\[.*\]$|^\(.*\)$/.test(w.text));
-    // líneas: un silencio de más de 0,9 s corta la línea
-    const lines = []; for (const w of words) { const L = lines[lines.length - 1]; if (!L || w.t - L.end > 0.9 || L.w.length >= 12) lines.push({ t: w.t, end: w.e, w: [w] }); else { L.w.push(w); L.end = w.e; } }
-    // comparación con LRCLIB
+    const words = r.words;
+    const lines = []; for (const w of words) { const Ln = lines[lines.length - 1]; if (!Ln || w.t - Ln.end > 0.9 || Ln.w.length >= 12) lines.push({ t: w.t, end: w.e, w: [w] }); else { Ln.w.push(w); Ln.end = w.e; } }
     const ref = await lrclib($('title').value.trim(), $('artist').value.trim());
     let wer = null, lineErr = null, note = 'No encontré la letra en LRCLIB para comparar.';
-    const hypN = words.map(w => norm(w.text)).flatMap((x, i) => x.split(' ').filter(Boolean).map(y => ({ y, i })));
+    const hypN = words.flatMap((w, i) => norm(w.text).split(' ').filter(Boolean).map(y => ({ y, i })));
     if (ref) {
       const lrc = parseLRC(ref.syncedLyrics), plain = ref.plainLyrics || lrc.map(l => l.text).join('\n');
-      const refW = []; (lrc.length ? lrc : plain.split(/\n/).map(text => ({ t: null, text }))).forEach((l, li) => norm(l.text).split(' ').filter(Boolean).forEach((y, k) => refW.push({ y, li, first: k === 0, t: l.t })));
-      const a = align(refW.map(r => r.y), hypN.map(h => h.y));
+      const refW = []; (lrc.length ? lrc : plain.split(/\n/).map(text => ({ t: null, text }))).forEach(l => norm(l.text).split(' ').filter(Boolean).forEach((y, k) => refW.push({ y, first: k === 0, t: l.t })));
+      const a = align(refW.map(x => x.y), hypN.map(h => h.y));
       wer = a.dist / Math.max(1, refW.length);
       hypN.forEach((h, j) => { if (!a.ok[j]) words[h.i].miss = true; });
       const same = Math.abs(ref.duration - audioDur) <= 4;
       if (lrc.length && same) {
-        const d = []; refW.forEach((r, i) => { if (r.first && a.map[i] >= 0) d.push(Math.abs(words[hypN[a.map[i]].i].t - r.t)); });
-        d.sort((x, y) => x - y); if (d.length >= 5) lineErr = { med: d[d.length >> 1], n: d.length, in150: d.filter(x => x <= 0.15).length / d.length, tot: lrc.length };
+        const d = []; refW.forEach((x, i) => { if (x.first && a.map[i] >= 0) d.push(Math.abs(words[hypN[a.map[i]].i].t - x.t)); });
+        d.sort((x, y) => x - y); if (d.length >= 5) lineErr = { med: d[d.length >> 1], n: d.length, in150: d.filter(x => x <= 0.15).length / d.length, in500: d.filter(x => x <= 0.5).length / d.length, tot: lrc.length };
       }
       note = `Comparada con LRCLIB: ${ref.artistName} · ${ref.trackName} (${Math.round(ref.duration)} s; tu archivo dura ${Math.round(audioDur)} s).` + (same ? '' : ' Es otra grabación, así que no comparo tiempos.');
     }
-    $('sDl').textContent = dlMB ? dlMB.toFixed(0) + ' MB' : 'ya estaba';
-    $('sLoad').textContent = fmtS(loadS);
-    $('sTr').textContent = fmtS(trS);
-    $('sRt').textContent = (trS / audioDur).toFixed(2).replace('.', ',') + '×';
+    $('sDl').textContent = r.dlMB ? r.dlMB.toFixed(0) + ' MB' : 'ya estaba';
+    $('sLoad').textContent = fmtS(r.loadS);
+    $('sTr').textContent = fmtS(r.trS + r.prepS);
+    $('sRt').textContent = ((r.trS + r.prepS) / audioDur).toFixed(2).replace('.', ',') + '×';
     $('sWer').textContent = wer == null ? '–' : Math.round(wer * 100) + ' %';
     $('sLine').textContent = lineErr ? Math.round(lineErr.med * 1000) + ' ms' : '–';
-    $('cmp').textContent = note + (lineErr ? ` Casé ${lineErr.n} de ${lineErr.tot} líneas; ${Math.round(lineErr.in150 * 100)} % empiezan a menos de 150 ms de LRCLIB.` : '');
-    $('lines').innerHTML = lines.map(L => `<div class="ln"><time>${fmtT(L.t)}</time><span>${L.w.map(w => `<w${w.miss ? ' class="miss"' : ''}>${esc(w.text)}</w>`).join(' ')}</span></div>`).join('') || '<p class="note">No entendió ninguna palabra.</p>';
+    $('cmp').textContent = note + ` Voz en ${r.segs} tramos (${Math.round(r.voiced)} s de ${Math.round(audioDur)} s).` + (lineErr ? ` Casé ${lineErr.n} de ${lineErr.tot} líneas: ${Math.round(lineErr.in150 * 100)} % empiezan a menos de 150 ms de LRCLIB y ${Math.round(lineErr.in500 * 100)} % a menos de medio segundo.` : '');
+    $('lines').innerHTML = lines.map(Ln => `<div class="ln"><time>${fmtT(Ln.t)}</time><span>${Ln.w.map(w => `<w${w.miss ? ' class="miss"' : ''}>${esc(w.text)}</w>`).join(' ')}</span></div>`).join('') || '<p class="note">No entendió ninguna palabra.</p>';
     $('res').classList.remove('hidden');
-    window.__result = { dlMB, loadS, trS, dur: audioDur, rt: trS / audioDur, wer, lineErr, words: words.length, ref: ref && { a: ref.artistName, t: ref.trackName, d: ref.duration }, iso: $('iso').checked, model: $('model').value };
+    window.__result = { dlMB: r.dlMB, loadS: r.loadS, prepS: r.prepS, trS: r.trS, dur: audioDur, wer, lineErr, words: words.length, segs: r.segs, voiced: r.voiced, ref: ref && { a: ref.artistName, t: ref.trackName, d: ref.duration }, iso: $('iso').checked, model: $('model').value };
   } catch (e) {
     console.error(e); st('No se pudo: ' + (e && e.message || e));
   } finally { $('go').disabled = false; }
