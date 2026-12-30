@@ -51120,7 +51120,7 @@ window.fmDeleteSection = fmDeleteSection;
 (function (G) {
   'use strict';
   const CL = G.CL = G.CL || {};
-  const VERSION = '1.3.0-web';
+  const VERSION = '1.4.0-web';
 
   // ---------------------------------------------------------------- theory (mirrors analyzer.py)
   const PC_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -51722,40 +51722,102 @@ window.fmDeleteSection = fmDeleteSection;
   // song is a verse) or is very short; Coro = the repeated type that is loudest and comes back most, Estrofa = the
   // repeated type heard first before the Coro, Pre-coro = what leads into the Coro each time, Puente = heard once,
   // Interludio = any other repeated type.
-  CL.nameSections = function (segs, ez) {
+  CL.nameSections = function (segs, ez, inf) {
     const G = {}; segs.forEach((sg, i) => { const g = G[sg.g] = G[sg.g] || { idx: [], bars: 0, e: 0 }; g.idx.push(i); g.bars += sg.b - sg.a; g.e += ez[i] || 0; });
     for (const k in G) G[k].e /= G[k].idx.length;
     const N = segs.length, last = N - 1, name = new Array(N).fill(null), len = i => segs[i].b - segs[i].a;
     const inner = k => G[k].idx.filter(i => i > 0 && i < last).length; // how often the type is heard inside the song
-    if (N > 2 && (len(0) <= 4 || (inner(segs[0].g) === 0 && len(0) <= 12))) name[0] = 'Intro';
-    if (N > 2 && !name[last] && (len(last) <= 4 || (inner(segs[last].g) === 0 && len(last) <= 16))) name[last] = 'Final';
+    const sung = i => inf ? inf[i].sung >= 0.5 : false, mean = (k, f) => G[k].idx.reduce((a, i) => a + f(i), 0) / G[k].idx.length;
+    // with lyrics, a sung edge is the song itself (a verse that starts at once, a chorus sung to the end)
+    if (N > 2 && !sung(0) && (len(0) <= 4 || (inner(segs[0].g) === 0 && len(0) <= 12))) name[0] = 'Intro';
+    if (N > 2 && !name[last] && !(sung(last) && inner(segs[last].g) > 0) && (len(last) <= 4 || (inner(segs[last].g) === 0 && len(last) <= 16))) name[last] = 'Final';
     const free = k => G[k].idx.filter(i => !name[i]);
     const rep = Object.keys(G).filter(k => free(k).length >= 2);
     let coro = null, bs = -1e9;
-    for (const k of rep) { const v = 2 * G[k].e + Math.max(...free(k)) / N + 0.35 * free(k).length + 0.02 * G[k].bars; if (v > bs) { bs = v; coro = k; } }
+    // with lyrics the Coro is the repeated type whose words come back; without them, the loudest that comes back most
+    if (inf) for (const k of rep) { const v = mean(k, i => inf[i].rep) + 0.01 * G[k].bars / N; if (mean(k, i => inf[i].rep) >= 0.4 && v > bs) { bs = v; coro = k; } }
+    // with lyrics and no words that come back, there is no Coro: the sung part that comes back most is the Estrofa
+    // (AABA, blues) and any other sung part is a Puente
+    if (inf && coro == null) {
+      let ver = null, vb = -1; for (const k of rep) { if (mean(k, i => inf[i].sung) < 0.5) continue; const v = free(k).length - 0.01 * Math.min(...free(k)); if (v > vb) { vb = v; ver = k; } }
+      if (ver != null) {
+        free(ver).forEach(i => { name[i] = 'Estrofa'; });
+        for (let i = 0; i < N; i++) if (!name[i] && inf[i].sung >= 0.5) name[i] = 'Puente';
+        for (let i = 0; i < N; i++) if (!name[i]) name[i] = G[segs[i].g].idx.length === 1 ? 'Puente' : 'Interludio';
+        segs.forEach((sg, i) => { sg.name = name[i]; }); return;
+      }
+    }
+    if (coro == null) for (const k of rep) { const v = 2 * G[k].e + Math.max(...free(k)) / N + 0.35 * free(k).length + 0.02 * G[k].bars; if (v > bs) { bs = v; coro = k; } }
     if (coro != null) {
       free(coro).forEach(i => { name[i] = 'Coro'; });
       const first = Math.min(...G[coro].idx.filter(i => name[i] === 'Coro'));
       const pre = {}; G[coro].idx.forEach(i => { if (name[i] === 'Coro' && i > 0 && segs[i - 1].g != coro && !name[i - 1]) pre[segs[i - 1].g] = (pre[segs[i - 1].g] || 0) + 1; });
       let ver = null, vf = 1e9;
-      for (const k of rep) { if (k == coro) continue; const f = Math.min(...free(k)); if (f < first && f < vf) { vf = f; ver = k; } }
-      for (const k in pre) if (pre[k] >= 2 && k != ver && pre[k] >= free(k).length - 1) free(k).forEach(i => { name[i] = 'Pre-coro'; });
-      if (ver == null) for (const k of rep) { if (k == coro || G[k].idx.some(i => name[i])) continue; const f = Math.min(...G[k].idx); if (f < vf) { vf = f; ver = k; } }
+      const verseOk = k => !inf || mean(k, i => inf[i].sung) >= 0.5;
+      for (const k of rep) { if (k == coro || !verseOk(k)) continue; const f = Math.min(...free(k)); if (f < first && f < vf) { vf = f; ver = k; } }
+      for (const k in pre) if (pre[k] >= 2 && k != ver && pre[k] >= free(k).length - 1 && (!inf || mean(k, i => inf[i].sung) >= 0.3)) free(k).forEach(i => { name[i] = 'Pre-coro'; });
+      if (ver == null) for (const k of rep) { if (k == coro || !verseOk(k) || G[k].idx.some(i => name[i])) continue; const f = Math.min(...G[k].idx); if (f < vf) { vf = f; ver = k; } }
       if (ver != null) free(ver).forEach(i => { name[i] = 'Estrofa'; });
+      // v1.4 Post-coro: a type that comes back and is heard right after the Coro every time (a hook, a «tu ru ru»)
+      for (const k of rep) { if (k == coro || k == ver) continue; const f = free(k); if (f.length >= 2 && f.length === G[k].idx.length && f.every(i => i > 0 && (name[i - 1] === 'Coro' || segs[i - 1].g == k)) && f.some(i => name[i - 1] === 'Coro')) f.forEach(i => { name[i] = 'Post-coro'; }); }
     }
     for (let i = 0; i < N; i++) if (!name[i]) name[i] = G[segs[i].g].idx.length === 1 ? 'Puente' : 'Interludio';
     segs.forEach((sg, i) => { sg.name = name[i]; });
   };
 
-  // Song sections from the song alone (McFee & Ellis 2014, «Analyzing song structure with spectral clustering»):
-  // bar-level recurrence of the harmony (what comes back later) + continuity of the timbre between neighbouring bars,
-  // balanced into one graph; its first Laplacian eigenvectors, clustered, give a section type per bar. A search over bars
-  // turns the types into segments that prefer phrases of 4/8/16 bars and passages that come back with the same length.
-  // v1.3: the bar clustering always asks for 5 types, so a song with fewer kinds of section had one of them split in two
-  // letters (or an 8-bar section cut in halves with different letters). The letters now come from comparing whole
-  // segments (harmony bar by bar, aligned by 2-bar phrases, plus the sound) and joining those that are alike, so the
-  // same part keeps one letter and its halves come back together.
-  CL.SECT = { m: 5, k: 4, med: 3, mu: 0, alpha: 3, beta: 4, wr: 3, rth: 1, maxL: 32, merge: 16, regroup: 1, grp: 0.75, wt: 0.8, wn: 0, nw: 4 };
+  CL.SECT = { m: 5, k: 4, med: 3, mu: 0, alpha: 2, beta: 4, wr: 3, rth: 1, maxL: 32, merge: 16, regroup: 1, grp: 0.75, wt: 0.8, wn: 0, nw: 4, mod: 1, modW: 8, modG: 0.3, modR: 0.7, modT: 0.5, split: 0.6, lp10: -3, lp20: -3, cen: 0, slide: 2, lyr: 1, wl: 1, lsame: 0.9, lverse: 0.8, lh: 0.6, ldiff: 0.5, ljoin: 1, lsplit: 0.7, lq: 0.9, lm: 0.03, lspread: 0.8, wl0: 3 };
+  // Synced lyrics on the bars: which bars are sung, which lines start in each bar, and where a sung passage starts or
+  // the voice stops (a bar where a section is likely to start). A line that starts in the last beat of a bar is a pickup
+  // into the next bar. Lines are compared without accents, case or punctuation.
+  CL.lyricBars = function (syn, beats, bars, B, off, spread) {
+    spread = spread == null ? 0.8 : spread;
+    const n = bars.length, bt = (beats[B - 1] - beats[0]) / Math.max(1, B - 1);
+    const t0 = i => beats[bars[i]], t1 = i => i + 1 < n ? beats[bars[i + 1]] : beats[B - 1] + bt;
+    const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\u00f1 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const L = syn.map(l => ({ t: (+(l && l.t) || 0) + off, k: norm(l && l.text) })).filter(l => isFinite(l.t)).sort((a, b) => a.t - b.t);
+    const cnt = {}; L.forEach(l => { if (l.k) cnt[l.k] = (cnt[l.k] || 0) + 1; });
+    const barAt = t => { let lo = 0, hi = n - 1; while (lo < hi) { const md = (lo + hi + 1) >> 1; if (t0(md) <= t + 0.75 * bt) lo = md; else hi = md - 1; } return lo; };
+    const sung = new Float64Array(n), keys = Array.from({ length: n }, () => []), cut = new Float64Array(n), gap = new Float64Array(n);
+    let prev = null;
+    for (let x = 0; x < L.length; x++) {
+      const l = L[x];
+      if (!l.k) { if (prev) { const b = barAt(l.t); if (b > 0) cut[b] = Math.max(cut[b], 0.5); if (b + 1 < n) cut[b + 1] = Math.max(cut[b + 1], 0.5); } prev = null; continue; }
+      const b = barAt(l.t), rep = cnt[l.k] >= 2;
+      keys[b].push(l.k); if (prev) gap[b] = Math.max(gap[b], l.t - prev.t);
+      // the bar before also gets most of the weight: a line marked a little late, or a long pickup, can belong to a
+      // section that starts a bar earlier; the harmony decides between the two
+      if (b > 0 && (!prev || l.t - prev.t > 16 * bt || (cnt[prev.k] >= 2) !== rep)) { cut[b] = 1; if (b > 1) cut[b - 1] = Math.max(cut[b - 1], spread); }
+      const end = Math.min(x + 1 < L.length ? L[x + 1].t : l.t + 6, l.t + 6);
+      for (let i = Math.max(0, b - 1); i < n && t0(i) < end; i++) if (Math.min(end, t1(i)) - Math.max(l.t, t0(i)) >= 0.5 * bt) sung[i] = 1;
+      prev = l;
+    }
+    return { sung, keys, cut, cnt, gap };
+  };
+  // Key change at the end of a song: the bar from which the rest is earlier material r semitones higher, or null.
+  // Each bar's chroma (beat by beat, centred so that a flat spectrum adds nothing) is compared with every earlier bar in
+  // windows of W bars; the gain of a transposition is how much closer the end comes back with it than without it.
+  CL.keyShift = function (C, B, bars, m, O) {
+    const n = bars.length, W = O.modW || 8, DC = m * 12, X = new Float64Array(n * DC), bEnd = i => i + 1 < n ? bars[i + 1] : B;
+    if (n < 2 * W + 16) return null;
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < m; k++) { const b = Math.min(bars[i] + k, bEnd(i) - 1); let mu = 0; for (let j = 0; j < 12; j++) mu += Math.sqrt(Math.max(0, C[b * 12 + j])) / 12; for (let j = 0; j < 12; j++) X[i * DC + k * 12 + j] = Math.sqrt(Math.max(0, C[b * 12 + j])) - mu; }
+      let z = 0; for (let x = 0; x < DC; x++) z += X[i * DC + x] ** 2; z = Math.sqrt(z) || 1; for (let x = 0; x < DC; x++) X[i * DC + x] /= z;
+    }
+    const nw = n - W + 1, Q = [];
+    for (let r = 0; r < 12; r++) {
+      const S = new Float64Array(n * n);
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { let s = 0; for (let k = 0; k < m; k++) for (let p = 0; p < 12; p++) s += X[i * DC + k * 12 + p] * X[j * DC + k * 12 + (p + r) % 12]; S[i * n + j] = s; }
+      const q = new Float64Array(nw * nw); for (let i = 0; i < nw; i++) for (let j = i + 1; j < nw; j++) { let s = 0; for (let t = 0; t < W; t++) s += S[(i + t) * n + j + t]; q[i * nw + j] = s / W; }
+      Q.push(q);
+    }
+    let best = null;
+    for (let s0 = 16; s0 <= n - 16; s0++) for (let r = 1; r < 12; r++) {
+      let g = 0, gr = 0, c = 0;
+      for (let j = s0; j < nw; j++) { let b0 = -9, br = -9; for (let i = 0; i + W <= s0; i++) { const a = Q[0][i * nw + j], b = Q[r][i * nw + j]; if (a > b0) b0 = a; if (b > br) br = b; } g += br - b0; gr += br; c++; }
+      if (c && (!best || g / c > best.g)) best = { bar: s0, r, g: g / c, br: gr / c };
+    }
+    return best && best.g >= (O.modG || 0.3) && best.br >= (O.modR || 0.7) ? best : null;
+  };
   CL.sections = function (song, opt) {
     const O = Object.assign({}, CL.SECT, opt || {});
     const pos = song.beatPos, beats = song.beats, B = beats && beats.length; if (!B || B < 16 || !pos) return [];
@@ -51776,10 +51838,20 @@ window.fmDeleteSection = fmDeleteSection;
     if (bars.length > 1 && bars[1] - bars[0] < m / 2) bars.splice(1, 1);
     const n = bars.length; if (n < 8) return [];
     const bEnd = i => i + 1 < n ? bars[i + 1] : B;
+    // v1.4 key change (Goto 2003, RefraiD; Müller & Clausen 2007): when the end of the song repeats earlier parts a few
+    // semitones higher (the last chorus «sube un tono»), plain chroma sees new music there. Compare that end with what
+    // came before under the 11 transpositions; if one of them makes it come back clearly, read the end in the old key.
+    const ks = O.mod ? CL.keyShift(C, B, bars, m, O) : null;
+    // v1.4 lyrics: when the song has synced lyrics, where a sung passage starts or the voice stops backs a boundary, and
+    // whether two passages share their words tells a chorus (same music, same words) from a verse (same music, new
+    // words) (Mahedero et al. 2005; Fell et al. 2018)
+    const syn = O.lyr && song.lyrics && Array.isArray(song.lyrics.synced) ? song.lyrics.synced : null;
+    const LY = syn && syn.filter(l => l && String(l.text || '').trim()).length >= 8 ? CL.lyricBars(syn, beats, bars, B, +O.lyrOff || 0, O.lspread) : null;
+    if (ks) { for (let b = bars[ks.bar]; b < B; b++) { const v = C.slice(b * 12, b * 12 + 12); for (let p = 0; p < 12; p++) C[b * 12 + p] = v[(p + ks.r) % 12]; } }
     // bar features: chroma per beat in order (m beats); timbre mean per bar (coefficients 1..12, z-scored over the song)
     const DC = m * 12, X = new Float64Array(n * DC), Y = Tm ? new Float64Array(n * NT) : null;
     for (let i = 0; i < n; i++) {
-      for (let k = 0; k < m; k++) { const b = Math.min(bars[i] + k, bEnd(i) - 1); for (let j = 0; j < 12; j++) X[i * DC + k * 12 + j] = Math.sqrt(Math.max(0, C[b * 12 + j])); }
+      for (let k = 0; k < m; k++) { const b = Math.min(bars[i] + k, bEnd(i) - 1); let mu = 0; if (O.cen) for (let j = 0; j < 12; j++) mu += Math.sqrt(Math.max(0, C[b * 12 + j])) / 12; for (let j = 0; j < 12; j++) X[i * DC + k * 12 + j] = Math.sqrt(Math.max(0, C[b * 12 + j])) - O.cen * mu; }
       let z = 0; for (let x = 0; x < DC; x++) z += X[i * DC + x] ** 2; z = Math.sqrt(z) || 1; for (let x = 0; x < DC; x++) X[i * DC + x] /= z;
       if (Y) { const nb = bEnd(i) - bars[i]; for (let b = bars[i]; b < bEnd(i); b++) for (let j = 0; j < NT; j++) Y[i * NT + j] += Tm[b * NT + j] / nb; }
     }
@@ -51815,10 +51887,11 @@ window.fmDeleteSection = fmDeleteSection;
     // dense bar similarity (harmony + sound) used to judge a structure and to group whole segments
     let sMin = Infinity, sMax = -Infinity; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j) { const v = S[i * n + j]; if (v < sMin) sMin = v; if (v > sMax) sMax = v; }
     const sigT = (() => { if (!Y) return 1; const v = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) v.push(tdist(i, j)); v.sort((a, b) => a - b); return v[v.length >> 1] || 1; })();
-    const wt = Y ? O.wt : 0, D = new Float64Array(n * n);
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const sh = (S[i * n + j] - sMin) / Math.max(1e-9, sMax - sMin), st = Y ? Math.exp(-tdist(i, j) / sigT) : 0; D[i * n + j] = i === j ? 0 : 1 - ((1 - wt) * sh + wt * st); }
+    const wt = Y ? O.wt : 0, D = new Float64Array(n * n), Dh = new Float64Array(n * n);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) Dh[i * n + j] = i === j ? 0 : 1 - (S[i * n + j] - sMin) / Math.max(1e-9, sMax - sMin);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const sh = (S[i * n + j] - sMin) / Math.max(1e-9, sMax - sMin), st = Y ? Math.exp(-tdist(i, j) / sigT) : 0, w = ks && (i >= ks.bar) !== (j >= ks.bar) ? wt * O.modT : wt; D[i * n + j] = i === j ? 0 : 1 - ((1 - w) * sh + w * st); }
     // segmentation prior pieces (independent of the number of types)
-    const LP = { 8: 0, 4: -0.7, 16: -0.9, 12: -1.6, 6: -1.8, 2: -2.4 }, lpr = l => LP[l] != null ? LP[l] : -3;
+    const LP = { 8: 0, 4: -0.7, 16: -0.9, 12: -1.6, 6: -1.8, 2: -2.4, 10: O.lp10, 20: O.lp20 }, lpr = l => LP[l] != null ? LP[l] : -3;
     let mS = 0, vS = 0, cS = 0; for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) { mS += S[i * n + j]; vS += S[i * n + j] ** 2; cS++; }
     mS /= cS || 1; const sdS = Math.sqrt(Math.max(1e-9, vS / (cS || 1) - mS * mS)), n1 = n + 1;
     const Dg = new Float64Array(n1 * n1); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) Dg[(i + 1) * n1 + j + 1] = Dg[i * n1 + j] + (S[i * n + j] - mS) / sdS;
@@ -51851,7 +51924,7 @@ window.fmDeleteSection = fmDeleteSection;
       const best = new Float64Array(n + 1).fill(-1e18), bp = new Int32Array(n + 1).fill(-1); best[0] = 0;
       for (let e = 1; e <= n; e++) for (let a = Math.max(0, e - O.maxL); a < e; a++) {
         const l = e - a, edge = a === 0 || e === n;
-        const v = best[a] - O.alpha * sse(a, e) + (edge ? Math.max(lpr(l), -1) : lpr(l)) + O.wr * Math.min(l, 16) / 8 * Math.max(0, rep(a, e) - O.rth) - O.beta + (a > 0 ? O.wn * nov[a] : 0);
+        const v = best[a] - O.alpha * sse(a, e) + (edge ? Math.max(lpr(l), -1) : lpr(l)) + O.wr * Math.min(l, 16) / 8 * Math.max(0, rep(a, e) - O.rth) - O.beta + (a > 0 ? O.wn * nov[a] + (LY ? (Y ? O.wl : O.wl0) * LY.cut[a] : 0) : 0);
         if (v > best[e]) { best[e] = v; bp[e] = a; }
       }
       const cuts = []; for (let e = n; e > 0; e = bp[e]) cuts.unshift([bp[e], e]);
@@ -51859,14 +51932,22 @@ window.fmDeleteSection = fmDeleteSection;
       return cuts.map(([a, b]) => { const c = {}; for (let i = a; i < b; i++) c[lab[i]] = (c[lab[i]] || 0) + 1; let g = lab[a], bc = -1; for (const k in c) if (c[k] > bc) { bc = c[k]; g = +k; } return { a, b, g }; });
     }
     // similarity of two whole segments: harmony bar by bar (best alignment by whole phrases of 2 bars) and sound
-    function segSim(p, q) {
-      const la = p.b - p.a, lb = q.b - q.a, L = Math.min(la, lb);
+    function segSim(p, q, M, step) {
+      M = M || D; step = step || 2;
+      // v1.4: the shorter one may also slide 2 bars past either end (a boundary placed a phrase early or late in one of
+      // the two takes), counting only the bars that overlap
+      const la = p.b - p.a, lb = q.b - q.a, L = Math.min(la, lb), sl = O.slide;
       let best = -1;
-      for (let o = 0; o + L <= Math.max(la, lb); o += 2) {
-        let s = 0; for (let t = 0; t < L; t++) { const i = (la >= lb ? p.a + o : p.a) + t, j = (la >= lb ? q.a : q.a + o) + t; s += 1 - D[i * n + j]; }
-        s /= L; if (s > best) best = s;
+      for (let o = -sl; o + L <= Math.max(la, lb) + sl; o += step) {
+        let s = 0, c = 0; for (let t = 0; t < L; t++) { const i = (la >= lb ? p.a + o : p.a) + t, j = (la >= lb ? q.a : q.a + o) + t; if (la >= lb ? (i < p.a || i >= p.b) : (j < q.a || j >= q.b)) continue; s += 1 - M[i * n + j]; c++; }
+        if (c < Math.max(2, 0.75 * L)) continue;
+        s = s / c * Math.pow(c / Math.max(la, lb), 0.15); if (s > best) best = s;
       }
-      return best * Math.pow(L / Math.max(la, lb), 0.15);
+      return best;
+    }
+    function lyrInfo(sg) {
+      let su = 0; const keys = []; for (let i = sg.a; i < sg.b; i++) { su += LY.sung[i]; keys.push(...LY.keys[i]); }
+      return { sung: su / Math.max(1, sg.b - sg.a), keys, rep: keys.length ? keys.filter(k => LY.cnt[k] >= 2).length / keys.length : 0 };
     }
     // letters: average-linkage grouping of whole segments, stopped where groups stop being alike
     function group(segs) {
@@ -51875,8 +51956,33 @@ window.fmDeleteSection = fmDeleteSection;
       // start from the bar clustering's letters and only join them (never split): with real recordings two takes of the
       // same part rarely look alike enough to be joined from scratch, and starting from single segments left every part
       // with its own letter
+      if (LY) {
+        const inf = segs.map(lyrInfo);
+        // how alike in harmony two passages are here when their words say they are different parts (a verse and the
+        // chorus): the bar a verse needs to clear to be called the same music as another verse
+        const dv = []; for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) { const A = inf[i], Bq = inf[j]; if (A.sung >= 0.5 && Bq.sung >= 0.5 && A.keys.length && Bq.keys.length && (A.rep < 0.3) !== (Bq.rep < 0.3)) dv.push(segSim(segs[i], segs[j], Dh)); }
+        dv.sort((a, b) => a - b); const dq = dv.length ? dv[Math.min(dv.length - 1, Math.floor(dv.length * O.lq))] : O.lh, lhr = Math.max(O.lh, dq + O.lm);
+        for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
+          const A = inf[i], Bq = inf[j]; let v = Sm[i][j];
+          if (A.sung >= 0.5 && Bq.sung >= 0.5) {
+            const kb = new Set(Bq.keys), m0 = Math.min(A.keys.length, Bq.keys.length), ov = m0 ? A.keys.filter(k => kb.has(k)).length / m0 : 0;
+            if (ov >= 0.5) v = Math.max(v, O.lsame);
+            else if (A.rep < 0.3 && Bq.rep < 0.3) { if (ov === 0 && m0) { const sh = segSim(segs[i], segs[j], Dh); if (sh >= lhr) v = Math.max(v, O.lverse); } }
+            else if (ov < 0.2 && m0 && (A.rep < 0.3) !== (Bq.rep < 0.3)) v = Math.min(v, O.ldiff);
+          }
+          Sm[i][j] = Sm[j][i] = v;
+        }
+      }
       const byG = {}; segs.forEach((sg, i) => { (byG[sg.g] = byG[sg.g] || []).push(i); });
-      let cl = Object.keys(byG).map(k => byG[k]);
+      // v1.4: a letter whose segments are clearly unlike each other (a verse and a chorus that the bar clustering put
+      // together) is split first, joining inside it only what is alike above O.split
+      const avg = (a, b) => { let s = 0; for (const x of a) for (const y of b) s += Sm[x][y]; return s / (a.length * b.length); };
+      let cl = [];
+      for (const k in byG) {
+        let sub = byG[k].map(i => [i]);
+        for (;;) { let bi = -1, bj = -1, bv = -1; for (let i = 0; i < sub.length; i++) for (let j = i + 1; j < sub.length; j++) { const v = avg(sub[i], sub[j]); if (v > bv) { bv = v; bi = i; bj = j; } } if (bi < 0 || bv < O.split) break; sub[bi] = sub[bi].concat(sub[bj]); sub.splice(bj, 1); }
+        cl = cl.concat(sub);
+      }
       for (;;) {
         let bi = -1, bj = -1, bv = -1;
         for (let i = 0; i < cl.length; i++) for (let j = i + 1; j < cl.length; j++) { let s = 0; for (const x of cl[i]) for (const y of cl[j]) s += Sm[x][y]; s /= cl[i].length * cl[j].length; if (s > bv) { bv = s; bi = i; bj = j; } }
@@ -51886,17 +51992,45 @@ window.fmDeleteSection = fmDeleteSection;
       cl.forEach((c, k) => c.forEach(i => { segs[i].g = k; }));
       return segs;
     }
-    const segs = (O.regroup && Y) ? group(structure(Math.min(O.m, n - 1))) : structure(Math.min(O.m, n - 1));
+    const segs = (O.regroup && (Y || LY)) ? group(structure(Math.min(O.m, n - 1))) : structure(Math.min(O.m, n - 1));
     // the same type twice in a row is one section when together they make at most 16 bars (a verse sung twice)
-    for (let s = 1; s < segs.length; s++) if (segs[s].g === segs[s - 1].g && segs[s].b - segs[s - 1].a <= O.merge) { segs[s - 1].b = segs[s].b; segs.splice(s, 1); s--; }
+    const join = () => { for (let s = 1; s < segs.length; s++) if (segs[s].g === segs[s - 1].g && (segs[s].b - segs[s - 1].a <= O.merge || (LY && O.ljoin && LY.cut[segs[s].a] < O.lspread))) { segs[s - 1].b = segs[s].b; segs.splice(s, 1); s--; } };
+    join();
+    if (LY) {
+      // v1.4 with lyrics: a boundary a bar or two from where a sung passage starts moves there (the section starts with
+      // its first sung line, pickup included), and a short passage of its own, sung with no break into its neighbour,
+      // is part of that neighbour
+      for (let s = 1; s < segs.length; s++) {
+        let bb = -1, bd = 3; for (let a = segs[s].a - 2; a <= segs[s].a + 2; a++) if (a > segs[s - 1].a + 1 && a < segs[s].b - 1 && LY.cut[a] >= O.lspread && Math.abs(a - segs[s].a) < bd) { bd = Math.abs(a - segs[s].a); bb = a; }
+        if (bb >= 0) { segs[s - 1].b = bb; segs[s].a = bb; }
+      }
+      const cntG = {}; segs.forEach(sg => { cntG[sg.g] = (cntG[sg.g] || 0) + 1; });
+      for (let s = 0; s < segs.length; s++) {
+        const sg = segs[s]; if (sg.b - sg.a > 4 || cntG[sg.g] > 1 || lyrInfo(sg).sung < 0.5) continue;
+        const nx = segs[s + 1], pv = segs[s - 1];
+        if (nx && LY.cut[nx.a] < O.lspread && lyrInfo(nx).sung >= 0.5) { nx.a = sg.a; segs.splice(s, 1); s--; }
+        else if (pv && LY.cut[sg.a] < O.lspread && lyrInfo(pv).sung >= 0.5) { pv.b = sg.b; segs.splice(s, 1); s--; }
+      }
+      join();
+      // a long sung passage with new words all through that repeats its own music in its second half is two verses
+      for (let s = 0; s < segs.length; s++) {
+        const sg = segs[s], L = sg.b - sg.a, li = lyrInfo(sg); if (L < 14 || li.sung < 0.5 || li.rep >= 0.3) continue;
+        const cand = []; for (let h = Math.floor(L / 2) - 2; h <= Math.ceil(L / 2) + 2; h++) { if (h < 6 || L - h < 6) continue; cand.push([h, segSim({ a: sg.a, b: sg.a + h }, { a: sg.a + h, b: sg.b }, Dh, 1)]); }
+        const bv = Math.max(-1, ...cand.map(c => c[1])); let bh = -1, bgp = -1;
+        // among the near-best places, the one where the singer breathes longest before the next line
+        for (const [h, v] of cand) if (v >= bv - 0.05 && LY.keys[sg.a + h].length && LY.gap[sg.a + h] > bgp) { bgp = LY.gap[sg.a + h]; bh = h; }
+        if (bh < 0) for (const [h, v] of cand) if (v === bv) bh = h;
+        if (bh > 0 && bv >= O.lsplit) { segs.splice(s + 1, 0, { a: sg.a + bh, b: sg.b, g: sg.g }); sg.b = sg.a + bh; s++; }
+      }
+    }
     // loudness of each segment (first timbre coefficient, z-scored over the song) for the names
     const en = segs.map(sg => { if (!Tm) return 0; let e = 0, c = 0; for (let b = bars[sg.a]; b < bEnd(sg.b - 1); b++) { e += Tm[b * NT]; c++; } return c ? e / c : 0; });
     const em = en.reduce((a, b) => a + b, 0) / en.length, es = Math.sqrt(en.reduce((a, b) => a + (b - em) ** 2, 0) / en.length) || 1;
-    CL.nameSections(segs, en.map(e => (e - em) / es));
+    CL.nameSections(segs, en.map(e => (e - em) / es), LY ? segs.map(lyrInfo) : null);
     // letters in order of first appearance
     const map = {}, LET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'; let nx = 0;
     return segs.map(s => { if (map[s.g] == null) map[s.g] = nx++; const g = map[s.g];
-      return { name: s.name, beat: bars[s.a], beats: bEnd(s.b - 1) - bars[s.a], bars: s.b - s.a, start: beats[bars[s.a]], end: s.b < n ? beats[bars[s.b]] : song.meta.duration, group: g, label: LET[g % 26] }; });
+      return { name: s.name, shift: ks && s.a >= ks.bar ? ks.r : 0, beat: bars[s.a], beats: bEnd(s.b - 1) - bars[s.a], bars: s.b - s.a, start: beats[bars[s.a]], end: s.b < n ? beats[bars[s.b]] : song.meta.duration, group: g, label: LET[g % 26] }; });
   };
 
   /* Final assembly (cheap, main thread). r: {probs, mag, nFr, tuning, dur, cands:[{m,beats,pos}], nModels}; inp: {conf, title, artist, fileName, keepRows, debug, P} */
@@ -54002,7 +54136,9 @@ const AU = (() => {
     let base = null;
     try { base = chartSections(); } catch (e) { base = null; }
     S.secFromChart = !!(base && base.length);
-    if (!S.secFromChart && window.CL && CL.sections) { try { base = CL.sections(S.song); } catch (e) { base = null; } }
+    // con letra sincronizada, la detección también la usa (con el ajuste de sincronía guardado para esta canción)
+    let off = 0; try { off = +(localStorage.getItem(offKey()) || 0) || 0; } catch (e) {}
+    if (!S.secFromChart && window.CL && CL.sections) { try { base = CL.sections(S.song, { lyrOff: off + (S.lyrAuto || 0) }); } catch (e) { base = null; } }
     if (!base || !base.length) base = (S.song.sections && S.song.sections.length) ? S.song.sections : [];
     S.secAuto = base.map(x => ({ beat: x.beat, beats: x.beats, group: x.group, name: x.name }));
     S.secs = S.secAuto.map(x => Object.assign({}, x)); S.secEdited = false;
@@ -54029,6 +54165,14 @@ const AU = (() => {
     // secciones editadas antes de que hubiera nombres: toman el nombre sugerido del lugar donde empiezan
     S.secs.forEach(x => { if (x.name) return; const a = S.secAuto.find(y => x.beat >= y.beat && x.beat < y.beat + y.beats); if (a && a.name) x.name = a.name; });
     renderSections();
+  }
+  // la letra sincronizada ayuda a ubicar las secciones (dónde empieza a cantarse cada parte, qué líneas se repiten): al
+  // llegar, cambiar o ajustarse la letra se recalculan, salvo que las hayas editado o salgan de la cifra
+  function lyrSections() {
+    if (!S.secs || S.secEdited || S.secFromChart || !window.CL || !CL.sections) return;
+    let nx = null; try { nx = CL.sections(S.song, { lyrOff: (S.lyrOff || 0) + (S.lyrAuto || 0) }); } catch (e) { return; }
+    const k = a => JSON.stringify((a || []).map(x => [x.beat, x.beats, x.group, x.name]));
+    if (nx && nx.length && k(nx) !== k(S.secAuto)) initSections();
   }
   function storeSections(edited) { if (edited) S.secEdited = true; try { localStorage.setItem(secKey(), JSON.stringify({ v: 2, secs: S.secEdited ? S.secs : null, names: S.secNames })); } catch (e) {} }
   function secName(x) { return S.secNames[x.group] || x.name || 'Sección ' + LET[x.group % 26]; }
@@ -54801,8 +54945,8 @@ const AU = (() => {
     const tok = S.lyrTok;
     if (!force) {
       const stale = l => l && l.source === 'lrclib' && l.words === undefined;
-      if (S.song.lyrics && (S.song.lyrics.synced || S.song.lyrics.plain || S.song.lyrics.instrumental) && !stale(S.song.lyrics)) { buildLyr(); return; }
-      try { const c = JSON.parse(localStorage.getItem(lyrKey()) || 'null'); if (c && !stale(c)) { if (!c.none) S.song.lyrics = c; buildLyr(); return; } } catch (e) {}
+      if (S.song.lyrics && (S.song.lyrics.synced || S.song.lyrics.plain || S.song.lyrics.instrumental) && !stale(S.song.lyrics)) { buildLyr(); lyrSections(); return; }
+      try { const c = JSON.parse(localStorage.getItem(lyrKey()) || 'null'); if (c && !stale(c)) { if (!c.none) S.song.lyrics = c; buildLyr(); lyrSections(); return; } } catch (e) {}
     }
     S.lyrBusy = true; renderLyrState();
     let ly = await lyrFromFile(S.audioFile);
@@ -54811,10 +54955,10 @@ const AU = (() => {
     S.lyrBusy = false;
     if (ly) { S.song.lyrics = ly; await storeLyr(ly); }
     else { if (force) { S.song.lyrics = null; } if (!S.song.lyrics) await storeLyr(null); }
-    buildLyr(); buildBars();
+    buildLyr(); buildBars(); lyrSections();
     if (force) toast(ly ? (ly.instrumental ? 'Aparece como instrumental' : 'Letra encontrada') : 'No encontré la letra: puedes pegarla');
   }
-  function clearLyrics() { S.song.lyrics = null; storeLyr(null); buildLyr(); buildBars(); toast('Letra quitada'); }
+  function clearLyrics() { S.song.lyrics = null; storeLyr(null); buildLyr(); buildBars(); lyrSections(); toast('Letra quitada'); }
   // letra con acordes: cada sílaba con su tiempo y cada cambio de acorde sobre la sílaba donde ocurre (ver LYR).
   // La letra de una cifra pegada manda: ahí la columna del acorde ya dice la sílaba exacta.
   const offKey = () => lyrKey() + ':off';
@@ -54906,7 +55050,7 @@ const AU = (() => {
   function setLyrOff(v) {
     S.lyrOff = Math.round(Math.max(-30, Math.min(30, v)) * 100) / 100;
     try { localStorage.setItem(offKey(), String(S.lyrOff)); } catch (e) {}
-    buildLyr(); buildBars();
+    buildLyr(); buildBars(); lyrSections();
   }
   // «Empieza a cantar aquí»: la línea más cercana al momento del toque pasa a empezar justo ahí
   function lyrMark() {
@@ -54940,7 +55084,7 @@ const AU = (() => {
   async function saveLyrPaste() {
     const ly = lyrFromText($('lyrIn').value, 'pegada');
     if (!ly) { $('lyrMsg').textContent = 'No hay texto para usar.'; return; }
-    S.lyrTok++; S.lyrBusy = false; S.song.lyrics = ly; await storeLyr(ly); buildLyr(); buildBars(); closeLyr();
+    S.lyrTok++; S.lyrBusy = false; S.song.lyrics = ly; await storeLyr(ly); buildLyr(); buildBars(); lyrSections(); closeLyr();
     toast(ly.synced ? 'Letra con tiempos lista' : 'Letra guardada sin tiempos');
   }
 

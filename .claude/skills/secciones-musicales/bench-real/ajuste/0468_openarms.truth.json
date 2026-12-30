@@ -1,0 +1,54 @@
+{
+ "title": "Open Arms (Journey)",
+ "recording": "NOW That's What I Call Power Ballads Hits, 199.2 s",
+ "bpm": 102,
+ "meter": 6,
+ "source": "Harmonix Set (Nieto et al., 2019), 0468_openarms",
+ "sections": [
+  {
+   "start": 0.58,
+   "label": "intro",
+   "kind": "intro"
+  },
+  {
+   "start": 15.13,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 44.83,
+   "label": "prechorus",
+   "kind": "pre"
+  },
+  {
+   "start": 60.75,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 90.65,
+   "label": "inst",
+   "kind": "solo"
+  },
+  {
+   "start": 104.91,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 132.51,
+   "label": "prechorus",
+   "kind": "pre"
+  },
+  {
+   "start": 148.01,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 177.26,
+   "label": "inst",
+   "kind": "solo"
+  }
+ ]
+}

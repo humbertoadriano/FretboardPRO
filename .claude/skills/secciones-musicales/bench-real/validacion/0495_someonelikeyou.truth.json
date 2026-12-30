@@ -1,0 +1,49 @@
+{
+ "title": "Someone Like You (Adele)",
+ "recording": "Now That's What I Call Music! 41, 282.0 s",
+ "bpm": 67,
+ "meter": 4,
+ "source": "Harmonix Set (Nieto et al., 2019), 0495_someonelikeyou",
+ "sections": [
+  {
+   "start": 0.14,
+   "label": "intro",
+   "kind": "intro"
+  },
+  {
+   "start": 12.59,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 57.03,
+   "label": "prechorus",
+   "kind": "pre"
+  },
+  {
+   "start": 73.03,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 110.37,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 138.81,
+   "label": "prechorus",
+   "kind": "pre"
+  },
+  {
+   "start": 156.59,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 185.03,
+   "label": "bridge",
+   "kind": "bridge"
+  }
+ ]
+}

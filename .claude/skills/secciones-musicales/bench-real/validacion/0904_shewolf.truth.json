@@ -1,0 +1,59 @@
+{
+ "title": "She Wolf (Shakira)",
+ "recording": "Now That's What I Call Music! 32, 186.2 s",
+ "bpm": 122,
+ "meter": 4,
+ "source": "Harmonix Set (Nieto et al., 2019), 0904_shewolf",
+ "sections": [
+  {
+   "start": 0.06,
+   "label": "intro",
+   "kind": "intro"
+  },
+  {
+   "start": 19.73,
+   "label": "intro",
+   "kind": "intro"
+  },
+  {
+   "start": 35.47,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 66.95,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 82.68,
+   "label": "transition",
+   "kind": "solo"
+  },
+  {
+   "start": 90.55,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 122.03,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 137.77,
+   "label": "bridge",
+   "kind": "bridge"
+  },
+  {
+   "start": 153.5,
+   "label": "outro",
+   "kind": "outro"
+  },
+  {
+   "start": 169.24,
+   "label": "outro",
+   "kind": "outro"
+  }
+ ]
+}

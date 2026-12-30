@@ -1,0 +1,58 @@
+{
+ "title": "Estrellitas y duendes (Juan Luis Guerra)",
+ "bpm": 122.4,
+ "meter": 4,
+ "source": "orden de Beto 30-dic; tiempos por la letra sincronizada de LRCLIB vista en la app, alineada al compás; la letra cae en la misma armonía en cada repetición y el cambio de tono del último coro coincide, así que corresponde a esta grabación",
+ "sections": [
+  {
+   "start": 0,
+   "label": "V",
+   "kind": "verse"
+  },
+  {
+   "start": 19.32,
+   "label": "V",
+   "kind": "verse"
+  },
+  {
+   "start": 39.34,
+   "label": "C",
+   "kind": "chorus"
+  },
+  {
+   "start": 78.42,
+   "label": "H",
+   "kind": "post"
+  },
+  {
+   "start": 94.09,
+   "label": "V",
+   "kind": "verse"
+  },
+  {
+   "start": 113.83,
+   "label": "V",
+   "kind": "verse"
+  },
+  {
+   "start": 133.48,
+   "label": "C",
+   "kind": "chorus"
+  },
+  {
+   "start": 172.69,
+   "label": "H",
+   "kind": "post"
+  },
+  {
+   "start": 190.37,
+   "label": "C",
+   "kind": "chorus"
+  },
+  {
+   "start": 227.72,
+   "label": "H",
+   "kind": "post"
+  }
+ ]
+}

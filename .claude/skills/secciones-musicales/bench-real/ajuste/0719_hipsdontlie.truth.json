@@ -1,0 +1,59 @@
+{
+ "title": "Hips Don't Lie (Shakira feat. Wyclef Jean)",
+ "recording": "The Best of Now That's What I Call Music! 10th Anniversary, 216.4 s",
+ "bpm": 100,
+ "meter": 4,
+ "source": "Harmonix Set (Nieto et al., 2019), 0719_hipsdontlie",
+ "sections": [
+  {
+   "start": 0.18,
+   "label": "intro",
+   "kind": "intro"
+  },
+  {
+   "start": 9.78,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 38.58,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 57.78,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 96.18,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 124.98,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 144.18,
+   "label": "bridge",
+   "kind": "bridge"
+  },
+  {
+   "start": 165.78,
+   "label": "raps",
+   "kind": "verse"
+  },
+  {
+   "start": 184.98,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 204.18,
+   "label": "outro",
+   "kind": "outro"
+  }
+ ]
+}

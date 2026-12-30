@@ -1,0 +1,44 @@
+{
+ "title": "Love You Like a Love Song (Selena Gomez & The Scene)",
+ "recording": "Now That's What I Call Music! 41, 185.9 s",
+ "bpm": 118,
+ "meter": 4,
+ "source": "Harmonix Set (Nieto et al., 2019), 0440_loveyoulikealovesong",
+ "sections": [
+  {
+   "start": 0.06,
+   "label": "intro",
+   "kind": "intro"
+  },
+  {
+   "start": 3.65,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 36.98,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 69.29,
+   "label": "verse",
+   "kind": "verse"
+  },
+  {
+   "start": 102.62,
+   "label": "chorus",
+   "kind": "chorus"
+  },
+  {
+   "start": 135.44,
+   "label": "bridge",
+   "kind": "bridge"
+  },
+  {
+   "start": 151.85,
+   "label": "chorus",
+   "kind": "chorus"
+  }
+ ]
+}
