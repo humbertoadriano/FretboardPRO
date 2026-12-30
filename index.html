@@ -51424,10 +51424,15 @@ window.fmDeleteSection = fmDeleteSection;
   }
 
   // one 10-s chunk (220500 samples @22050) -> gained CQT magnitudes + BTC posteriors (independent: runs in any worker)
-  CL.chunkProbs = function (ych, tuning, model) {
+  // CQT magnitude of one chunk as the models see it (144 bins, 24 per octave from C1, hop 2048 @22050)
+  CL.chunkMag = function (ych, tuning) {
     const c = CL.cqt(ych, { sr: 22050, hop: 2048, fmin: C1, nBins: 144, bpo: 24, tuning });
     const r = Math.pow(2, 2 / 24), Q = (r + 1) / (r - 1), fm = C1 * Math.pow(2, tuning / 24);
     for (let i = 0; i < c.mag.length; i++) { const k = i % 144; c.mag[i] *= Math.sqrt(Q * 22050 / (fm * Math.pow(2, k / 24))) * Math.exp(CQ_C); }
+    return c;
+  };
+  CL.chunkProbs = function (ych, tuning, model) {
+    const c = CL.chunkMag(ych, tuning);
     // posteriors averaged over the CQT shifted -1, 0, +1 semitone (2 bins at 24 bpo), outputs rotated back to the original root
     const T = model.T, K = model.K, m = Math.min(T, c.nFr), lo = Math.log(1e-6), shifts = CL.BTC_SHIFTS || [-1, 0, 1];
     const acc = new Float32Array(c.nFr * K);
@@ -51638,6 +51643,16 @@ window.fmDeleteSection = fmDeleteSection;
     }
     return { fmt: 'cep13+chroma12', n: NF, lo, hi, q: b64(q) };
   }
+  CL.beatTex = beatTex;
+  // songs analyzed before 1.1 kept no sound features: compute them from the audio on the beats already saved, so the
+  // sections can use the timbre without a new analysis (chords, beats and your corrections stay as they are)
+  CL.soundFeatures = function (y22, song) {
+    const tuning = (song.tuning && song.tuning.semitones) || 0, st = CL.chunkStarts(y22.length), parts = [];
+    for (const s0 of st) parts.push(CL.chunkMag(y22.subarray(s0, s0 + 220500), tuning));
+    const nFr = parts.reduce((a, p) => a + p.nFr, 0), mag = new Float32Array(nFr * 144);
+    let o = 0; for (const p of parts) { mag.set(p.mag, o * 144); o += p.nFr; }
+    return beatTex(mag, nFr, 108 / 10, song.beats, (song.meta && song.meta.duration) || y22.length / 22050);
+  };
   function unb64(s) {
     if (typeof atob !== 'undefined') { const bin = atob(s), o = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) o[i] = bin.charCodeAt(i); return o; }
     return new Uint8Array(Buffer.from(s, 'base64'));
@@ -51815,7 +51830,7 @@ window.fmDeleteSection = fmDeleteSection;
       cl.forEach((c, k) => c.forEach(i => { segs[i].g = k; }));
       return segs;
     }
-    const segs = O.regroup ? group(structure(Math.min(O.m, n - 1))) : structure(Math.min(O.m, n - 1));
+    const segs = (O.regroup && Y) ? group(structure(Math.min(O.m, n - 1))) : structure(Math.min(O.m, n - 1));
     // the same type twice in a row is one section when together they make at most 16 bars (a verse sung twice)
     for (let s = 1; s < segs.length; s++) if (segs[s].g === segs[s - 1].g && segs[s].b - segs[s - 1].a <= O.merge) { segs[s - 1].b = segs[s].b; segs.splice(s, 1); s--; }
     // loudness of each segment (first timbre coefficient, z-scored over the song) for the names
@@ -52222,6 +52237,13 @@ window.fmDeleteSection = fmDeleteSection;
     const inits = ws.map(w => new Promise((res, rej) => { const id = ++seq; wait.set(id, { res, rej, w }); w.busy = true; w.postMessage({ id, op: 'init', a: { buf: buf.slice(0), meta } }); }));
     return { n: ws.length, run, ready: Promise.all(inits), close() { ws.forEach(w => w.terminate()); URL.revokeObjectURL(url); q.length = 0; for (const p of wait.values()) p.rej(new Error('cancelado')); wait.clear(); } };
   }
+
+  // canciones analizadas antes de 1.1: rasgos de sonido a partir del audio, sobre los pulsos ya guardados
+  CL.addSoundFeatures = async function (file, song) {
+    const au = await decodeTo(await file.arrayBuffer(), [22050]);
+    song.tex = CL.soundFeatures(au[22050], song);
+    return song.tex;
+  };
 
   let current = null;
   CL.cancel = function () { if (current) { current.cancelled = true; if (current.pool) current.pool.close(); } };
@@ -53563,6 +53585,14 @@ const AU = (() => {
     const m = S.song.meta;
     $('songTitle').textContent = m.title + (m.artist ? ' · ' + m.artist : '');
     renderFoot();
+    // canción analizada antes de que el análisis guardara el sonido: sin él las secciones solo ven la armonía y salen mal.
+    // Se calcula una vez del audio (unos segundos, sin tocar acordes, pulsos ni correcciones) y se guarda con la canción.
+    if (demo !== true && S.audioFile && !(S.song.tex && S.song.tex.q) && window.CL && CL.addSoundFeatures) {
+      try {
+        await CL.addSoundFeatures(S.audioFile, S.song);
+        if (S.libId && CL.lib) { try { const r = await CL.lib.get(S.libId); if (r && r.song) { r.song.tex = S.song.tex; await CL.lib.put(r); } } catch (e) {} }
+      } catch (e) {}
+    }
     let v = 'big'; try { v = localStorage.getItem('toc:view') || 'big'; } catch (e) {}
     buildBars(); initSections(); renderControls(); setView(v); loop();
   }
