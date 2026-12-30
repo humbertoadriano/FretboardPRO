@@ -75,6 +75,15 @@ function unloop(words) {
   return out;
 }
 
+// frases que Whisper inventa en tramos sin voz (vienen de los subtítulos con que se entrenó)
+const JUNK = /(subt[ií]tulos?\s+(realizados\s+)?por|amara\s*\.?\s*org|gracias\s+por\s+ver|suscr[ií]bete|thanks\s+for\s+watching|subtitles\s+by)/i;
+function dropJunk(ws) {
+  const txt = ws.map(w => w.text).join(' '); if (!JUNK.test(txt)) return ws;
+  const keep = []; let buf = [];
+  const flush = () => { if (!JUNK.test(buf.map(w => w.text).join(' '))) keep.push(...buf); buf = []; };
+  for (const w of ws) { buf.push(w); if (/[.!?]$/.test(w.text)) flush(); } flush();
+  return keep;
+}
 let asr = null, asrModel = null;
 onmessage = async ({ data }) => {
   try {
@@ -100,7 +109,7 @@ onmessage = async ({ data }) => {
       const r = await asr(pcm.subarray(a, b), { return_timestamps: 'word', task: 'transcribe', max_new_tokens: 120, ...(data.lang ? { language: data.lang } : {}) });
       const off = a / SR;
       const ws = (r.chunks || []).map(c => ({ t: off + (c.timestamp[0] || 0), e: off + (c.timestamp[1] ?? c.timestamp[0] ?? 0), text: c.text.trim() })).filter(w => w.text && !/^[\[\(♪]/.test(w.text));
-      words = words.concat(unloop(ws));
+      words = words.concat(unloop(dropJunk(ws)));
       done += (b - a) / SR;
       post('partial', { text: ws.map(w => w.text).join(' '), p: 0.36 + 0.62 * done / Math.max(1, voiced), elapsed: (performance.now() - tT) / 1000 });
     }

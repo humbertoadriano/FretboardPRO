@@ -56,8 +56,8 @@ button:disabled{opacity:.45}
       <div><div class="lbl">Modelo</div>
         <select id="model">
           <option value="onnx-community/whisper-tiny_timestamped" data-mb="40">Pequeño · 40 MB · rápido</option>
-          <option value="onnx-community/whisper-base_timestamped" data-mb="77" selected>Mediano · 77 MB</option>
-          <option value="onnx-community/whisper-small_timestamped" data-mb="250">Grande · 250 MB · más preciso</option>
+          <option value="onnx-community/whisper-base_timestamped" data-mb="77">Mediano · 77 MB</option>
+          <option value="onnx-community/whisper-small_timestamped" data-mb="250" selected>Grande · 250 MB · más preciso</option>
         </select></div>
       <div><div class="lbl">Idioma</div>
         <select id="lang"><option value="spanish" selected>Español</option><option value="english">Inglés</option><option value="portuguese">Portugués</option><option value="">Detectar</option></select></div>
@@ -76,7 +76,7 @@ button:disabled{opacity:.45}
       <div class="stat"><b id="sTr">–</b><span>transcripción</span></div>
       <div class="stat"><b id="sRt">–</b><span>tiempo / duración de la canción</span></div>
       <div class="stat"><b id="sWer">–</b><span>palabras distintas a LRCLIB</span></div>
-      <div class="stat"><b id="sLine">–</b><span>inicio de línea vs LRCLIB</span></div>
+      <div class="stat"><b id="sLine">–</b><span>error al inicio de línea (sin el corrimiento parejo)</span></div>
     </div>
     <p class="note" id="cmp"></p>
     <div class="lbl">Lo que entendió, con el segundo de cada línea</div>
@@ -179,8 +179,12 @@ $('go').addEventListener('click', async () => {
       hypN.forEach((h, j) => { if (!a.ok[j]) words[h.i].miss = true; });
       const same = Math.abs(ref.duration - audioDur) <= 4;
       if (lrc.length && same) {
-        const d = []; refW.forEach((x, i) => { if (x.first && a.map[i] >= 0) d.push(Math.abs(words[hypN[a.map[i]].i].t - x.t)); });
-        d.sort((x, y) => x - y); if (d.length >= 5) lineErr = { med: d[d.length >> 1], n: d.length, in150: d.filter(x => x <= 0.15).length / d.length, in500: d.filter(x => x <= 0.5).length / d.length, tot: lrc.length };
+        // diferencia con signo de cada inicio de línea; un corrimiento parejo (el archivo trae otro silencio al inicio) se separa del error real
+        const sd = []; refW.forEach((x, i) => { if (x.first && a.map[i] >= 0) sd.push(words[hypN[a.map[i]].i].t - x.t); });
+        if (sd.length >= 5) {
+          const srt = sd.slice().sort((x, y) => x - y), shift = srt[srt.length >> 1], d = sd.map(x => Math.abs(x - shift)).sort((x, y) => x - y);
+          lineErr = { shift, med: d[d.length >> 1], n: d.length, in150: d.filter(x => x <= 0.15).length / d.length, in500: d.filter(x => x <= 0.5).length / d.length, tot: lrc.length };
+        }
       }
       note = `Comparada con LRCLIB: ${ref.artistName} · ${ref.trackName} (${Math.round(ref.duration)} s; tu archivo dura ${Math.round(audioDur)} s).` + (same ? '' : ' Es otra grabación, así que no comparo tiempos.');
     }
@@ -190,7 +194,7 @@ $('go').addEventListener('click', async () => {
     $('sRt').textContent = ((r.trS + r.prepS) / audioDur).toFixed(2).replace('.', ',') + '×';
     $('sWer').textContent = wer == null ? '–' : Math.round(wer * 100) + ' %';
     $('sLine').textContent = lineErr ? Math.round(lineErr.med * 1000) + ' ms' : '–';
-    $('cmp').textContent = note + ` Voz en ${r.segs} tramos (${Math.round(r.voiced)} s de ${Math.round(audioDur)} s).` + (lineErr ? ` Casé ${lineErr.n} de ${lineErr.tot} líneas: ${Math.round(lineErr.in150 * 100)} % empiezan a menos de 150 ms de LRCLIB y ${Math.round(lineErr.in500 * 100)} % a menos de medio segundo.` : '');
+    $('cmp').textContent = note + ` Voz en ${r.segs} tramos (${Math.round(r.voiced)} s de ${Math.round(audioDur)} s).` + (lineErr ? ` Casé ${lineErr.n} de ${lineErr.tot} líneas. Tu grabación va ${Math.abs(lineErr.shift).toFixed(1).replace('.', ',')} s ${lineErr.shift >= 0 ? 'detrás' : 'delante'} de LRCLIB en general; quitando eso, ${Math.round(lineErr.in150 * 100)} % de las líneas empiezan a menos de 150 ms y ${Math.round(lineErr.in500 * 100)} % a menos de medio segundo.` : '');
     $('lines').innerHTML = lines.map(Ln => `<div class="ln"><time>${fmtT(Ln.t)}</time><span>${Ln.w.map(w => `<w${w.miss ? ' class="miss"' : ''}>${esc(w.text)}</w>`).join(' ')}</span></div>`).join('') || '<p class="note">No entendió ninguna palabra.</p>';
     $('res').classList.remove('hidden');
     window.__result = { dlMB: r.dlMB, loadS: r.loadS, prepS: r.prepS, trS: r.trS, dur: audioDur, wer, lineErr, words: words.length, segs: r.segs, voiced: r.voiced, ref: ref && { a: ref.artistName, t: ref.trackName, d: ref.duration }, iso: $('iso').checked, model: $('model').value };
