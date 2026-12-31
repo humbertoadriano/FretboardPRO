@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="fb-build" content="2026-12-31.4">
+<meta name="fb-build" content="2026-12-31.5">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Fretboard Pro v211</title>
@@ -12982,17 +12982,92 @@ function _buildChain(ctx) {
   if (typeof window._gbVolValue === 'number') _masterGain.gain.value = window._gbVolValue;
 }
 
-// Al bloquear la pantalla del teléfono, iOS interrumpe el AudioContext. Al volver puede decir «running» y
-// sin embargo no sonar, o quedarse en «interrupted». Por eso, tras un rato oculta, el primer toque reconstruye
-// el contexto desde cero (dentro del gesto, que es cuando iOS lo permite) en vez de fiarse de resume().
+// Al bloquear la pantalla del teléfono, iOS interrumpe el audio. Al volver puede quedarse en «interrupted»,
+// o decir «running» y no sonar. Rehacer solo un contexto no basta: Safari reparte una única salida de audio
+// entre todos los contextos de la página (el de la app y el del reproductor de Tocar), y mientras uno siga vivo
+// el nuevo se cuelga de esa misma salida atascada (por eso a veces sí volvía el sonido y a veces no).
+// Ahora: al ocultarse se suspenden todos (la salida se detiene limpia); el primer toque al volver despierta
+// la sesión de audio con un sonido mudo de un elemento <audio> y reanuda todos los contextos. Si aun así el
+// reloj no avanza, el siguiente toque cierra TODOS y crea uno nuevo con su salida nueva.
 var _acHiddenAt = 0;
-window._audioStale = false;
-document.addEventListener('visibilitychange', function() {
-  if (document.visibilityState === 'hidden') _acHiddenAt = Date.now();
-  else if (_acHiddenAt && Date.now() - _acHiddenAt > 1000 && (!_AC || _AC.state !== 'running' || _isIOS())) window._audioStale = true;
-});
+window._audioStale = false;   // rehacer desde cero (todos los contextos) en el próximo toque
+window._audioWake = false;    // reanudar los contextos y la sesión de audio en el próximo toque
 function _isIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)); }
-window.addEventListener('pageshow', function(e) { if (e.persisted) window._audioStale = true; });
+// Todos los contextos vivos de la página (el de la app y el del reproductor de Tocar)
+function _acAll() {
+  var l = [];
+  if (_AC && _AC.state !== 'closed') l.push(_AC);
+  var t = typeof window._tocAudioCtx === 'function' ? window._tocAudioCtx() : null;
+  if (t && t.state !== 'closed' && l.indexOf(t) < 0) l.push(t);
+  return l;
+}
+document.addEventListener('visibilitychange', function() {
+  if (document.visibilityState === 'hidden') {
+    _acHiddenAt = Date.now();
+    // en el iPhone se suspenden al ocultarse: así la salida se detiene limpia y no la deja atascada el sistema
+    if (_isIOS()) _acAll().forEach(function(ac){ if (ac.state === 'running') { try { ac.suspend().catch(function(){}); } catch (e) {} } });
+    return;
+  }
+  if (!_acHiddenAt) return;
+  var away = Date.now() - _acHiddenAt; _acHiddenAt = 0;
+  if (_isIOS() || (away > 1000 && _AC && _AC.state !== 'running')) window._audioWake = true;
+  if (_AC && _AC.state === 'closed') window._audioStale = true;
+});
+window.addEventListener('pageshow', function(e) { if (e.persisted) window._audioWake = true; });
+
+// Sonido mudo de 0.1 s: reproducir un elemento <audio> dentro del toque reactiva la sesión de audio de iOS
+// (termina la interrupción del bloqueo) mejor que resume() solo
+var _silentEl = null;
+function _silentPlay() {
+  try {
+    if (!_silentEl) {
+      var n = 800, b = new Uint8Array(44 + n * 2), v = new DataView(b.buffer);
+      var w = function(o, str){ for (var i = 0; i < str.length; i++) b[o + i] = str.charCodeAt(i); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+      v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true);
+      v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+      var bin = ''; for (var k = 0; k < b.length; k++) bin += String.fromCharCode(b[k]);
+      _silentEl = document.createElement('audio');
+      _silentEl.setAttribute('playsinline', ''); _silentEl.setAttribute('x-webkit-airplay', 'deny');
+      _silentEl.preload = 'auto'; _silentEl.src = 'data:audio/wav;base64,' + btoa(bin);
+    }
+    _silentEl.currentTime = 0;
+    var p = _silentEl.play(); if (p && p.catch) p.catch(function(){});
+  } catch (e) {}
+}
+// Despierta el audio al volver: dentro del primer toque (touchend/pointerup/click/tecla, que iOS cuenta como gesto)
+function _audioWakeNow() {
+  window._audioWake = false;
+  _audioSessionPlayback();
+  _silentPlay();
+  var acs = _acAll();
+  acs.forEach(function(ac){
+    var t0 = ac.currentTime, go = function(){ try { return ac.resume(); } catch (e) { return Promise.reject(e); } };
+    // «running» al volver (no se alcanzó a suspender): se suspende y reanuda, que reinicia la salida
+    var p = ac.state === 'running' ? ac.suspend().then(go, go) : go();
+    p.catch(function(){});
+    // si el reloj no avanza tras 1.5 s, el próximo toque rehace todo desde cero
+    setTimeout(function(){
+      if (document.visibilityState !== 'visible' || ac.state === 'closed' || window._audioStale) return;
+      if (ac.currentTime - t0 < 0.05 && ac.state !== 'suspended') { window._audioStale = true; _audioReady = false; _audioHint(); }
+      else if (ac.state === 'interrupted') { window._audioStale = true; _audioReady = false; _audioHint(); }
+    }, 1500);
+  });
+}
+['touchend', 'pointerup', 'click', 'keydown'].forEach(function(ev){
+  document.addEventListener(ev, function(e){
+    if (ev === 'pointerup' && e.pointerType === 'mouse') return;
+    if (window._audioWake && document.visibilityState === 'visible') _audioWakeNow();
+  }, { capture: true, passive: true });
+});
+// Cierra el contexto del reproductor de Tocar: al rehacer el audio no debe quedar vivo ninguno con la salida vieja
+function _audioCloseOthers() { if (typeof window._tocAudioClose === 'function') window._tocAudioClose(); }
+// Lo mismo desde Tocar: cierra el contexto de la app (se crea otro en su próximo toque)
+window._audioCloseMain = function() {
+  if (_AC && _AC.state !== 'closed') { try { _AC.close(); } catch (e) {} }
+  if (typeof WAF_ENGINE !== 'undefined') WAF_ENGINE.clearZoneBuffers();
+  _AC = null; _masterGain = null; _audioReady = false; window._audioStale = false;
+};
 function _audioSessionPlayback() {
   // iOS 17+: sesión de reproducción, como una app de música (no la silencia el interruptor lateral tras volver)
   try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
@@ -13042,8 +13117,10 @@ function _ensureAudio() {
     }
 
     function _rebuildAndResume() {
-      // Cerrar AC existente si hay
+      // Cerrar AC existente y el de Tocar: con uno vivo, el nuevo heredaría la salida atascada
       if (_AC && _AC.state !== 'closed') { try { _AC.close(); } catch(e) {} }
+      _audioCloseOthers();
+      _silentPlay();
       // Limpiar AudioBuffers del AC anterior
       if (typeof WAF_ENGINE !== 'undefined') WAF_ENGINE.clearZoneBuffers();
       _AC = null; _masterGain = null;
@@ -13065,8 +13142,7 @@ function _ensureAudio() {
 
     // Sin AC, cerrado, o la app volvió de estar oculta (pantalla bloqueada) → crear desde cero
     if (!_AC || _AC.state === 'closed' || window._audioStale) {
-      window._audioStale = false;
-      if (typeof window._tocAudioStale === 'function') window._tocAudioStale();
+      window._audioStale = false; window._audioWake = false;
       _rebuildAndResume();
       return;
     }
@@ -20005,7 +20081,9 @@ window.jamLoopStart = function() {
   // sin haber pasado por sendProgToJam (ej. Composer ya inicializó _AC)
   if(!_AC || _AC.state === 'closed' || window._audioStale) {
     window._audioStale = false;
+    window._audioWake = false;
     if(_AC && _AC.state !== 'closed') { try { _AC.close(); } catch(e) {} }
+    _audioCloseOthers(); _silentPlay();
     if(typeof WAF_ENGINE !== 'undefined') WAF_ENGINE.clearZoneBuffers();
     _masterGain = null;
     try { _AC = new (window.AudioContext || window.webkitAudioContext)(); _buildChain(_AC); } catch(e) {}
@@ -54059,21 +54137,33 @@ const AU = (() => {
   // más lo que tarda la salida del sistema en sonar (audífonos Bluetooth en iPhone: 0,1–0,3 s): lo que se muestra va con lo que se oye
   const lat = () => LAT + (ctx ? Math.min(0.4, Math.max(0, ctx.outputLatency || ctx.baseLatency || 0)) : 0);
   let stale = false;
-  // tras bloquear la pantalla el contexto puede quedar mudo aunque diga «running»: se rehace en el siguiente toque
-  window._tocAudioStale = () => { stale = true; };
+  // Safari reparte una sola salida de audio entre todos los contextos: el código base reanuda este contexto al
+  // volver de la pantalla bloqueada (_audioWakeNow) y, si hay que rehacerlo, cierra los dos a la vez
+  window._tocAudioCtx = () => ctx;
+  window._tocAudioClose = () => {
+    if (!ctx) return;
+    const was = playing, at = time(); pause(); try { ctx.close(); } catch (e) {}
+    ctx = null; sh = null; lastPos = at; shown = at; stale = false; if (was) onEnd();
+  };
   let hidAt = 0, hidPos = 0;
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { hidAt = Date.now(); hidPos = time(); return; }
-    if (!ctx || !hidAt || Date.now() - hidAt < 1000) return;
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
-    if (ctx.state === 'running' && !ios) return; // en computadora la pestaña de fondo sigue sonando: no se toca
-    stale = true;
+    if (document.visibilityState === 'hidden') {
+      hidAt = Date.now(); hidPos = time();
+      if (ios && playing) { pause(); lastPos = hidPos; shown = hidPos; onEnd(); } // el iPhone suspende el audio: queda en pausa donde iba
+      return;
+    }
+    if (!ctx || !hidAt || Date.now() - hidAt < 1000) return;
+    if (ctx.state === 'running') return; // en computadora la pestaña de fondo sigue sonando: no se toca
     if (playing) { pause(); lastPos = hidPos; shown = hidPos; onEnd(); } // el sistema la detuvo: queda en pausa donde iba
   });
   function ensureCtx() {
     if (ctx && (stale || ctx.state === 'closed' || ctx.state === 'interrupted')) {
       const at = time(); pause(); try { ctx.close(); } catch (e) {}
       ctx = null; sh = null; lastPos = at;
+      // con el contexto de la app vivo, el nuevo heredaría la salida atascada: se cierra también
+      if (typeof window._audioCloseMain === 'function') window._audioCloseMain();
+      if (typeof _silentPlay === 'function') _silentPlay();
     }
     stale = false;
     if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; ctx = new C(); gain = ctx.createGain(); gain.connect(ctx.destination); }
