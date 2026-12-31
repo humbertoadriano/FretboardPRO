@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="fb-build" content="2026-12-30.11">
+<meta name="fb-build" content="2026-12-31.1">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Fretboard Pro v211</title>
@@ -51133,7 +51133,7 @@ window.fmDeleteSection = fmDeleteSection;
 (function (G) {
   'use strict';
   const CL = G.CL = G.CL || {};
-  const VERSION = '1.5.0-web';
+  const VERSION = '1.7.0-web';
 
   // ---------------------------------------------------------------- theory (mirrors analyzer.py)
   const PC_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -51307,7 +51307,7 @@ window.fmDeleteSection = fmDeleteSection;
   // GuitarSet comp (players 00-02 / 03-05, both folds chose the same values within one grid step).
   // v1.0: prog = weight of the progression prior (CV on RWC halves: 88.0/87.7 -> 87.9/87.8, GuitarSet 96.3 -> 96.2;
   // line clichés held out: 4th chord A6 67->83 %, Gm6 25->42 %; no false Bm6 when the line stops).
-  CL.P0 = {"wcnn": 0.4, "temp": 1, "qdim": 1.5, "q6": 1.5, "grid": 0.1, "cd": 1.2, "cm": 1.8, "co": 7, "cs": 9, "kp": 0.6, "nPen": 6, "nGate": 4, "relabel": 1, "m4": 1, "same": 0.15, "qx": {"minmaj7": 2, "aug": 2}, "cliche": 1, "rep": 1, "repF": 0.5, "repW": 8, "repT": 0.9, "repMin": 16, "repLag": 8, "repG": 2, "repN": 3, "repBar": 1, "minSeg": 0.35, "repFull": 1, "prog": 0.1, "progK": 5, "progL": 0, "progU": 0, "progSame": 3, "progRel": 0, "bLo": 0.1, "bHi": 0.19, "full": {"wcnn": 0.85, "qdim": 0.5, "q6": 0.75}};
+  CL.P0 = {"wcnn": 0.4, "temp": 1, "qdim": 1.5, "q6": 1.5, "grid": 0.1, "cd": 1.2, "cm": 1.8, "co": 7, "cs": 9, "kp": 0.6, "nPen": 6, "nGate": 4, "relabel": 1, "m4": 1, "same": 0.15, "qx": {"minmaj7": 2, "aug": 2}, "cliche": 1, "rep": 1, "repF": 0.5, "repW": 8, "repT": 0.9, "repMin": 16, "repLag": 8, "repG": 2, "repN": 3, "repBar": 1, "minSeg": 0.35, "repFull": 1, "prog": 0.1, "qRefine": 1, "progK": 5, "progL": 0, "progU": 0, "progSame": 3, "progRel": 0, "bLo": 0.1, "bHi": 0.19, "full": {"wcnn": 0.85, "qdim": 0.5, "q6": 0.75}};
   function keyPrior(tonic, mode, kp) {
     const sc = new Set((mode === 'major' ? MAJOR_SCALE : MINOR_UNION).map(s => (tonic + s) % 12)), pri = new Float64Array(170);
     for (let i = 0; i < 168; i++) { const [r, q] = idx2chord(i); let out = 0; for (const p of pcs(r, q)) if (!sc.has(p)) out++; pri[i] = -0.6 * out * kp; }
@@ -52106,6 +52106,25 @@ window.fmDeleteSection = fmDeleteSection;
       }
     }
     if (G && P.prog > 0) progRescore(pathG, bpG, G, dur, P);
+    /* v1.7 quality on the decoded root. With a full band the fusion weighs the CNN 0.85 (better roots and thirds on RWC),
+       but the CNN almost never votes sus2/sus4 and undervotes m7b5, dim7, 6, m7 and the 7ths, so those qualities came out
+       as their triad. Each decoded segment keeps its root and takes, among the 14 qualities on that root, the one with the
+       highest mean posterior of the fusion with the solo-instrument weights (CL.P0: CNN 0.4, dim/6 bias 1.5).
+       Synthetic vocabulary probe (14 qualities x 12 roots + inversions, band): exact quality 67 -> 78 %, roots unchanged. */
+    if (G && P.qRefine && gate > 0 && cnnF) {
+      const P2 = Object.assign({}, P, { wcnn: CL.P0.wcnn, qdim: CL.P0.qdim, q6: CL.P0.q6 });
+      const bq = fuseRows(beatPool(probs, K, fps, G.t, dur), beatPool(cnnF, K, CL.CNN_FPS, G.t, dur), P2, rowLoud(mag, nFr, fps, G.t, dur));
+      for (let i = 0; i < pathG.length;) {
+        let j = i; while (j + 1 < pathG.length && pathG[j + 1] === pathG[i]) j++;
+        const k = pathG[i];
+        if (k < 168) {
+          const r0 = k - (k % 14); let b = k, bv = -1;
+          for (let q = 0; q < 14; q++) { let m = 0; for (let t = i; t <= j; t++) m += bq[t * K + r0 + q]; if (m > bv) { bv = m; b = r0 + q; } }
+          for (let t = i; t <= j; t++) pathG[t] = b;
+        }
+        i = j + 1;
+      }
+    }
     // beat-level path: the decoded chord covering most of each beat (or beat Viterbi when the grid is off)
     let path;
     if (G) {
